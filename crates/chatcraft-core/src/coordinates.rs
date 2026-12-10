@@ -50,25 +50,46 @@ impl ChunkCoord {
     }
 
     /// Returns the world coordinate of this chunk's north-west tile.
+    ///
+    /// Returns None if the chunk lies outside the representable tile grid.
     #[must_use]
-    pub const fn origin(self) -> TileCoord {
-        TileCoord::new(self.x * CHUNK_SIZE, self.y * CHUNK_SIZE)
+    pub const fn origin(self) -> Option<TileCoord> {
+        let Some(x) = self.x.checked_mul(CHUNK_SIZE) else {
+            return None;
+        };
+        let Some(y) = self.y.checked_mul(CHUNK_SIZE) else {
+            return None;
+        };
+
+        Some(TileCoord::new(x, y))
     }
 }
 
 /// A tile position relative to the north-west corner of a chunk.
+///
+/// The private fields ensure values are always inside the chunk.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct LocalTileCoord {
-    pub x: u8,
-    pub y: u8,
+    x: u8,
+    y: u8,
 }
 
 impl LocalTileCoord {
     #[must_use]
     pub const fn new(x: u8, y: u8) -> Self {
-        assert!(i64::from(x) < CHUNK_SIZE);
-        assert!(i64::from(y) < CHUNK_SIZE);
+        assert!(x < CHUNK_SIZE as u8);
+        assert!(y < CHUNK_SIZE as u8);
         Self { x, y }
+    }
+
+    #[must_use]
+    pub const fn x(self) -> u8 {
+        self.x
+    }
+
+    #[must_use]
+    pub const fn y(self) -> u8 {
+        self.y
     }
 }
 
@@ -106,8 +127,13 @@ mod tests {
     fn chunk_origin_round_trips_to_local_zero() {
         let chunk = ChunkCoord::new(-3, 7);
         assert_eq!(
-            chunk.origin().to_chunk(),
+            chunk.origin().unwrap().to_chunk(),
             (chunk, LocalTileCoord::new(0, 0))
         );
+    }
+
+    #[test]
+    fn chunk_origin_reports_overflow() {
+        assert_eq!(ChunkCoord::new(i64::MAX, 0).origin(), None);
     }
 }
