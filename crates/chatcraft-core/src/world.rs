@@ -26,9 +26,9 @@ mod tests {
 
     #[test]
     fn preserves_the_supplied_seed() {
-        let seed = WorldSeed::new(0xC0FF_EE);
-        assert_eq!(seed.value(), 0xC0FF_EE);
-        assert_eq!(seed, WorldSeed::new(0xC0FF_EE));
+        let seed = WorldSeed::new(0x00C0_FFEE);
+        assert_eq!(seed.value(), 0x00C0_FFEE);
+        assert_eq!(seed, WorldSeed::new(0x00C0_FFEE));
         assert_ne!(seed, WorldSeed::new(0xDEAD_BEEF));
     }
 }
