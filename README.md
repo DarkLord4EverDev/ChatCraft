@@ -22,29 +22,27 @@ ChatCraft is at the foundation stage. The initial work establishes project conve
 
 The Rust workspace starts intentionally small. Code is split into crates when a boundary has a real reason to exist, not merely to create a directory for every planned feature.
 
-- `crates/chatcraft-core/` — platform-independent domain types and foundational world concepts.
-- `.github/` — automation, contribution templates, and repository guidance.
-- `docs/` — architecture decisions, development workflow, and design notes.
+- crates/chatcraft-core/ — platform-independent domain types and foundational world concepts.
+- .github/ — automation, contribution templates, and repository guidance.
+- docs/ — architecture decisions, development workflow, and design notes.
 
 The layout will evolve as responsibilities become concrete.
 
 ## Getting started
 
-Install a current stable Rust toolchain with `rustfmt` and `clippy`, then run:
+Install a current stable Rust toolchain with rustfmt and clippy, then run:
 
-```sh
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace --all-targets
-```
+    cargo fmt --all -- --check
+    cargo clippy --workspace --all-targets -- -D warnings
+    cargo test --workspace --all-targets
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and [docs/architecture/README.md](docs/architecture/README.md) for the current architectural direction.
+See CONTRIBUTING.md for the development workflow and docs/architecture/README.md for the current architectural direction.
 
 ## Project guidance
 
-- Human contributors: start with [CONTRIBUTING.md](CONTRIBUTING.md).
-- AI coding assistants: read [AGENTS.md](AGENTS.md) first, then the relevant architecture notes. Treat repository code and tests as the source of truth; do not invent project decisions.
-- Design decisions: record durable, consequential choices in `docs/decisions/`.
+- Human contributors: start with CONTRIBUTING.md.
+- AI coding assistants: read AGENTS.md first, then the relevant architecture notes. Treat repository code and tests as the source of truth; do not invent project decisions.
+- Design decisions: record durable, consequential choices in docs/decisions/.
 
 ## License
 
