@@ -109,3 +109,81 @@
 @media (prefers-reduced-motion: reduce) {
   .md-typeset .grid.cards > ul > li { transition: none; }
 }
+
+/* Technical Wiki landing page: keep the entry point compact and scannable. */
+.md-content__inner:has(.technical-home-cards) .hero {
+  grid-template-columns: minmax(0, 1fr) minmax(150px, .42fr);
+  gap: 1rem;
+  margin-bottom: 1rem;
+  padding: clamp(1.1rem, 3vw, 1.8rem);
+}
+.md-content__inner:has(.technical-home-cards) .hero__art {
+  max-height: 150px;
+}
+.md-content__inner:has(.technical-home-cards) .feature-strip {
+  margin: .8rem 0 1.25rem;
+}
+.md-content__inner:has(.technical-home-cards) h2 {
+  margin-top: 1.35em;
+}
+.md-content__inner:has(.technical-home-cards) .technical-home-cards > ul {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .7rem;
+}
+.md-content__inner:has(.technical-home-cards) .technical-home-cards > ul > li {
+  padding: .9rem 1rem;
+}
+.md-content__inner:has(.technical-home-cards) .technical-home-cards > ul > li p {
+  margin: .35rem 0;
+}
+.md-content__inner:has(.technical-home-cards) .technical-home-sections {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .25rem 1rem;
+}
+.md-content__inner:has(.technical-home-cards) .technical-home-sections ul {
+  display: contents;
+}
+.md-content__inner:has(.technical-home-cards) .technical-home-sections li {
+  margin: 0;
+  padding: .55rem .7rem;
+  border-bottom: 1px solid var(--cc-line);
+  list-style: none;
+}
+@media (max-width: 700px) {
+  .md-content__inner:has(.technical-home-cards) .hero {
+    grid-template-columns: minmax(0, 1fr) 96px;
+    gap: .4rem;
+    padding: 1rem;
+  }
+  .md-content__inner:has(.technical-home-cards) .hero__art {
+    max-height: 100px;
+  }
+  .md-content__inner:has(.technical-home-cards) .feature-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .md-content__inner:has(.technical-home-cards) .feature-strip > div {
+    padding: .55rem .45rem;
+  }
+  .md-content__inner:has(.technical-home-cards) .feature-strip strong {
+    font-size: .82rem;
+    letter-spacing: -.025em;
+  }
+  .md-content__inner:has(.technical-home-cards) .feature-strip span {
+    font-size: .62rem;
+  }
+  .md-content__inner:has(.technical-home-cards) .technical-home-cards > ul > li {
+    padding: .7rem;
+  }
+}
+@media (max-width: 380px) {
+  .md-content__inner:has(.technical-home-cards) .hero {
+    grid-template-columns: 1fr;
+  }
+  .md-content__inner:has(.technical-home-cards) .hero__art {
+    display: none;
+  }
+  .md-content__inner:has(.technical-home-cards) .technical-home-sections {
+    grid-template-columns: 1fr;
+  }
+}

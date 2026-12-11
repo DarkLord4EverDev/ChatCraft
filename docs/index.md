@@ -3,83 +3,73 @@
     <div class="hero__eyebrow">ChatCraft · Technical reference</div>
     # Inside the world
 
-    A clear, reproducible explanation of the systems that make ChatCraft work — independent of programming language, framework or hosting stack.
+    A practical guide to the rules behind ChatCraft — written so the ideas can be reproduced in any language or stack.
 
     <div class="hero__actions">
       [Explore the architecture](architecture/README.md)
       [View project status](status.md){ .secondary }
     </div>
   </div>
-  <img class="hero__art" src="assets/images/technical-systems.svg" alt="Diagram showing world facts, game rules, saved state, validation and player views">
+  <img class="hero__art" src="assets/images/technical-systems.svg" alt="Illustrative diagram of world facts, game rules, saved state and player views">
 </div>
 
 <div class="feature-strip">
-  <div><strong>Language-neutral</strong><span>Rules, not implementation details</span></div>
-  <div><strong>Reproducible</strong><span>Inputs, outputs and invariants</span></div>
-  <div><strong>Honest status</strong><span>Implemented, partial and planned</span></div>
+  <div><strong>Language-neutral</strong><span>Understand the rules</span></div>
+  <div><strong>Reproducible</strong><span>Follow inputs and outputs</span></div>
+  <div><strong>Honest status</strong><span>See what exists today</span></div>
 </div>
 
-## Find your way
+## Explore the systems
 
-<div class="grid cards" markdown>
+<div class="grid cards technical-home-cards" markdown>
 
 -   :material-compass-outline: **System overview**
 
-    ---
-
-    Understand how world generation, mutable state, gameplay and presentation fit together.
+    World generation, mutable state, gameplay and presentation.
 
     [Explore the system](architecture/README.md)
 
 -   :material-earth: **World generation**
 
-    ---
-
-    Terrain, climate, biomes, drainage and deterministic content placement.
+    Terrain, climate, biomes, drainage and deterministic placement.
 
     [Understand the world](architecture/world-generation.md)
 
 -   :material-map-marker-radius: **World content**
 
-    ---
-
-    Sites, structures, resources and the rules that make destinations meaningful.
+    Sites, structures, resources and meaningful destinations.
 
     [Explore world content](architecture/world-sites.md)
 
 -   :material-database: **State and storage**
 
-    ---
-
-    Chunks, regions, caching, persistence boundaries and safe state changes.
+    Chunks, regions, caching, persistence and safe state changes.
 
     [Explore data and state](architecture/chunks-and-regions.md)
 
 -   :material-map: **Rendering and Playground**
 
-    ---
-
-    How world facts become map layers, summaries and interactive views.
+    How world facts become map layers and interactive views.
 
     [Explore presentation](architecture/world-rendering.md)
 
 -   :material-clipboard-check-outline: **Project status**
 
-    ---
-
-    See what exists today, what is incomplete and what remains planned.
+    Implemented foundations, incomplete systems and planned work.
 
     [Read current status](status.md)
 
 </div>
 
-## Documentation map
+## Documentation
 
-| Section | What it answers |
-|---|---|
-| **Architecture** | How each game system behaves and how its rules can be reproduced |
-| **Project** | Current implementation status, roadmap and shared terminology |
-| **Decisions** | Why durable system choices were made and what alternatives were considered |
-| **Developer reference** | How to work with this particular repository |
+<div class="technical-home-sections" markdown>
 
-<div class="subtle-note">Looking for player guidance? Open the <a href="game/">Game Wiki</a>. This section is for understanding internal system behavior, not for learning how to play.</div>
+- **Architecture** — system behavior, algorithms and reproducible rules.
+- **Project** — current status, roadmap and shared terminology.
+- **Decisions** — the reasoning behind durable design choices.
+- **Developer reference** — contribution and repository-specific guidance.
+
+</div>
+
+<div class="subtle-note">Looking for player guidance? Visit the <a href="game/">Game Wiki</a>. This section explains how the systems work, not how to play.</div>
