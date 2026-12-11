@@ -502,7 +502,10 @@ mod tests {
             })
         );
         assert_eq!(
-            chunk.resource_at(position, ORE_KIND).unwrap().remaining_units(),
+            chunk
+                .resource_at(position, ORE_KIND)
+                .unwrap()
+                .remaining_units(),
             3
         );
         assert!(character.inventory().slots().is_empty());
@@ -521,7 +524,14 @@ mod tests {
             .remaining_units();
 
         assert!(matches!(
-            chunk.gather_at(&mut character, &catalog(), position, ORE_KIND, 1, InteractionRange::new(0)),
+            chunk.gather_at(
+                &mut character,
+                &catalog(),
+                position,
+                ORE_KIND,
+                1,
+                InteractionRange::new(0)
+            ),
             Err(ResourceChunkError::Gather(GatherError::Inventory(_)))
         ));
         assert_eq!(
