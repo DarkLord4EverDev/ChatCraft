@@ -38,7 +38,7 @@ NPC rosters, quests, loot, threats, construction condition, ownership,
 discoveries, and events belong in persistent gameplay state layered over it.
 
 SiteResourceCatalog and SiteResourceGenerator populate deposits according to
-site kind using the site's stable identity. SiteResources owns the mutable
+site kind using the site's stable identity and generator version. SiteResources owns the mutable
 deposits for a specific WorldSite. Deposit IDs are unique within their owning
 site; together, the site ID and deposit ID provide stable identity. Gathering
 is only permitted while the character's discrete location matches that site.
