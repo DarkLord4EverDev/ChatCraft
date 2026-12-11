@@ -64,6 +64,7 @@ impl Character {
         Self {
             id,
             inventory,
+            location: CharacterLocation::Chunk(ChunkCoord::new(0, 0)),
             position: None,
         }
     }
