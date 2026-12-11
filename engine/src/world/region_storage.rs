@@ -52,6 +52,7 @@ pub struct RegionSnapshot {
 /// Errors returned while creating or applying a region snapshot.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RegionSnapshotError {
+    InvalidRegionCoordinate(RegionCoord),
     ChunkOutsideRegion(ChunkCoord),
     DuplicateChunk(ChunkCoord),
 }
@@ -59,6 +60,11 @@ pub enum RegionSnapshotError {
 impl fmt::Display for RegionSnapshotError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::InvalidRegionCoordinate(region) => write!(
+                f,
+                "region ({}, {}) exceeds the representable world grid",
+                region.x, region.y
+            ),
             Self::ChunkOutsideRegion(coord) => write!(
                 f,
                 "chunk ({}, {}) does not belong to the requested region",
@@ -130,6 +136,9 @@ impl Error for RegionDecodeError {}
 impl RegionSnapshot {
     /// Captures sparse overrides from chunks belonging to one region.
     pub fn capture(region: RegionCoord, chunks: &[&Chunk]) -> Result<Self, RegionSnapshotError> {
+        if !region_is_representable(region) {
+            return Err(RegionSnapshotError::InvalidRegionCoordinate(region));
+        }
         let mut seen = BTreeSet::new();
         let mut records = BTreeMap::new();
 
@@ -262,6 +271,9 @@ impl RegionSnapshot {
             return Err(RegionDecodeError::ReservedBitsSet);
         }
         let region = RegionCoord::new(cursor.read_i64()?, cursor.read_i64()?);
+        if !region_is_representable(region) {
+            return Err(RegionDecodeError::InvalidRegionCoordinate);
+        }
         let chunk_count = usize::from(cursor.read_u16()?);
         if chunk_count > MAX_CHUNKS {
             return Err(RegionDecodeError::InvalidChunkCount);
@@ -375,6 +387,12 @@ impl<'a> Cursor<'a> {
     }
 }
 
+fn region_is_representable(region: RegionCoord) -> bool {
+    region
+        .chunk_at(super::LocalChunkCoord::new(31, 31))
+        .is_some()
+}
+
 fn push_u16(bytes: &mut Vec<u8>, value: u16) {
     bytes.extend_from_slice(&value.to_le_bytes());
 }
@@ -469,6 +487,19 @@ mod tests {
             RegionSnapshot::capture(RegionCoord::new(0, 0), &[&first, &first]),
             Err(RegionSnapshotError::DuplicateChunk(_))
         ));
+    }
+
+    #[test]
+    fn rejects_region_coordinates_outside_the_world_grid() {
+        assert!(matches!(
+            RegionSnapshot::capture(RegionCoord::new(i64::MAX, 0), &[]),
+            Err(RegionSnapshotError::InvalidRegionCoordinate(_))
+        ));
+    }
+
+    #[test]
+    fn crc32_matches_the_standard_check_value() {
+        assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
     }
 
     #[test]
