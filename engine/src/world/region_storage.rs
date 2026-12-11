@@ -4,7 +4,9 @@
 //! its world seed and generator version, then apply the saved sparse overrides.
 //! The format is independent of the in-memory palette representation.
 
-use super::{Chunk, ChunkCoord, LocalTileCoord, RegionCoord, TileId, CHUNK_SIZE, REGION_SIZE_CHUNKS};
+use super::{
+    CHUNK_SIZE, Chunk, ChunkCoord, LocalTileCoord, REGION_SIZE_CHUNKS, RegionCoord, TileId,
+};
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fmt;
@@ -63,7 +65,11 @@ impl fmt::Display for RegionSnapshotError {
                 coord.x, coord.y
             ),
             Self::DuplicateChunk(coord) => {
-                write!(f, "chunk ({}, {}) was supplied more than once", coord.x, coord.y)
+                write!(
+                    f,
+                    "chunk ({}, {}) was supplied more than once",
+                    coord.x, coord.y
+                )
             }
         }
     }
@@ -101,14 +107,18 @@ impl fmt::Display for RegionDecodeError {
                 write!(f, "region format version {version} is not supported")
             }
             Self::ReservedBitsSet => f.write_str("region file reserved header bits must be zero"),
-            Self::ChecksumMismatch => f.write_str("region file checksum does not match its contents"),
+            Self::ChecksumMismatch => {
+                f.write_str("region file checksum does not match its contents")
+            }
             Self::InvalidChunkCount => f.write_str("region file contains too many chunks"),
             Self::InvalidChunkSlot(slot) => write!(f, "region chunk slot {slot} is out of range"),
             Self::DuplicateChunkSlot(slot) => write!(f, "region chunk slot {slot} is duplicated"),
             Self::InvalidOverrideCount => f.write_str("chunk contains too many tile overrides"),
             Self::InvalidTileIndex(index) => write!(f, "tile index {index} is out of range"),
             Self::DuplicateTileIndex(index) => write!(f, "tile index {index} is duplicated"),
-            Self::InvalidRegionCoordinate => f.write_str("region coordinates exceed the world grid"),
+            Self::InvalidRegionCoordinate => {
+                f.write_str("region coordinates exceed the world grid")
+            }
             Self::Truncated => f.write_str("region file ended before all records were read"),
             Self::TrailingBytes => f.write_str("region file contains unexpected trailing data"),
         }
@@ -147,7 +157,10 @@ impl RegionSnapshot {
             }
         }
 
-        Ok(Self { region, chunks: records })
+        Ok(Self {
+            region,
+            chunks: records,
+        })
     }
 
     #[must_use]
@@ -193,10 +206,7 @@ impl RegionSnapshot {
     #[must_use]
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(
-            HEADER_LEN
-                + self.chunks.len() * 4
-                + self.override_count() * 4
-                + CHECKSUM_LEN,
+            HEADER_LEN + self.chunks.len() * 4 + self.override_count() * 4 + CHECKSUM_LEN,
         );
         bytes.extend_from_slice(MAGIC);
         push_u16(&mut bytes, FORMAT_VERSION);
@@ -328,14 +338,23 @@ impl<'a> Cursor<'a> {
     }
 
     fn read<const N: usize>(&mut self) -> Result<[u8; N], RegionDecodeError> {
-        let end = self.offset.checked_add(N).ok_or(RegionDecodeError::Truncated)?;
-        let value = self.bytes.get(self.offset..end).ok_or(RegionDecodeError::Truncated)?;
+        let end = self
+            .offset
+            .checked_add(N)
+            .ok_or(RegionDecodeError::Truncated)?;
+        let value = self
+            .bytes
+            .get(self.offset..end)
+            .ok_or(RegionDecodeError::Truncated)?;
         self.offset = end;
         value.try_into().map_err(|_| RegionDecodeError::Truncated)
     }
 
     fn skip(&mut self, count: usize) -> Result<(), RegionDecodeError> {
-        let end = self.offset.checked_add(count).ok_or(RegionDecodeError::Truncated)?;
+        let end = self
+            .offset
+            .checked_add(count)
+            .ok_or(RegionDecodeError::Truncated)?;
         if end > self.bytes.len() {
             return Err(RegionDecodeError::Truncated);
         }
@@ -457,7 +476,10 @@ mod tests {
         let snapshot = RegionSnapshot::capture(RegionCoord::new(0, 0), &[]).unwrap();
         let mut bytes = snapshot.to_bytes();
         bytes[0] ^= 0xFF;
-        assert_eq!(RegionSnapshot::from_bytes(&bytes), Err(RegionDecodeError::InvalidMagic));
+        assert_eq!(
+            RegionSnapshot::from_bytes(&bytes),
+            Err(RegionDecodeError::InvalidMagic)
+        );
 
         let mut bytes = snapshot.to_bytes();
         bytes[4] = 99;
