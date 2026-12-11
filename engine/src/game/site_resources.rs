@@ -115,9 +115,9 @@ impl Error for SiteResourcesError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Gather(error) => Some(error),
-            Self::DuplicateDeposit(_)
-            | Self::DepositNotFound(_)
-            | Self::WrongLocation { .. } => None,
+            Self::DuplicateDeposit(_) | Self::DepositNotFound(_) | Self::WrongLocation { .. } => {
+                None
+            }
         }
     }
 }
@@ -131,9 +131,7 @@ impl From<GatherError> for SiteResourcesError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::{
-        CharacterId, Inventory, ItemDefinition, ItemId,
-    };
+    use crate::game::{CharacterId, Inventory, ItemDefinition, ItemId};
     use crate::world::{
         Biome, ChunkCoord, SiteActivity, SiteCandidate, SiteCatalog, SiteCategory, SiteEnvironment,
         SiteGenerator, SiteKind, SiteRule, TileCoord, WaterFeature, WorldSeed,
@@ -153,10 +151,8 @@ mod tests {
             vec![SiteActivity::Fish],
         )
         .unwrap();
-        let generator = SiteGenerator::new(
-            WorldSeed::new(91),
-            SiteCatalog::new(vec![rule]).unwrap(),
-        );
+        let generator =
+            SiteGenerator::new(WorldSeed::new(91), SiteCatalog::new(vec![rule]).unwrap());
         generator
             .generate_chunk(
                 ChunkCoord::new(0, 0),
