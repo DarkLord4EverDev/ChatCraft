@@ -125,6 +125,12 @@ pub enum ResourceChunkError {
         position: TileCoord,
         kind: ResourceKindId,
     },
+    CharacterNotPlaced,
+    OutOfRange {
+        character: TileCoord,
+        target: TileCoord,
+        range: u32,
+    },
     Gather(GatherError),
 }
 
@@ -138,6 +144,12 @@ impl fmt::Display for ResourceChunkError {
                 position.x,
                 position.y
             ),
+            Self::CharacterNotPlaced => formatter.write_str("character has no world position"),
+            Self::OutOfRange { character, target, range } => write!(
+                formatter,
+                "target tile ({}, {}) is outside interaction range {range} of character at ({}, {})",
+                target.x, target.y, character.x, character.y
+            ),
             Self::Gather(error) => fmt::Display::fmt(error, formatter),
         }
     }
@@ -147,7 +159,7 @@ impl Error for ResourceChunkError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Gather(error) => Some(error),
-            Self::ResourceNotFound { .. } => None,
+            Self::ResourceNotFound { .. } | Self::CharacterNotPlaced | Self::OutOfRange { .. } => None,
         }
     }
 }
@@ -232,7 +244,9 @@ impl ResourceChunk {
     /// Gathers from a deposit at an absolute world tile coordinate.
     ///
     /// The character gather operation owns the all-or-nothing inventory/depletion transition.
-    /// Reach, tools, ownership, permissions, and cooldowns remain caller rules.
+    /// Position and range are validated here; tools, ownership, permissions, and
+    /// cooldowns remain caller rules. The range is an inclusive Euclidean radius
+    /// measured in tiles.
     pub fn gather_at(
         &mut self,
         character: &mut super::character::Character,
@@ -240,10 +254,20 @@ impl ResourceChunk {
         position: TileCoord,
         kind: ResourceKindId,
         units: u32,
+        range: super::character::InteractionRange,
     ) -> Result<GatherOutcome, ResourceChunkError> {
         let index = self
             .find_index(position, kind)
             .ok_or(ResourceChunkError::ResourceNotFound { position, kind })?;
+
+        let character_position = character.position().ok_or(ResourceChunkError::CharacterNotPlaced)?;
+        if !character.can_reach(position, range) {
+            return Err(ResourceChunkError::OutOfRange {
+                character: character_position,
+                target: position,
+                range: range.radius_tiles(),
+            });
+        }
 
         character
             .gather(&mut self.nodes[index].node, catalog, units)
@@ -265,7 +289,7 @@ impl ResourceChunk {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::{Character, CharacterId, Inventory, ItemDefinition};
+    use crate::game::{Character, CharacterId, InteractionRange, Inventory, ItemDefinition};
     use crate::world::{CHUNK_SIZE, ResourceRule, WorldSeed};
 
     const ORE_KIND: ResourceKindId = ResourceKindId::new(4);
@@ -303,7 +327,9 @@ mod tests {
     }
 
     fn character() -> Character {
-        Character::new(CharacterId::new(1), Inventory::new(4))
+        let mut character = Character::new(CharacterId::new(1), Inventory::new(4));
+        character.set_position(TileCoord::new(12, 19));
+        character
     }
 
     #[test]
@@ -332,7 +358,7 @@ mod tests {
         let mut character = character();
 
         let outcome = chunk
-            .gather_at(&mut character, &catalog(), position, ORE_KIND, 2)
+            .gather_at(&mut character, &catalog(), position, ORE_KIND, 2, InteractionRange::new(0))
             .unwrap();
         assert_eq!(outcome.items_received(), 4);
         assert_eq!(outcome.remaining_units(), 1);
@@ -354,11 +380,11 @@ mod tests {
         let mut character = character();
 
         chunk
-            .gather_at(&mut character, &catalog(), position, ORE_KIND, 3)
+            .gather_at(&mut character, &catalog(), position, ORE_KIND, 3, InteractionRange::new(0))
             .unwrap();
         assert!(chunk.resource_at(position, ORE_KIND).unwrap().is_depleted());
         assert!(matches!(
-            chunk.gather_at(&mut character, &catalog(), position, ORE_KIND, 1),
+            chunk.gather_at(&mut character, &catalog(), position, ORE_KIND, 1, InteractionRange::new(0)),
             Err(ResourceChunkError::Gather(
                 GatherError::InsufficientResource {
                     requested: 1,
@@ -401,13 +427,14 @@ mod tests {
             ResourceChunk::generate(&generator(), ChunkCoord::new(0, 0), &item_map()).unwrap();
         let position = TileCoord::new(0, 0);
         let mut character = Character::new(CharacterId::new(2), Inventory::new(0));
+        character.set_position(position);
         let before = chunk
             .resource_at(position, ORE_KIND)
             .unwrap()
             .remaining_units();
 
         assert!(matches!(
-            chunk.gather_at(&mut character, &catalog(), position, ORE_KIND, 1),
+            chunk.gather_at(&mut character, &catalog(), position, ORE_KIND, 1, InteractionRange::new(0)),
             Err(ResourceChunkError::Gather(GatherError::Inventory(_)))
         ));
         assert_eq!(
