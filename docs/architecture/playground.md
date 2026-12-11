@@ -25,9 +25,9 @@ The adapter exposes the engine's deterministic `BiomeMap` renderer as PNG. There
 
 ## Feature boundaries
 
-The current playground displays biome classifications only. It does not claim to display authoritative gameplay tiles, resource deposits, structures, player state, elevation or hydrology overlays.
+The current Playground renders biome classifications and its chunk inspector now receives a versioned engine-owned overview containing sites, structures, and available activities. The frontend still needs generic structure-marker and richer inspection-panel presentation. It does not claim to display authoritative gameplay tiles, resource deposits, player state, elevation or hydrology overlays.
 
-Those views should be added through engine-owned inspection APIs. In particular, resource and structure overlays should use the same consolidated chunk gameplay overview used by gameplay responses, rather than duplicating procedural rules in browser JavaScript. Terrain and climate tuning controls should wait until validated engine configuration types are public.
+Resource and mutable player-state views should be added through engine-owned inspection APIs. Structure and site descriptors now share WorldContentOverview; browser code must not duplicate procedural rules. Terrain and climate tuning controls should wait until validated engine configuration types are public.
 
 ## Build
 

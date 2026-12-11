@@ -14,6 +14,7 @@
 | Resources | Partial | Deterministic spawn descriptors and site-owned runtime deposits; persistence absent |
 | World sites | Partial | Deterministic catalog, environment candidates, stable IDs, chunk overview |
 | Structures | Partial | 26-kind catalog, rules, footprints and descriptors; no blueprints or global cross-chunk collision resolution |
+| Consolidated world content | Implemented foundation | Engine overview now joins generated sites and structures; resource/runtime state remains a separate layer |
 | Gameplay | Early foundations | Character locations, inventory and atomic gathering; no crafting/combat/quests |
 | Playground | Implemented foundation | Rust/WASM chunk viewer; generic structure/resource overlays not yet integrated |
 
@@ -25,7 +26,7 @@
 - Site and structure content rules are provisional.
 - Structure descriptors do not define complete buildings, room layouts, or terrain edits.
 - Player modifications and depletion need durable persistence and migration rules.
-- The Playground needs a generic chunk-inspection contract before every new content type can appear automatically.
+- The Playground now receives versioned site and structure collections through a generic chunk-inspection contract; resource/runtime-state integration remains outstanding.
 - No performance improvement should be claimed without reproducible measurements.
 
 ## Authority
