@@ -8,14 +8,18 @@ World generation creates stable world facts without requiring the entire world t
 
 A request is defined by world seed, absolute coordinate or bounded window, relevant subsystem versions and explicit configuration. Outputs may include elevation, temperature, moisture, biome, water context and generated-content descriptors. Results must not depend on hidden mutable process state.
 
-## Generation stages
+## Generation pipeline
 
-1. **Terrain shape:** combine broad landmass variation with smaller local elevation detail.
-2. **Climate fields:** independently derive temperature and moisture signals.
-3. **Biome classification:** classify locations from terrain and climate.
-4. **Drainage:** analyze elevation neighborhoods for downhill flow and provisional river context.
-5. **Candidate extraction:** identify positions whose environment satisfies site, structure or resource rules.
-6. **Content selection:** use versioned deterministic rules to select generated content.
+<div class="process-flow generation-flow" markdown>
+
+<div class="process-step"><span class="step-index">01</span><strong>Shape the land</strong><p>Combine broad landmass variation with local elevation detail.</p></div>
+<div class="process-step"><span class="step-index">02</span><strong>Derive climate</strong><p>Calculate independent temperature and moisture signals.</p></div>
+<div class="process-step"><span class="step-index">03</span><strong>Classify biomes</strong><p>Use terrain and climate to assign an environment category.</p></div>
+<div class="process-step"><span class="step-index">04</span><strong>Analyze drainage</strong><p>Estimate downhill flow and provisional river context.</p></div>
+<div class="process-step"><span class="step-index">05</span><strong>Find candidates</strong><p>Locate positions that satisfy site, structure or resource rules.</p></div>
+<div class="process-step"><span class="step-index">06</span><strong>Select content</strong><p>Apply versioned deterministic rules to choose generated content.</p></div>
+
+</div>
 
 A biome label must not substitute for a river, lake, cave or other feature that has not actually been generated.
 

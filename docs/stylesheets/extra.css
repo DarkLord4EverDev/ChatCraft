@@ -236,3 +236,103 @@
 @media (prefers-reduced-motion: reduce) {
   .md-typeset .hero__actions a, .md-typeset .feature-strip > div { transition: none; }
 }
+
+
+/* Page-level composition: make processes and capability status scannable without turning the wiki into a dashboard. */
+.md-typeset .process-flow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .65rem;
+  margin: 1rem 0 1.4rem;
+}
+.md-typeset .process-step {
+  min-width: 0;
+  position: relative;
+  padding: .9rem .95rem .85rem;
+  border: 1px solid var(--cc-line);
+  border-radius: .7rem;
+  background: var(--cc-panel);
+}
+.md-typeset .step-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  margin-bottom: .55rem;
+  border: 1px solid rgba(69,197,173,.35);
+  border-radius: .45rem;
+  color: var(--cc-teal);
+  font-size: .65rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.md-typeset .process-step strong { display: block; margin-bottom: .25rem; font-size: .82rem; }
+.md-typeset .process-step p { margin: 0; color: var(--md-default-fg-color--light); font-size: .74rem; line-height: 1.55; }
+.md-typeset .capability-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .7rem;
+  margin: 1rem 0 1.5rem;
+}
+.md-typeset .capability-card {
+  min-width: 0;
+  padding: .95rem;
+  border: 1px solid var(--cc-line);
+  border-radius: .75rem;
+  background: var(--cc-panel);
+}
+.md-typeset .capability-card__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem;
+  margin-bottom: .8rem;
+}
+.md-typeset .capability-card > strong { display: block; font-size: .88rem; line-height: 1.35; }
+.md-typeset .capability-card > p { margin: .45rem 0 0; font-size: .76rem; line-height: 1.6; }
+.md-typeset .system-map {
+  margin: 1.1rem 0 1.7rem;
+  padding: clamp(.8rem, 2vw, 1.2rem);
+  border: 1px solid var(--cc-line);
+  border-radius: .85rem;
+  background: var(--cc-panel);
+}
+.md-typeset .system-map__row {
+  display: grid;
+  grid-template-columns: minmax(105px, .65fr) minmax(0, 1.6fr);
+  gap: .2rem .8rem;
+  align-items: baseline;
+  padding: .75rem .9rem;
+  border: 1px solid var(--cc-line);
+  border-radius: .55rem;
+  background: var(--md-default-bg-color);
+}
+.md-typeset .system-map__label {
+  grid-row: span 2;
+  color: var(--cc-teal);
+  font-size: .67rem;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.md-typeset .system-map__row strong { font-size: .82rem; }
+.md-typeset .system-map__note { color: var(--md-default-fg-color--light); font-size: .72rem; }
+.md-typeset .system-map__connector { height: 1.8rem; display: grid; place-items: center; color: var(--cc-teal); font-size: 1.1rem; }
+.md-typeset .system-map__row--accent { border-color: rgba(69,197,173,.55); background: rgba(69,197,173,.075); }
+@media (max-width: 700px) {
+  .md-typeset .process-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  .md-typeset .process-step { padding: .75rem; }
+  .md-typeset .capability-grid { grid-template-columns: 1fr; gap: .55rem; }
+  .md-typeset .capability-card { padding: .85rem; }
+  .md-typeset .system-map__row { grid-template-columns: 1fr; gap: .15rem; padding: .7rem; }
+  .md-typeset .system-map__label { grid-row: auto; }
+  .md-typeset .system-map__connector { height: 1.3rem; }
+}
+@media (max-width: 380px) {
+  .md-typeset .process-flow { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .md-typeset .process-step, .md-typeset .capability-card { transition: none; }
+}

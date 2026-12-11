@@ -1,42 +1,35 @@
 # Gameplay overview
 
-<div class="page-intro">ChatCraft is being built as a chat-first sandbox RPG: open-ended world activities alongside traditional RPG progression.</div>
+<div class="page-intro">ChatCraft is being built as a chat-first sandbox RPG: open-ended world activities alongside traditional RPG progression. This page separates the foundations represented in the engine from the complete player experience that is still being built.</div>
 
 <div class="status status--partial">Early gameplay foundations</div>
 
-## The basic loop
+## The intended rhythm of play
 
-<div class="grid cards" markdown>
+<div class="process-flow gameplay-flow" markdown>
 
--   :material-account: **Choose a character**
-
-    ---
-
-    Characters have an identity, an inventory and a current location.
-
--   :material-map-marker: **Choose a destination**
-
-    ---
-
-    The intended experience centers on meaningful world sites and activities.
-
--   :material-hand-coin: **Take an action**
-
-    ---
-
-    Gathering is an early system foundation; more activities are being developed.
+<div class="process-step"><span class="step-index">01</span><strong>Choose a character</strong><p>Start with an identity, inventory and current location.</p></div>
+<div class="process-step"><span class="step-index">02</span><strong>Find a destination</strong><p>Choose a meaningful world area or a generated site.</p></div>
+<div class="process-step"><span class="step-index">03</span><strong>Take an action</strong><p>Interact with a deposit or, as systems grow, other site activities.</p></div>
+<div class="process-step"><span class="step-index">04</span><strong>Keep the result</strong><p>Successful actions update character and world state consistently.</p></div>
 
 </div>
 
-## Characters and locations
+This is the intended gameplay shape, not a claim that a complete travel, chat or progression interface is already available.
 
-The current foundation can represent a character's location as a world area or a specific site. A complete travel experience and player-facing location interface are still in development.
+## Foundations in place
+
+<div class="capability-grid" markdown>
+
+<div class="capability-card"><div class="capability-card__top"><span class="eyebrow">Character model</span><span class="status status--partial">Foundation</span></div><strong>Identity and location</strong><p>The model can represent a character and associate it with a world area or a specific site. A complete travel experience and player-facing location interface remain in development.</p></div>
+<div class="capability-card"><div class="capability-card__top"><span class="eyebrow">Inventory rules</span><span class="status status--implemented">Implemented foundation</span></div><strong>Bounded, atomic item changes</strong><p>Inventory has limited slots and per-item stack limits. Add, remove and transfer operations either succeed completely or leave the inventory unchanged.</p></div>
+<div class="capability-card"><div class="capability-card__top"><span class="eyebrow">Gathering rules</span><span class="status status--partial">Partial</span></div><strong>Deposits and rewards</strong><p>A successful gathering action reduces a deposit and adds its reward. If inventory capacity is insufficient, the deposit is not consumed.</p></div>
+
+</div>
 
 ## Inventory
 
-Characters have a limited number of inventory slots. Each slot holds one kind of item, up to that item's stack limit. Items can be added, removed and transferred, with an operation either succeeding completely or leaving the inventory unchanged.
-
-The complete item catalogue and player-facing item descriptions have not yet been finalized.
+Each slot holds one kind of item, up to that item's stack limit. Items can be added, removed and transferred through validated operations. The complete item catalogue and player-facing item descriptions have not yet been finalized.
 
 ## Gathering
 
@@ -44,7 +37,7 @@ Deposits have limited quantities. A successful gathering action adds its reward 
 
 Gathering tools, skills, cooldowns, permissions, progression and persistent depletion across world reloads are not yet complete.
 
-## Not yet available
+## Still to come
 
 | System | Current state |
 |---|---|
