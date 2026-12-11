@@ -6,6 +6,7 @@ pub mod coordinates;
 pub mod generator;
 pub mod overview;
 pub mod region;
+pub mod region_storage;
 pub mod rendering;
 pub mod resources;
 pub mod seed;
@@ -18,6 +19,9 @@ pub use chunk::{Chunk, ChunkError, TileId, TileOverride, TileStorageKind};
 pub use coordinates::{CHUNK_SIZE, ChunkCoord, LocalTileCoord, TileCoord};
 pub use overview::{WorldContentOverview, WorldContentOverviewError};
 pub use region::{LocalChunkCoord, REGION_SIZE_CHUNKS, RegionCoord};
+pub use region_storage::{
+    PersistedTileOverride, RegionDecodeError, RegionSnapshot, RegionSnapshotError,
+};
 pub use rendering::{BiomeMap, BiomeRenderer, MapRenderError, ascii_legend};
 pub use resources::{
     RESOURCE_PLACEMENT_VERSION, ResourceKindId, ResourcePlacementError, ResourcePlacementGenerator,

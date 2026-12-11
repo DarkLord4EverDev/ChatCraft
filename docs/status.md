@@ -8,7 +8,7 @@
 | Noise and terrain | Implemented foundation | Multi-scale prototype; coordinate precision and calibration remain |
 | Climate and biomes | Partial | Nine initial classes; moisture proxy and provisional thresholds |
 | Drainage | Partial | Deterministic local D8 routing; no lakes or continent-scale continuity |
-| Chunks and regions | Implemented in memory | 64×64 tiles; regions group 32×32 chunks; no durable region format |
+| Chunks and regions | Partial persistence foundation | 64×64 tiles; 32×32 chunk regions; versioned sparse tile-override snapshots; filesystem adapter and mutable gameplay persistence remain |
 | Chunk cache | Partial | Bounded LRU with dirty/pinned protections; async load suppression remains |
 | Map rendering | Implemented foundation | Biome map/PNG; renderer is not gameplay state |
 | Resources | Partial | Deterministic spawn descriptors and site-owned runtime deposits; persistence absent |
@@ -25,7 +25,7 @@
 - Resource placement is not fully conditioned on elevation, caves, or structures.
 - Site and structure content rules are provisional.
 - Structure descriptors do not define complete buildings, room layouts, or terrain edits.
-- Player modifications and depletion need durable persistence and migration rules.
+- Tile overrides now have a versioned, checksummed region snapshot format; filesystem durability, migration tooling, resource depletion, and other mutable gameplay state still need persistence.
 - The Playground now receives versioned site and structure collections through a generic chunk-inspection contract; resource/runtime-state integration remains outstanding.
 - No performance improvement should be claimed without reproducible measurements.
 

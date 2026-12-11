@@ -9,7 +9,7 @@ Milestones describe dependency order, not guaranteed delivery dates.
 **Implemented foundation; tuning remains.** Multi-scale terrain prototype, independent climate fields, biome classification, deterministic tests. Sea-level calibration and distribution validation remain.
 
 ## M2 — Chunks and regions
-**Implemented in-memory model.** Compact chunk storage, sparse player overrides, negative-safe region coordinate grouping. Durable region persistence is not implemented.
+**Partial persistence foundation.** Compact chunk storage, sparse player overrides, negative-safe region grouping, and a versioned binary snapshot for sparse tile overrides. Filesystem durability and mutable gameplay-state persistence remain.
 
 ## M3 — Runtime memory management
 **Partial.** Bounded LRU cache with dirty and pinned-state protections. Async generation, duplicate-load suppression, and broader concurrency validation remain.
