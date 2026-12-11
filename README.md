@@ -16,15 +16,15 @@ The project is being built from the engine outward. Its first milestones establi
 
 ## Development status
 
-The engine has deterministic world generation, climate, biome and drainage systems; compact chunks and regions; a bounded chunk cache; ASCII/PNG biome-map rendering; and gameplay-domain foundations for item definitions, transactional inventories, character identity, and atomic resource gathering. Resource placement, durable persistence, crafting, and multiplayer state remain future milestones.
+The engine has deterministic world generation, climate, biome and drainage systems; compact chunks and regions; a bounded chunk cache; ASCII/PNG biome-map rendering; biome-aware site rules and deterministic placement over environment candidates; and gameplay foundations for item definitions, transactional inventories, character identity, and atomic resource gathering. Terrain/hydrology candidate extraction, site-owned resource state, durable persistence, crafting, and multiplayer state remain future milestones.
 
 ## Repository layout
 
 The Rust workspace starts with one platform-independent engine crate. Its code is organized into domain modules; separate crates will be introduced only when a boundary has a concrete reason to exist.
 
 - engine/ — game-domain types, world systems, and deterministic procedural generation.
-  - engine/src/game/ — character identity, inventory, resource gathering, and player-facing gameplay rules.
-  - engine/src/world/ — world identity, coordinates, chunk data, region mapping, and map rendering.
+  - engine/src/game/ — character identity, inventory, resource gathering, and player-facing rules.
+  - engine/src/world/ — world identity, coordinates, chunk data, site placement, regions, and map rendering.
   - engine/src/world/generator/ — noise, terrain, climate, biomes, and hydrology.
 - .github/ — automation, contribution templates, and repository guidance.
 - docs/ — architecture decisions, development workflow, and design notes.
@@ -46,15 +46,13 @@ Run the local procedural-generation and cache workload probes with:
 
 Benchmark results depend on the machine and toolchain. Record both when comparing implementations; do not treat one machine's results as universal.
 
-Map rendering is available through world::BiomeMap. It generates a bounded viewport from a world seed and origin, then provides to_ascii() or encode_png(). See docs/architecture/world-rendering.md for the current contract and limitations.
-
-See docs/architecture/gameplay.md for the gameplay-domain boundaries and inventory contract. See CONTRIBUTING.md for the development workflow, AGENTS.md for coding-agent guidance, and docs/architecture/README.md for the architectural direction.
+Map rendering is available through world::BiomeMap. See docs/architecture/world-rendering.md for its contract. See docs/architecture/gameplay.md for gameplay boundaries, docs/architecture/world-sites.md for biome-aware destinations, CONTRIBUTING.md for workflow, AGENTS.md for coding-agent guidance, and docs/architecture/README.md for architecture.
 
 ## Project guidance
 
 - Human contributors: start with CONTRIBUTING.md.
-- AI coding assistants: read AGENTS.md first, then the relevant architecture notes. Treat repository code and tests as the source of truth; do not invent project decisions.
-- Design decisions: record durable, consequential choices in docs/decisions/.
+- AI coding assistants: read AGENTS.md first, then relevant architecture notes. Treat repository code and tests as the source of truth.
+- Record durable design decisions in docs/decisions/.
 
 ## License
 

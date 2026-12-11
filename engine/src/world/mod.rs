@@ -1,5 +1,4 @@
 //! World identity, coordinates, chunk data, and procedural systems.
-
 pub mod cache;
 pub mod chunk;
 pub mod coordinates;
@@ -8,14 +7,12 @@ pub mod region;
 pub mod rendering;
 pub mod resources;
 pub mod seed;
-
+pub mod sites;
 pub use cache::{CacheConfig, ChunkCache, ChunkHandle, InsertReport, RemoveError};
 pub use chunk::{Chunk, ChunkError, TileId, TileOverride, TileStorageKind};
 pub use coordinates::{CHUNK_SIZE, ChunkCoord, LocalTileCoord, TileCoord};
 pub use region::{LocalChunkCoord, REGION_SIZE_CHUNKS, RegionCoord};
 pub use rendering::{BiomeMap, MAX_MAP_PIXELS, MapRenderError, ascii_legend};
-pub use resources::{
-    RESOURCE_PLACEMENT_VERSION, ResourceKindId, ResourcePlacementError, ResourcePlacementGenerator,
-    ResourceRule, ResourceSpawn,
-};
+pub use resources::{RESOURCE_PLACEMENT_VERSION, ResourceKindId, ResourcePlacementError, ResourcePlacementGenerator, ResourceRule, ResourceSpawn};
 pub use seed::WorldSeed;
+pub use sites::{SITE_PLACEMENT_VERSION, SiteActivity, SiteCandidate, SiteCatalog, SiteCatalogError, SiteCategory, SiteEnvironment, SiteGenerator, SiteKind, SiteRule, WaterFeature, WorldSite, WorldSiteId};
