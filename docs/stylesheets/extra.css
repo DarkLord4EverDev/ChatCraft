@@ -336,3 +336,22 @@
 @media (prefers-reduced-motion: reduce) {
   .md-typeset .process-step, .md-typeset .capability-card { transition: none; }
 }
+
+
+/* Player reference catalogues: compact cards make long generated lists easier to scan. */
+.md-typeset .catalog-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.65rem; margin:1rem 0 1.4rem; }
+.md-typeset .catalog-card { display:flex; flex-direction:column; min-width:0; padding:.85rem .9rem; border:1px solid var(--cc-line); border-radius:.7rem; background:var(--cc-panel); }
+.md-typeset .catalog-card__type { margin-bottom:.5rem; color:var(--cc-teal); font-size:.62rem; font-weight:800; letter-spacing:.075em; line-height:1.4; text-transform:uppercase; }
+.md-typeset .catalog-card > strong { font-size:.83rem; line-height:1.4; }
+.md-typeset .catalog-card > p { margin:.4rem 0 0; color:var(--md-default-fg-color--light); font-size:.73rem; line-height:1.55; }
+.md-typeset .activity-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem; margin:1rem 0 1.4rem; }
+.md-typeset .activity-card { padding:.8rem .9rem; border-left:2px solid var(--cc-teal); border-radius:0 .55rem .55rem 0; background:var(--cc-panel); }
+.md-typeset .activity-card strong { font-size:.8rem; }
+.md-typeset .activity-card p { margin:.25rem 0 0; font-size:.73rem; color:var(--md-default-fg-color--light); }
+.md-typeset .structure-anatomy { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.55rem; margin:1rem 0 1.4rem; }
+.md-typeset .structure-anatomy > div { min-width:0; padding:.75rem; border:1px solid var(--cc-line); border-radius:.6rem; }
+.md-typeset .anatomy-index { display:block; margin-bottom:.4rem; color:var(--cc-teal); font-size:.65rem; font-weight:850; font-variant-numeric:tabular-nums; }
+.md-typeset .structure-anatomy strong { font-size:.8rem; }
+.md-typeset .structure-anatomy p { margin:.25rem 0 0; color:var(--md-default-fg-color--light); font-size:.7rem; line-height:1.5; }
+@media(max-width:700px) { .md-typeset .catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}.md-typeset .catalog-card{padding:.75rem}.md-typeset .activity-grid{gap:.5rem}.md-typeset .structure-anatomy{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media(max-width:380px) { .md-typeset .catalog-grid,.md-typeset .activity-grid{grid-template-columns:1fr} }
