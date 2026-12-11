@@ -175,7 +175,7 @@ mod tests {
         let renderer = WorldRenderer::new(42).unwrap();
         let first = renderer.inspect_chunk(-1, 2).unwrap();
         assert_eq!(first, renderer.inspect_chunk(-1, 2).unwrap());
-        assert!(first.starts_with("{\"schema_version\":1,\"chunk\":[-1,2],\"biomes\":{{"));
+        assert!(first.starts_with("{\\\"schema_version\\\":1,\\\"chunk\\\":[-1,2],\\\"biomes\\\":{"));
         assert!(first.contains("\"sites\":["));
         assert!(first.contains("\"structures\":["));
         assert!(first.contains("\"activities\":["));
