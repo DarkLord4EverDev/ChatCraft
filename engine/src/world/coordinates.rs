@@ -1,8 +1,6 @@
 //! Integer world coordinates and their chunk-local representation.
 
 /// Number of tiles along one edge of a chunk.
-///
-/// This is an initial engine convention, not a storage-format commitment.
 pub const CHUNK_SIZE: i64 = 64;
 
 /// A tile position in the infinite, two-dimensional world grid.
@@ -63,6 +61,20 @@ impl ChunkCoord {
 
         Some(TileCoord::new(x, y))
     }
+
+    /// Returns the containing region and this chunk's local region position.
+    #[must_use]
+    pub fn to_region(self) -> (crate::world::RegionCoord, crate::world::LocalChunkCoord) {
+        let region_x = self.x.div_euclid(crate::world::REGION_SIZE_CHUNKS);
+        let region_y = self.y.div_euclid(crate::world::REGION_SIZE_CHUNKS);
+        let local_x = self.x.rem_euclid(crate::world::REGION_SIZE_CHUNKS) as u8;
+        let local_y = self.y.rem_euclid(crate::world::REGION_SIZE_CHUNKS) as u8;
+
+        (
+            crate::world::RegionCoord::new(region_x, region_y),
+            crate::world::LocalChunkCoord::new(local_x, local_y),
+        )
+    }
 }
 
 /// A tile position relative to the north-west corner of a chunk.
@@ -90,6 +102,12 @@ impl LocalTileCoord {
     #[must_use]
     pub const fn y(self) -> u8 {
         self.y
+    }
+
+    /// Returns the row-major index for this tile in a chunk.
+    #[must_use]
+    pub const fn index(self) -> usize {
+        self.y as usize * CHUNK_SIZE as usize + self.x as usize
     }
 }
 
@@ -135,5 +153,10 @@ mod tests {
     #[test]
     fn chunk_origin_reports_overflow() {
         assert_eq!(ChunkCoord::new(i64::MAX, 0).origin(), None);
+    }
+
+    #[test]
+    fn local_index_is_row_major() {
+        assert_eq!(LocalTileCoord::new(3, 2).index(), 131);
     }
 }

@@ -16,17 +16,17 @@ The project is being built from the engine outward. Its first milestones establi
 
 ## Development status
 
-The engine foundation includes deterministic random streams, a noise abstraction, a portable initial noise backend, multi-layer terrain sampling, climate fields, biome classification, and a grid-based drainage solver. Persistence, rendering, and gameplay remain separate follow-up milestones.
+The engine now has deterministic procedural terrain, climate, biome, and drainage foundations, plus a compact chunk tile model, sparse player overrides, and negative-safe region coordinate mapping. Durable persistence, caching, rendering, and gameplay remain separate follow-up milestones.
 
 ## Repository layout
 
 The Rust workspace starts with one platform-independent `engine` crate. Its code is organized into domain modules; separate crates will be introduced only when a boundary has a concrete reason to exist.
 
-- engine/ — game-domain types, world systems, and deterministic procedural generation.
-  - engine/src/world/ — world identity and integer coordinates.
-  - engine/src/world/generator/ — noise, terrain, climate, biomes, and hydrology.
-- .github/ — automation, contribution templates, and repository guidance.
-- docs/ — architecture decisions, development workflow, and design notes.
+- `engine/` — game-domain types, world systems, and deterministic procedural generation.
+  - `engine/src/world/` — world identity, coordinates, chunk data, and region mapping.
+  - `engine/src/world/generator/` — noise, terrain, climate, biomes, and hydrology.
+- `.github/` — automation, contribution templates, and repository guidance.
+- `docs/` — architecture decisions, development workflow, and design notes.
 
 The layout will evolve as responsibilities become concrete.
 
