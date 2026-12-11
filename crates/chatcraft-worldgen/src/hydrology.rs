@@ -27,13 +27,19 @@ impl fmt::Display for DrainageError {
                 formatter.write_str("drainage grid dimensions overflow usize")
             }
             Self::LengthMismatch { expected, actual } => {
-                write!(formatter, "expected {expected} elevation samples, received {actual}")
+                write!(
+                    formatter,
+                    "expected {expected} elevation samples, received {actual}"
+                )
             }
             Self::NonFiniteElevation { index } => {
                 write!(formatter, "elevation at grid index {index} is not finite")
             }
             Self::AccumulationOverflow { index } => {
-                write!(formatter, "flow accumulation overflowed at grid index {index}")
+                write!(
+                    formatter,
+                    "flow accumulation overflowed at grid index {index}"
+                )
             }
         }
     }
