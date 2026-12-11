@@ -1,55 +1,37 @@
-# Chunk cache
+# Bounded world-data caching
 
-## Ownership and concurrency
+**Status: Partial implementation.** The current cache is an in-memory least-recently-used cache with protections for dirty and actively referenced entries. It is not a persistence layer and does not provide background loading.
 
-ChunkCache is a bounded in-memory index keyed by ChunkCoord. Cache metadata
-has single-owner mutation semantics. Applications that share it between
-threads can put the cache behind a lock; each chunk is independently protected
-by an Arc<RwLock<Chunk>>, so locking one chunk does not lock unrelated chunks.
+## Purpose
 
-A returned ChunkHandle is a pin: while any handle exists, automatic eviction
-and explicit removal leave that entry in place. Keep handles short-lived.
+The world is larger than the amount of data that should remain resident in memory. A cache keeps recently used chunks available while allowing unused, safely reconstructible data to be released. Unsaved player changes must never be discarded merely to satisfy a memory target.
 
-## Memory accounting
+## Entry state
 
-The budget measures estimated chunk-owned bytes: the inline Chunk value and
-the capacities of palette/direct tile storage, packed indices, and sparse
-overrides. It excludes allocator metadata, HashMap buckets, Arc and lock
-allocations, and cache bookkeeping. It is not a process-RSS limit.
+Each cached chunk has a coordinate identity, estimated memory cost, last-use position in the eviction order, dirty flag and active-use reference count or equivalent pin.
 
-Because callers can mutate chunks through handles, call refresh_size after
-edits that can grow or shrink owned vectors. The cache cannot observe those
-mutations automatically. Call mark_dirty when a player edit changes chunk
-state, and only call mark_clean after the application has durably persisted it.
+A pinned entry is in active use and cannot be evicted. A dirty entry cannot be evicted until the application confirms its changes have been saved.
 
-## Eviction and dirty state
+## Budget and accounting
 
-Least-recently-used, clean, unpinned entries are evicted first. A dirty entry
-is protected until the application confirms persistence and calls mark_clean.
-The cache does not persist data and marking clean does not perform a write.
+The cache has a configured memory budget and estimates the memory owned by each chunk. This is not process resident memory: allocator metadata, indexes, locks and unrelated runtime overhead may be excluded.
 
-Newly inserted entries are protected during that insertion's eviction pass.
-If older protected entries prevent the budget from being met, insertion is
-accepted and reports over_budget = true; protected data is never silently
-discarded. The application must release handles, persist and mark clean, or
-apply backpressure. An item larger than the budget is retained and reported
-over budget rather than being silently discarded.
+When a chunk grows or shrinks, the cache must be informed so its estimate remains useful. External mutation cannot be assumed to update accounting automatically.
 
-Eviction currently scans the entry map to find the least-recently-used
-eligible entry. This is deliberately simple for the initial cache; benchmark
-realistic workloads before replacing it with a more complex index.
+## Eviction
 
-Duplicate coordinates are rejected rather than replacing a live entry.
-Asynchronous generation/loading and duplicate-load suppression are deferred
-until a loader lifecycle exists. This cache introduces no background tasks.
+When over budget, evict the least-recently-used entry that is both clean and unpinned. Continue until within budget or no eligible entry remains.
 
-## Workload benchmark
+If all entries are dirty or pinned, retain them and report budget overage. Never silently discard protected state. The application must release references, save dirty entries, apply backpressure or accept temporary overage.
 
-Run the repeatable workload with:
+A newly inserted entry should be protected during its insertion pass. An entry larger than the budget may remain resident but must be reported as over budget.
 
-    cargo run --release -p engine --example cache_workload
+## Concurrency and duplicate loads
 
-It reports initial fill, cache-read, and insert/eviction throughput, plus the
-estimated retained bytes. Compare runs on the same machine and toolchain.
-The example is a workload probe, not a substitute for representative game-server
-load tests or a process-memory measurement.
+Different chunks should be independently accessible; unrelated operations should not require one global world lock. Two requests for the same missing coordinate should eventually share one in-flight load rather than generate duplicate copies.
+
+The current cache does not implement asynchronous loading or duplicate-load suppression. A future loader needs explicit cancellation, failure propagation, retry and ownership rules.
+
+## Validation
+
+Tests should cover repeated access, eviction order, dirty protection, pinning, oversized entries, budget overage, concurrent access and duplicate requests. Memory claims must distinguish estimated cache-owned bytes from process memory.
