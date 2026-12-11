@@ -136,7 +136,7 @@ button:focus-visible,input:focus-visible,a:focus-visible,#map-viewport:focus-vis
 @media (max-width: 760px) {
   .topbar { height:auto; min-height:58px; padding-block:10px; gap:12px; }
   .topbar nav { flex-wrap:wrap; justify-content:flex-end; }
-  .map-layout { gap:12px; }
+  .map-layout { grid-template-columns:1fr; gap:12px; }
   .layers { position:static; padding:14px; }
   .map-viewport { height: min(68svh,720px); min-height:340px; }
   .layer-option { min-height:40px; }
