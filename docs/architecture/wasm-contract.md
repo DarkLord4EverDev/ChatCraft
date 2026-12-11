@@ -1,37 +1,50 @@
-# Rust and WebAssembly inspection contract
+# Client inspection contract
 
-## Boundary
+**Status: Implemented foundation.** The World Playground currently requests rendered chunks and consolidated chunk summaries through a browser adapter. The same logical contract can be implemented by a web API, desktop client, chat interface or another runtime.
 
-The Rust engine owns generation and gameplay meaning. The WASM crate is a thin adapter that accepts browser inputs, calls engine APIs, and serializes results. Browser JavaScript owns interaction and presentation only. It must not duplicate terrain, climate, biome, site, resource, or structure placement rules.
+## Responsibility boundary
 
-## Current state
+The world engine owns generation and game meaning. An adapter translates requests and results between the engine and a client protocol. The client owns interaction and presentation.
 
-The adapter exposes chunk rendering and chunk inspection operations. Current inspection includes biome distribution and generated site information. The Playground remains primarily biome-focused; resource and structure rendering are not yet fully connected.
+Clients must not duplicate terrain, climate, biome, site, resource or structure placement rules. They may format and cache returned information, but cached generated facts are not mutable player state.
 
-## Target generic overview
+## Chunk inspection response
 
-The intended boundary is one chunk overview response, aggregated rather than verbose per tile:
+The target response is one bounded summary for a requested chunk, rather than a verbose list of every tile:
 
-- Chunk identity and world seed.
-- Biome distribution and optional terrain/hydrology summaries.
-- Sites with stable IDs, kinds, categories, anchors, and activities.
-- Structures with stable IDs, kinds, categories, anchors, and footprints.
-- Resource summaries grouped by kind/site, with representative coordinates.
-- Explicit state markers distinguishing unknown/unloaded mutable state from known empty state.
-- A schema version.
+| Field | Purpose |
+|---|---|
+| Schema version | Identifies the response shape and interpretation rules |
+| Chunk identity | Identifies the world area being inspected |
+| Biome distribution | Summarizes the generated environment |
+| Sites | Stable destinations, categories, positions and available activity descriptors |
+| Structures | Stable kinds, categories, positions and occupied footprints |
+| Resource summary | Resource kinds and representative locations, when available |
+| Mutable-state markers | Distinguishes unknown/unloaded state from known-empty state |
 
-Generated descriptors must remain separate from player-specific mutable state. Do not expose Rust memory layouts as a wire contract.
+The current response includes chunk coordinates, biome counts, generated sites, structures and deduplicated activities. Resource summaries and mutable player-state joins remain future integration work.
 
-## Data-driven frontend
+## Generic client rendering
 
-Generic marker placement consumes coordinates and presentation hints. Generic category styling maps a small stable set of categories to symbols/colors. Inspection panels render metadata and grouped summaries. Unknown future kinds must use a generic fallback marker and label.
+A client should position markers from world coordinates and use a small set of categories or presentation hints for styling. Inspection panels should display the metadata supplied by the response.
 
-Adding a new Rust catalog entry should not require a frontend source change if it fits existing generic metadata. New visual primitives may require generic renderer capabilities, but individual content names and IDs remain data-driven.
+Unknown future kinds must remain displayable through a generic fallback marker and label. Adding a new catalog entry should not require a content-specific branch in every client.
+
+The client may request one chunk at a time, cache immutable results and discard stale responses. It should bound caches and avoid scanning large areas for expensive details that the user has not requested.
 
 ## Compatibility
 
-Schema version and generator versions are different. Schema changes affect adapter/browser interpretation; generator versions affect generated content. Update adapter and browser together for breaking schema changes.
+The response schema version and world-generator versions solve different problems:
+
+- **Schema version** changes when clients must interpret a different response shape.
+- **Generator version** changes when reproducible world content changes.
+
+A schema migration must preserve the meaning of existing fields or provide an explicit compatibility path. Generator changes need their own world compatibility and migration policy.
 
 ## Validation
 
-Test serialization shape, stable IDs, empty/unknown categories, negative and large coordinates, aggregation, and browser fallback behavior.
+A compatible adapter should test serialization shape, stable identities, empty and unknown categories, negative and large coordinates, aggregation, stale responses and generic fallback rendering.
+
+## Current limitations
+
+Resource spawn summaries and mutable site-owned deposit state are not yet part of the chunk inspection response. Unknown/unloaded mutable state must not be represented as known-empty. The published Playground is one client implementation, not the required architecture for other clients.

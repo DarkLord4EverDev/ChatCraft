@@ -88,7 +88,8 @@ nav:
           - World rendering: architecture/world-rendering.md
           - World sites: architecture/world-sites.md
           - Structures: architecture/structures.md
-          - Chunk content overview: architecture/world-content-overview.md
+          - Chunk content: architecture/world-content-overview.md
+          - Client inspection: architecture/wasm-contract.md
           - Resources: architecture/resources.md
           - Gameplay: architecture/gameplay.md
           - Playground: architecture/playground.md
