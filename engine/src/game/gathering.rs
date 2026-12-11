@@ -151,8 +151,10 @@ impl fmt::Display for GatherError {
                 formatter,
                 "cannot gather {requested} units; resource node has {available} remaining"
             ),
-            Self::YieldOverflow => formatter.write_str("gathering yield exceeds supported quantity"),
-            Self::Inventory(error) => error.fmt(formatter),
+            Self::YieldOverflow => {
+                formatter.write_str("gathering yield exceeds supported quantity")
+            }
+            Self::Inventory(error) => fmt::Display::fmt(error, formatter),
         }
     }
 }
@@ -298,7 +300,9 @@ mod tests {
         let before = character.clone();
         assert!(matches!(
             character.gather(&mut node, &catalog(), 1),
-            Err(GatherError::Inventory(InventoryError::InsufficientSpace { .. }))
+            Err(GatherError::Inventory(
+                InventoryError::InsufficientSpace { .. }
+            ))
         ));
         assert_eq!(character, before);
         assert_eq!(node.remaining_units(), 5);
@@ -307,13 +311,7 @@ mod tests {
     #[test]
     fn unknown_item_does_not_consume_resource() {
         let mut character = character(2);
-        let mut node = ResourceNode::new(
-            ResourceNodeId::new(2),
-            ItemId::new(99),
-            4,
-            1,
-        )
-        .unwrap();
+        let mut node = ResourceNode::new(ResourceNodeId::new(2), ItemId::new(99), 4, 1).unwrap();
 
         assert_eq!(
             character.gather(&mut node, &catalog(), 1),
