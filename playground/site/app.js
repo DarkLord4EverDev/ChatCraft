@@ -1,82 +1,66 @@
-import init, { render_map } from "./pkg/playground.js";
-
 const byId = (id) => document.getElementById(id);
 const controls = {
   seed: byId("seed"),
   x: byId("origin-x"),
   y: byId("origin-y"),
 };
+
 const CHUNK_SIZE = 64;
-const MAX_DIMENSION = 0xffff_ffff;
+const VIEWPORT_SIZE = 128;
 const MAX_SEED = 18_446_744_073_709_551_615n;
 
-let wasmReady = false;
-let renderedPng = null;
+let worker;
+let workerReady = false;
+let workerBusy = false;
+let pendingRequest = null;
+let requestSequence = 0;
+let latestRequestId = 0;
+let loadingTimer = null;
 let objectUrl = null;
-let viewportSize = 128;
-let zoomLevel = 0;
-let generationInProgress = false;
+let renderedPng = null;
 
 function readSettings() {
   const seedText = controls.seed.value.trim();
   if (!/^[0-9]+$/.test(seedText)) {
     throw new Error("World seed must contain unsigned whole-number digits only.");
   }
+
   const seed = BigInt(seedText);
   const x = Number(controls.x.value);
   const y = Number(controls.y.value);
+
   if (seed > MAX_SEED) throw new Error("World seed exceeds the unsigned 64-bit range.");
   if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) {
     throw new Error("World coordinates must be safe whole numbers.");
   }
-  return { seed, x, y };
+
+  return { seed: seed.toString(), x, y };
 }
 
-function dimensionsAt(level = zoomLevel) {
-  const side = viewportSize * (2 ** level);
-  if (!Number.isSafeInteger(side) || side < CHUNK_SIZE || side > MAX_DIMENSION) {
-    throw new Error("The requested viewport exceeds the WebAssembly image dimension range.");
+function clearLoadingTimer() {
+  if (loadingTimer !== null) {
+    window.clearTimeout(loadingTimer);
+    loadingTimer = null;
   }
-  const tiles = Math.ceil(side / CHUNK_SIZE) * CHUNK_SIZE;
-  if (tiles > MAX_DIMENSION) throw new Error("The requested viewport exceeds the WebAssembly image dimension range.");
-  return { width: tiles, height: tiles };
-}
-
-function maximumZoomOut() {
-  return Math.floor(Math.log2(MAX_DIMENSION / viewportSize));
-}
-
-function updateScaleControls() {
-  let size;
-  try { size = dimensionsAt(); } catch { size = { width: MAX_DIMENSION, height: MAX_DIMENSION }; }
-  const countX = size.width / CHUNK_SIZE;
-  const countY = size.height / CHUNK_SIZE;
-  byId("scale-summary").textContent = countX.toLocaleString() + " × " + countY.toLocaleString() + " chunks";
-  byId("zoom-in").disabled = zoomLevel <= -1;
-  byId("zoom-out").disabled = zoomLevel >= maximumZoomOut();
 }
 
 function showError(message) {
+  clearLoadingTimer();
   byId("error-panel").textContent = message;
   byId("error-panel").hidden = false;
-  byId("map-image").hidden = true;
+  byId("loading").hidden = true;
+  if (!objectUrl) byId("map-image").hidden = true;
   byId("status").textContent = "Generation failed";
-  byId("download").disabled = true;
-}
-
-function setBusy(busy) {
-  generationInProgress = busy;
-  byId("generate").disabled = busy || !wasmReady;
-  byId("generate").querySelector("span:first-child").textContent = busy ? "Generating…" : "Generate map";
+  byId("download").disabled = !renderedPng;
 }
 
 function updateUrl(settings) {
   const url = new URL(window.location.href);
-  url.searchParams.set("seed", settings.seed.toString());
+  url.searchParams.set("seed", settings.seed);
   url.searchParams.set("x", String(settings.x));
   url.searchParams.set("y", String(settings.y));
-  url.searchParams.set("view", String(viewportSize));
-  url.searchParams.set("zoom", String(zoomLevel));
+  url.searchParams.delete("view");
+  url.searchParams.delete("zoom");
   window.history.replaceState(null, "", url);
 }
 
@@ -85,61 +69,126 @@ function loadUrlSettings() {
   const seed = params.get("seed");
   const x = params.get("x");
   const y = params.get("y");
-  const view = Number(params.get("view"));
-  const zoom = Number(params.get("zoom"));
 
   if (seed !== null) controls.seed.value = seed;
   if (x !== null) controls.x.value = x;
   if (y !== null) controls.y.value = y;
-  if ([128, 256, 512].includes(view)) {
-    viewportSize = view;
-    for (const preset of document.querySelectorAll('input[name="viewport"]')) {
-      preset.checked = Number(preset.value) === view;
-    }
-  }
-  if (Number.isInteger(zoom) && zoom >= -1 && zoom <= maximumZoomOut()) zoomLevel = zoom;
 }
 
-async function generate() {
-  if (!wasmReady || generationInProgress) return;
-  setBusy(true);
+function dispatchPendingRequest() {
+  if (!workerReady || workerBusy || !pendingRequest) return;
+
+  const request = pendingRequest;
+  pendingRequest = null;
+  workerBusy = true;
+  worker.postMessage({
+    id: request.id,
+    seed: request.settings.seed,
+    x: request.settings.x,
+    y: request.settings.y,
+    width: VIEWPORT_SIZE,
+    height: VIEWPORT_SIZE,
+  });
+}
+
+function generate() {
+  if (!workerReady) return;
+
+  let settings;
+  try {
+    settings = readSettings();
+  } catch (error) {
+    latestRequestId = ++requestSequence;
+    pendingRequest = null;
+    showError(error instanceof Error ? error.message : String(error));
+    return;
+  }
+
+  const id = ++requestSequence;
+  latestRequestId = id;
+  pendingRequest = { id, settings };
   byId("error-panel").hidden = true;
-  byId("status").textContent = "Generating with the Rust engine…";
-  const startedAt = performance.now();
+  byId("status").textContent = "Preparing map…";
+  updateUrl(settings);
+
+  clearLoadingTimer();
+  byId("loading").hidden = true;
+  loadingTimer = window.setTimeout(() => {
+    if (latestRequestId === id) {
+      byId("loading").hidden = false;
+      byId("map-image").hidden = true;
+      byId("status").textContent = "Generating map…";
+    }
+  }, 500);
+
+  dispatchPendingRequest();
+}
+
+async function displayMap(message) {
+  if (message.id !== latestRequestId) return;
+
+  const bytes = new Uint8Array(message.png);
+  const nextUrl = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
+  const image = byId("map-image");
 
   try {
-    const settings = readSettings();
-    const size = dimensionsAt();
-    const pngBytes = render_map(
-      settings.seed,
-      BigInt(settings.x),
-      BigInt(settings.y),
-      size.width,
-      size.height
-    );
-    renderedPng = pngBytes;
+    image.src = nextUrl;
+    await image.decode();
+    if (message.id !== latestRequestId) {
+      URL.revokeObjectURL(nextUrl);
+      return;
+    }
 
     if (objectUrl) URL.revokeObjectURL(objectUrl);
-    objectUrl = URL.createObjectURL(new Blob([pngBytes], { type: "image/png" }));
-    byId("map-image").src = objectUrl;
-    byId("map-image").hidden = false;
-    byId("dimensions").textContent = size.width + " × " + size.height + " tiles · " +
-      (size.width / CHUNK_SIZE) + " × " + (size.height / CHUNK_SIZE) + " chunks";
-    byId("status").textContent = "Seed " + settings.seed.toString() + " · Origin (" +
-      settings.x + ", " + settings.y + ") · " + (performance.now() - startedAt).toFixed(1) + " ms";
+    objectUrl = nextUrl;
+    renderedPng = bytes;
+    image.hidden = false;
+    byId("loading").hidden = true;
     byId("error-panel").hidden = true;
-    updateUrl(settings);
-  } catch (error) {
-    showError(error instanceof Error ? error.message : String(error));
-  } finally {
-    setBusy(false);
+    byId("download").disabled = false;
+    byId("dimensions").textContent = VIEWPORT_SIZE + " × " + VIEWPORT_SIZE +
+      " tiles · " + (VIEWPORT_SIZE / CHUNK_SIZE) + " × " +
+      (VIEWPORT_SIZE / CHUNK_SIZE) + " chunks";
+    byId("status").textContent = "Seed " + message.seed + " · Origin (" +
+      message.x + ", " + message.y + ") · " + message.elapsedMs.toFixed(1) + " ms";
+  } catch {
+    URL.revokeObjectURL(nextUrl);
+    if (message.id === latestRequestId) {
+      showError("The engine returned image data that the browser could not decode. Try another seed or refresh the page.");
+    }
   }
 }
 
-function changeZoom(nextLevel) {
-  zoomLevel = Math.max(-1, nextLevel);
-  updateScaleControls();
-  generate();
+function handleWorkerMessage({ data }) {
+  if (data.type === "ready") {
+    workerReady = true;
+    byId("loading").hidden = true;
+    byId("status").textContent = "Rust engine ready";
+    generate();
+    return;
+  }
+
+  if (data.type === "init-error") {
+    showError(data.message);
+    byId("generate").disabled = true;
+    return;
+  }
+
+  if (data.type !== "result" && data.type !== "error") return;
+
+  workerBusy = false;
+  if (data.id === latestRequestId) {
+    clearLoadingTimer();
+    if (data.type === "error") {
+      showError(data.message);
+    } else {
+      void displayMap(data);
+    }
+  }
+
+  if (pendingRequest) {
+    dispatchPendingRequest();
+  }
 }
 
 function downloadPng() {
@@ -162,6 +211,7 @@ function copyViewLink() {
     showError(error instanceof Error ? error.message : String(error));
     return;
   }
+
   updateUrl(settings);
   const url = window.location.href;
   if (navigator.clipboard && window.isSecureContext) {
@@ -169,7 +219,7 @@ function copyViewLink() {
       byId("copy-link").textContent = "Link copied";
       window.setTimeout(() => { byId("copy-link").textContent = "Copy view link"; }, 1600);
     }).catch(() => {
-      byId("status").textContent = "Copy failed. You can copy the URL from your browser address bar.";
+      byId("status").textContent = "Copy failed. Copy the URL from your browser address bar.";
     });
   } else {
     byId("status").textContent = "Clipboard access unavailable. Copy the URL from your browser address bar.";
@@ -184,19 +234,6 @@ for (const input of [controls.seed, controls.x, controls.y]) {
 }
 
 byId("generate").addEventListener("click", generate);
-byId("zoom-in").addEventListener("click", () => changeZoom(zoomLevel - 1));
-byId("zoom-out").addEventListener("click", () => changeZoom(zoomLevel + 1));
-
-for (const preset of document.querySelectorAll('input[name="viewport"]')) {
-  preset.addEventListener("change", () => {
-    if (!preset.checked) return;
-    viewportSize = Number(preset.value);
-    zoomLevel = 0;
-    updateScaleControls();
-    generate();
-  });
-}
-
 byId("random-seed").addEventListener("click", () => {
   const bytes = new Uint32Array(2);
   crypto.getRandomValues(bytes);
@@ -212,16 +249,12 @@ byId("download").addEventListener("click", downloadPng);
 byId("copy-link").addEventListener("click", copyViewLink);
 
 loadUrlSettings();
-updateScaleControls();
-
-try {
-  await init();
-  wasmReady = true;
-  byId("loading").hidden = true;
-  await generate();
-} catch (error) {
-  byId("loading").hidden = true;
-  showError("The WebAssembly engine could not start. Refresh the page or check the latest Playground deployment.");
-  byId("status").textContent = error instanceof Error ? error.message : String(error);
+worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
+worker.addEventListener("message", handleWorkerMessage);
+worker.addEventListener("error", (event) => {
+  workerReady = false;
+  pendingRequest = null;
+  showError("The background world generator stopped unexpectedly. Refresh the page to restart it.");
   byId("generate").disabled = true;
-}
+  byId("status").textContent = event.message || "Web Worker error";
+});
