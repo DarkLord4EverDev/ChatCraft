@@ -11,15 +11,22 @@ validates the operation and owns the resulting state transition. Persistence
 will later store non-regenerable player state, but the in-memory model must not
 assume a database or wire format.
 
-## Characters
+## Characters and locations
 
 CharacterId is an application-assigned stable identifier. Character owns its
-inventory and an optional world-tile position. A character starts unplaced;
-the application sets or clears its position as it enters or leaves the world.
-It does not contain account credentials, chat-platform identity,
-sessions, or persistence metadata. The application layer is responsible for
-mapping an authenticated player/account to a character and serializing
-concurrent mutations.
+inventory. The intended player location model is discrete: a character starts
+at a chunk-level location and can travel to a specific WorldSite. Players do
+not navigate the tile grid one tile at a time.
+
+Tile and chunk coordinates remain essential for procedural generation,
+rendering, site placement, maps, and internal spatial calculations. They are
+not the normal player-facing interaction target. The existing tile-position
+and InteractionRange APIs are transitional pending migration; do not extend
+them for new gameplay features.
+
+The generated WorldOverview provides one consolidated view of the sites and
+deduplicated activities available in a chunk. Each site retains its own
+activity list and will later expose site-specific state.
 
 ## Item definitions and inventory
 
@@ -60,18 +67,20 @@ the resource node changes.
 
 ResourceChunk connects deterministic world placement to gameplay. It creates
 runtime ResourceNode values from generated ResourceSpawn descriptors, resolves
-ResourceKindId through an explicit ResourceItemMap, and supports lookup and
-gathering by absolute tile coordinate and resource kind. World generation
-remains independent of gameplay item definitions.
+ResourceKindId through an explicit ResourceItemMap, and currently supports
+tile-coordinate lookup. World generation remains independent of gameplay item
+definitions.
 
 A loaded ResourceChunk owns depletion state for its lifetime. Keep it in the
-application's chunk-state cache while it is active; reconstructing it from
+application's chunk-state cache while active; reconstructing it from
 procedural generation resets depletion. A future persistence layer must
-restore saved node state before exposing a reloaded chunk. ResourceChunk::gather_at requires an explicit InteractionRange and checks
-the character's current position before invoking the atomic gather operation.
-Range is an inclusive Euclidean radius in tiles, evaluated with widened
-integer arithmetic. An unplaced character cannot gather through this API.
-Tools, ownership, permissions, and cooldowns remain caller responsibilities.
+restore saved node state before exposing a reloaded chunk.
+
+The tile-based ResourceChunk::gather_at path is transitional. New gameplay
+interactions should target a site/location and a stable deposit identifier,
+not a tile coordinate or interaction radius. Resource deposits will move under
+site-owned runtime state in a subsequent focused change. Tools, ownership,
+permissions, and cooldowns remain caller responsibilities.
 
 ## Current limitations
 
@@ -88,6 +97,6 @@ Tools, ownership, permissions, and cooldowns remain caller responsibilities.
 
 ## Next gameplay work
 
-Add tool requirements and action permissions/cooldowns on top of the position-
-aware gathering boundary, then build crafting on the existing all-or-nothing
-inventory primitives.
+Migrate character location and gathering to discrete WorldSite/location
+identities, then attach resource deposits and activity summaries to site state.
+Follow with crafting, tools, and activity-specific gameplay rules.

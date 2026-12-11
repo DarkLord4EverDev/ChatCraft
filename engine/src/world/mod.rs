@@ -8,6 +8,7 @@ pub mod region;
 pub mod rendering;
 pub mod resources;
 pub mod seed;
+pub mod sites;
 
 pub use cache::{CacheConfig, ChunkCache, ChunkHandle, InsertReport, RemoveError};
 pub use chunk::{Chunk, ChunkError, TileId, TileOverride, TileStorageKind};
@@ -19,3 +20,8 @@ pub use resources::{
     ResourceRule, ResourceSpawn,
 };
 pub use seed::WorldSeed;
+pub use sites::{
+    SITE_PLACEMENT_VERSION, SiteActivity, SiteCandidate, SiteCatalog, SiteCatalogError,
+    SiteCategory, SiteEnvironment, SiteGenerator, SiteKind, SiteRule, WaterFeature, WorldSite,
+    WorldSiteId,
+};

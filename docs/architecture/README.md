@@ -22,8 +22,8 @@ depend on a particular database, chat provider, web framework, or renderer.
 
 - engine owns platform-independent game rules, world identity, coordinates,
   and procedural systems.
-- Player-facing domain rules live in engine::game; world generation and map
-  rendering remain in engine::world.
+- Player-facing domain rules live in engine::game; world generation, site
+  placement, and map rendering remain in engine::world.
 - Keep related functionality in nested modules such as
   engine::world::generator; do not create a crate for every subsystem.
 - Future crates should be introduced when ownership, compilation, reuse, or
@@ -45,6 +45,11 @@ Generated content should be a pure function of explicit inputs:
 Independent generation systems should use stable, separately derived random
 streams. A change to resource placement should not unexpectedly change
 continent shapes or unrelated structures.
+
+World sites are meaningful destinations layered over terrain. Site placement
+consumes biome and water-aware candidates; it does not infer rivers from biome
+names or mutate terrain. See world-sites.md for the current contract and
+candidate-extraction boundary.
 
 Use multiple scales and signals for terrain rather than treating one noise
 function as a complete world generator. Candidate techniques include gradient
@@ -86,7 +91,9 @@ world-rendering.md for output contracts and current limitations.
 
 Chat commands are an input protocol, not game logic. Parse them into typed
 actions, validate them in the application/domain layer, and return structured
-results that adapters can render for their platform.
+results that adapters can render for their platform. Player-facing interactions
+select a current location, destination, or activity; they should not require
+tile-by-tile movement.
 
 The server owns authoritative state. Critical state changes need transaction
 boundaries, idempotency, and version checks when persistence is introduced.
@@ -96,7 +103,8 @@ boundaries, idempotency, and version checks when persistence is introduced.
 The engine crate contains deterministic random streams, a noise abstraction,
 a FastNoise Lite adapter, terrain and climate fields, biome classification,
 D8 drainage, compact chunk tile data, sparse player overrides, negative-safe
-region coordinate mapping, a bounded in-memory chunk cache, and ASCII/PNG
-biome-map rendering. See world-generation.md, chunks-and-regions.md,
+region coordinate mapping, a bounded in-memory chunk cache, ASCII/PNG
+biome-map rendering, and biome-aware site placement over supplied environment
+candidates. See world-generation.md, world-sites.md, chunks-and-regions.md,
 chunk-cache.md, and world-rendering.md for implementation details and known
 limitations.
