@@ -1,6 +1,6 @@
 //! Biome-aware, deterministic gameplay-site placement.
-use super::generator::random::mix64;
-use super::{Biome, ChunkCoord, TileCoord, WorldSeed};
+use super::generator::{random::mix64, Biome};
+use super::{ChunkCoord, TileCoord, WorldSeed};
 use std::{error::Error, fmt};
 
 pub const SITE_PLACEMENT_VERSION: u32 = 1;
