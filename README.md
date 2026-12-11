@@ -2,7 +2,7 @@
 
 ChatCraft is a persistent, multiplayer sandbox RPG designed around chat-first interaction. Players explore a shared procedural world, gather resources, craft items, build and claim places, and take part in traditional RPG activities such as quests and turn-based combat.
 
-The project is being built from the engine outward. Its first milestone is a deterministic, platform-independent world foundation; chat platforms, APIs, storage backends, and hosting are adapters around that core rather than dependencies of it.
+The project is being built from the engine outward. Its first milestones establish a deterministic, platform-independent world foundation; chat platforms, APIs, storage backends, and hosting are adapters around that core rather than dependencies of it.
 
 ## Project principles
 
@@ -16,13 +16,14 @@ The project is being built from the engine outward. Its first milestone is a det
 
 ## Development status
 
-ChatCraft is at the foundation stage. The initial work establishes project conventions, core types, deterministic coordinate handling, and continuous integration. Gameplay, world storage, networking, and rendering will be added in deliberate milestones after their interfaces have been validated.
+The foundation is in place, and the first procedural-generation slice is under development. It introduces deterministic random streams, a noise abstraction, a portable initial noise backend, and a two-layer terrain prototype. Biomes, rivers, resources, persistence, rendering, and gameplay are intentionally separate follow-up milestones.
 
 ## Repository layout
 
 The Rust workspace starts intentionally small. Code is split into crates when a boundary has a real reason to exist, not merely to create a directory for every planned feature.
 
 - crates/chatcraft-core/ — platform-independent domain types and foundational world concepts.
+- crates/chatcraft-worldgen/ — deterministic noise sampling and procedural terrain generation.
 - .github/ — automation, contribution templates, and repository guidance.
 - docs/ — architecture decisions, development workflow, and design notes.
 
@@ -36,7 +37,13 @@ Install a current stable Rust toolchain with rustfmt and clippy, then run:
     cargo clippy --workspace --all-targets -- -D warnings
     cargo test --workspace --all-targets
 
-See CONTRIBUTING.md for the development workflow and docs/architecture/README.md for the current architectural direction.
+Run the local procedural-generation benchmarks with:
+
+    cargo bench -p chatcraft-worldgen --bench noise_sampling
+
+Benchmark results depend on the machine and toolchain. Record both when comparing implementations; do not treat one machine's results as universal.
+
+See CONTRIBUTING.md for the development workflow, AGENTS.md for coding-agent guidance, and docs/architecture/README.md for the architectural direction.
 
 ## Project guidance
 
