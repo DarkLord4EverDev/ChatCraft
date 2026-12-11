@@ -209,7 +209,6 @@ impl BiomeMap {
     }
 }
 
-
 /// Reusable renderer for bounded biome-map regions.
 ///
 /// Construct once per world seed and reuse it for successive chunk requests.
