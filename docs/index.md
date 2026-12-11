@@ -4,6 +4,8 @@ A language- and platform-independent explanation of how ChatCraft works. Follow 
 
 <div class="wiki-index" markdown>
 
+<div class="wiki-index__section" markdown>
+
 ## World model
 
 <div class="wiki-index__links" markdown>
@@ -17,6 +19,9 @@ A language- and platform-independent explanation of how ChatCraft works. Follow 
 
 [**Resources**](architecture/resources.md) — Deterministic placement and deposit behavior.
 </div>
+</div>
+
+<div class="wiki-index__section" markdown>
 
 ## Spatial data and presentation
 
@@ -31,6 +36,9 @@ A language- and platform-independent explanation of how ChatCraft works. Follow 
 
 [**World Playground**](architecture/playground.md) — The interactive viewer and its responsibilities.
 </div>
+</div>
+
+<div class="wiki-index__section" markdown>
 
 ## Gameplay and state
 
@@ -39,6 +47,9 @@ A language- and platform-independent explanation of how ChatCraft works. Follow 
 
 [**System overview**](architecture/README.md) — How generation, actions, persistence and presentation fit together.
 </div>
+</div>
+
+<div class="wiki-index__section" markdown>
 
 ## Project reference
 
@@ -54,6 +65,7 @@ A language- and platform-independent explanation of how ChatCraft works. Follow 
 [**Getting started**](development/getting-started.md) — Contributing to the project.
 
 [**Documentation rules**](development/documentation.md) — How the two wikis stay accurate and distinct.
+</div>
 </div>
 
 </div>
