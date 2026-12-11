@@ -16,7 +16,7 @@ The project is being built from the engine outward. Its first milestones establi
 
 ## Development status
 
-The engine now has deterministic procedural terrain, climate, biome, and drainage foundations, plus a compact chunk tile model, sparse player overrides, and negative-safe region coordinate mapping. Durable persistence, caching, rendering, and gameplay remain separate follow-up milestones.
+The engine now has deterministic procedural terrain, climate, biome, and drainage foundations, plus compact chunk data, negative-safe region mapping, and a bounded in-memory chunk cache with LRU eviction and dirty/pin protection. Durable persistence, rendering, and gameplay remain follow-up milestones.
 
 ## Repository layout
 
@@ -41,6 +41,7 @@ Install a current stable Rust toolchain with rustfmt and clippy, then run:
 Run the local procedural-generation benchmarks with:
 
     cargo run --release -p engine --example noise_sampling
+    cargo run --release -p engine --example cache_workload
 
 Benchmark results depend on the machine and toolchain. Record both when comparing implementations; do not treat one machine's results as universal.
 
