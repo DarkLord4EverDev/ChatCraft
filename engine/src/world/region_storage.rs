@@ -383,7 +383,7 @@ fn crc32(bytes: &[u8]) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::world::{Chunk, TileId};
+    use crate::world::Chunk;
 
     fn make_chunk(coord: ChunkCoord) -> Chunk {
         Chunk::from_tiles(coord, &vec![TileId::new(1); TILES_PER_CHUNK]).unwrap()
@@ -481,10 +481,14 @@ mod tests {
         );
 
         let mut bytes = snapshot.to_bytes();
-        let checksum = crc32(&bytes[..bytes.len() - CHECKSUM_LEN]);
-        bytes.extend_from_slice(&[0]);
-        let end = bytes.len();
-        bytes[end - 5..end - 1].copy_from_slice(&checksum.to_le_bytes());
-        assert_eq!(RegionSnapshot::from_bytes(&bytes), Err(RegionDecodeError::TooLarge).or(Err(RegionDecodeError::TrailingBytes)));
+        let checksum_position = bytes.len() - CHECKSUM_LEN;
+        bytes.splice(checksum_position..checksum_position, [0]);
+        let checksum_position = bytes.len() - CHECKSUM_LEN;
+        let checksum = crc32(&bytes[..checksum_position]);
+        bytes[checksum_position..].copy_from_slice(&checksum.to_le_bytes());
+        assert_eq!(
+            RegionSnapshot::from_bytes(&bytes),
+            Err(RegionDecodeError::TrailingBytes)
+        );
     }
 }
