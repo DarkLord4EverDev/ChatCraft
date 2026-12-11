@@ -29,7 +29,9 @@ impl fmt::Display for MapRenderError {
             Self::InvalidDimensions => {
                 formatter.write_str("map width and height must be non-zero and fit PNG dimensions")
             }
-            Self::AllocationFailed => formatter.write_str("not enough memory to allocate the requested map"),
+            Self::AllocationFailed => {
+                formatter.write_str("not enough memory to allocate the requested map")
+            }
             Self::CoordinateOverflow => {
                 formatter.write_str("map extent exceeds the representable world coordinates")
             }
@@ -114,7 +116,9 @@ impl BiomeMap {
         let terrain = TerrainGenerator::new(seed)?;
         let climate = ClimateGenerator::new(seed, ClimateConfig::default())?;
         let mut biomes = Vec::new();
-        biomes.try_reserve_exact(pixel_count).map_err(|_| MapRenderError::AllocationFailed)?;
+        biomes
+            .try_reserve_exact(pixel_count)
+            .map_err(|_| MapRenderError::AllocationFailed)?;
 
         for y in 0..height {
             let world_y = origin.y + y as i64;
@@ -180,9 +184,15 @@ impl BiomeMap {
 
     /// Encodes the biome map as an RGB PNG image.
     pub fn encode_png(&self) -> Result<Vec<u8>, MapRenderError> {
-        let byte_count = self.biomes.len().checked_mul(3).ok_or(MapRenderError::InvalidDimensions)?;
+        let byte_count = self
+            .biomes
+            .len()
+            .checked_mul(3)
+            .ok_or(MapRenderError::InvalidDimensions)?;
         let mut pixels = Vec::new();
-        pixels.try_reserve_exact(byte_count).map_err(|_| MapRenderError::AllocationFailed)?;
+        pixels
+            .try_reserve_exact(byte_count)
+            .map_err(|_| MapRenderError::AllocationFailed)?;
         for biome in &self.biomes {
             pixels.extend_from_slice(&biome_color(*biome));
         }

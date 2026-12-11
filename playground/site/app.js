@@ -42,6 +42,10 @@ function dimensionsAt(level = zoomLevel) {
   return { width: tiles, height: tiles };
 }
 
+function maximumZoomOut() {
+  return Math.floor(Math.log2(MAX_DIMENSION / viewportSize));
+}
+
 function updateScaleControls() {
   let size;
   try { size = dimensionsAt(); } catch { size = { width: MAX_DIMENSION, height: MAX_DIMENSION }; }
@@ -49,7 +53,7 @@ function updateScaleControls() {
   const countY = size.height / CHUNK_SIZE;
   byId("scale-summary").textContent = countX.toLocaleString() + " × " + countY.toLocaleString() + " chunks";
   byId("zoom-in").disabled = zoomLevel <= -1;
-  byId("zoom-out").disabled = viewportSize * (2 ** (zoomLevel + 1)) > MAX_DIMENSION;
+  byId("zoom-out").disabled = zoomLevel >= maximumZoomOut();
 }
 
 function showError(message) {
@@ -93,7 +97,7 @@ function loadUrlSettings() {
       preset.checked = Number(preset.value) === view;
     }
   }
-  if (Number.isInteger(zoom) && zoom >= -1 && zoom <= 32) zoomLevel = zoom;
+  if (Number.isInteger(zoom) && zoom >= -1 && zoom <= maximumZoomOut()) zoomLevel = zoom;
 }
 
 async function generate() {

@@ -12,7 +12,7 @@ The playground is a browser-based inspection surface for procedural world output
 - GitHub Actions builds the WebAssembly module and deploys the assembled static site to GitHub Pages.
 - The browser performs generation locally; no application server or user data storage is required.
 
-The adapter exposes the engine's deterministic `BiomeMap` renderer. The adapter exposes the deterministic `BiomeMap` renderer as PNG. There is no fixed chunk-count or pixel-count cap; dimensions, coordinate bounds, and available memory are the practical limits. Very large requests may fail safely when memory cannot be reserved.
+The adapter exposes the engine's deterministic `BiomeMap` renderer as PNG. There is no fixed chunk-count or pixel-count cap; image dimensions, world-coordinate bounds, and available memory are the practical limits. Very large requests may fail when memory cannot be reserved.
 
 ## Current controls
 
@@ -21,8 +21,7 @@ The adapter exposes the engine's deterministic `BiomeMap` renderer. The adapter 
 - Local, Region and Province viewport presets.
 - Map-overlay zoom controls that expand or contract the generated viewport.
 - PNG biome map presentation and export.
-- PNG export.
-- Shareable view URLs containing the seed, origin, viewport, zoom and output mode.
+- Shareable view URLs containing the seed, origin, viewport and zoom.
 
 ## Feature boundaries
 
