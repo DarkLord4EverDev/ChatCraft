@@ -18,13 +18,13 @@ pub enum NoiseAlgorithm {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NoiseConfig {
     pub seed: i32,
-    pub frequency: f64,
+    pub frequency: f32,
     pub algorithm: NoiseAlgorithm,
 }
 
 impl NoiseConfig {
     #[must_use]
-    pub const fn new(seed: i32, frequency: f64, algorithm: NoiseAlgorithm) -> Self {
+    pub const fn new(seed: i32, frequency: f32, algorithm: NoiseAlgorithm) -> Self {
         Self {
             seed,
             frequency,
@@ -86,7 +86,7 @@ impl FastNoiseField {
 
 impl Noise2D for FastNoiseField {
     fn sample(&self, x: f64, y: f64) -> f64 {
-        self.inner.get_noise_2d(x, y)
+        f64::from(self.inner.get_noise_2d(x, y))
     }
 }
 
@@ -96,7 +96,7 @@ mod tests {
 
     #[test]
     fn rejects_non_finite_and_non_positive_frequencies() {
-        for frequency in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+        for frequency in [0.0, -1.0, f32::NAN, f32::INFINITY] {
             assert_eq!(
                 FastNoiseField::new(NoiseConfig::new(1, frequency, NoiseAlgorithm::OpenSimplex2))
                     .err(),
