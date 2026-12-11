@@ -1,100 +1,75 @@
-# System overview
+# How ChatCraft fits together
 
-<div class="page-intro">ChatCraft separates reproducible world facts, mutable game state, player actions and derived views. These boundaries keep game rules portable across languages, databases and deployment styles.</div>
+<div class="page-intro">ChatCraft has two connected paths: one creates a reproducible world, the other changes that world through authoritative game actions. Persistence preserves those changes; presentation lets different clients explore the result.</div>
 
-## The system at a glance
+## Two paths, one world
 
-<div class="system-map" markdown>
-
-<div class="system-map__row"><span class="system-map__label">World identity</span><strong>Seed · coordinates · rule versions</strong><span class="system-map__note">Inputs that make generated facts reproducible</span></div>
-<div class="system-map__connector">↓</div>
-<div class="system-map__row"><span class="system-map__label">Generated facts</span><strong>Terrain · climate · sites · structures · resources</strong><span class="system-map__note">Reconstructed when needed; not saved tile by tile</span></div>
-<div class="system-map__connector">↓</div>
-<div class="system-map__row system-map__row--accent"><span class="system-map__label">Game rules</span><strong>Intent → validation → atomic state transition</strong><span class="system-map__note">The authoritative host decides what actually happens</span></div>
-<div class="system-map__connector">↓</div>
-<div class="system-map__row"><span class="system-map__label">Persistent state</span><strong>Characters · inventory · edits · depletion · ownership</strong><span class="system-map__note">Only facts that cannot safely be regenerated</span></div>
-<div class="system-map__connector">↓</div>
-<div class="system-map__row"><span class="system-map__label">Derived views</span><strong>Maps · summaries · chat responses</strong><span class="system-map__note">Replaceable presentation; never the source of authority</span></div>
-
+<div class="architecture-map" markdown>
+  <div class="architecture-lane">
+    <div class="architecture-lane__heading"><span>01</span><strong>Build the world</strong><small>Deterministic · reconstructable</small></div>
+    <div class="architecture-node"><strong>World identity</strong><span>Seed · coordinates · rule versions</span></div><div class="architecture-arrow">↓</div>
+    <div class="architecture-node"><strong>World generation</strong><span>Terrain · climate · biomes · drainage</span></div><div class="architecture-arrow">↓</div>
+    <div class="architecture-node"><strong>World content</strong><span>Sites · structures · resource descriptors</span></div>
+    <div class="architecture-lane__foot">Explicit inputs and rules reconstruct the same base facts.</div>
+  </div>
+  <div class="architecture-join"><span>World context</span><b>＋</b><span>Player intent</span></div>
+  <div class="architecture-lane architecture-lane--action">
+    <div class="architecture-lane__heading"><span>02</span><strong>Change the world</strong><small>Validated · authoritative</small></div>
+    <div class="architecture-node"><strong>Player action</strong><span>Actor · intent · target</span></div><div class="architecture-arrow">↓</div>
+    <div class="architecture-node architecture-node--accent"><strong>Game rules</strong><span>Resolve · validate · calculate · commit</span></div><div class="architecture-arrow">↓</div>
+    <div class="architecture-node"><strong>Mutable state</strong><span>Inventory · edits · depletion · ownership</span></div>
+    <div class="architecture-lane__foot">Only a valid, committed transition becomes a game-state change.</div>
+  </div>
+  <div class="architecture-bottom">
+    <div><span class="eyebrow">Preserve</span><strong>Persistence</strong><p>Save facts that cannot safely be regenerated. Version and protect durable changes.</p></div>
+    <div><span class="eyebrow">Present</span><strong>Derived views</strong><p>Build maps, summaries and chat responses from authoritative facts. Views never become authority.</p></div>
+  </div>
 </div>
 
-## The main boundaries
+The paths meet when an action needs world context. Gathering, for example, uses a generated deposit descriptor and current inventory; the rules validate both, then commit the reward and deposit reduction as one logical result.
 
-| System | Responsibility | Main contract |
+## The boundaries that matter
+
+| Boundary | What belongs here | What it must guarantee |
 |---|---|---|
-| World model | Shared spatial identity and relationships | Coordinates and ownership |
-| World generation | Terrain, climate, biomes and generated content | Seed + rules + position → stable facts |
-| Destination model | Sites, structures and activities | Environment-qualified descriptors |
-| Gameplay state | Characters, inventory, depletion and progression | Validated state transitions |
-| Action processing | Permissions, prerequisites and outcomes | Intent → atomic result |
-| Persistence | Facts that cannot safely be regenerated | Durable, versioned state |
-| Presentation | Maps, summaries and chat responses | Derived views, never authority |
+| World identity | Seed, coordinates and rule versions | Stable inputs for reproducible facts |
+| Generation | Terrain, climate and generated descriptors | Output depends on explicit inputs |
+| Game rules | Permissions, prerequisites and outcomes | Invalid actions do not partially mutate state |
+| Mutable state | Characters, inventory, edits and ownership | Conflicting changes are coordinated |
+| Persistence | Non-regenerable player and world changes | Durable, recoverable and versioned records |
+| Presentation | Maps, summaries and chat interfaces | Replaceable views, never authority |
 
-## Three kinds of information
-
-<div class="grid cards" markdown>
-
--   :material-earth: **Generated world facts**
-
-    ---
-
-    Reconstructed from world identity, coordinates, configuration and rule versions.
-
--   :material-account-edit: **Mutable game state**
-
-    ---
-
-    Changes through play: inventories, depletion, construction, ownership and progression.
-
--   :material-eye-outline: **Derived views**
-
-    ---
-
-    Maps, chunk summaries and chat responses assembled for a particular client or purpose.
-
-</div>
-
-A generated descriptor is not the same thing as a saved player change. A map or summary is not the authority for either.
-
-## How an action becomes game state
+## Trace one action from request to result
 
 <div class="process-flow action-flow" markdown>
-
 <div class="process-step"><span class="step-index">01</span><strong>Receive intent</strong><p>Identify the actor and requested action.</p></div>
-<div class="process-step"><span class="step-index">02</span><strong>Resolve context</strong><p>Find the location, target and relevant state.</p></div>
+<div class="process-step"><span class="step-index">02</span><strong>Resolve context</strong><p>Find the location, target and current state.</p></div>
 <div class="process-step"><span class="step-index">03</span><strong>Validate</strong><p>Check permissions, prerequisites, quantities and limits.</p></div>
-<div class="process-step"><span class="step-index">04</span><strong>Calculate</strong><p>Prepare the complete proposed result without mutation.</p></div>
+<div class="process-step"><span class="step-index">04</span><strong>Calculate</strong><p>Prepare the complete result without mutation.</p></div>
 <div class="process-step"><span class="step-index">05</span><strong>Commit</strong><p>Apply the transition atomically.</p></div>
-<div class="process-step"><span class="step-index">06</span><strong>Persist</strong><p>Save durable success before acknowledging it.</p></div>
-<div class="process-step"><span class="step-index">07</span><strong>Respond</strong><p>Return a structured outcome any client can present.</p></div>
-
+<div class="process-step"><span class="step-index">06</span><strong>Persist</strong><p>Durably record the change before acknowledging success.</p></div>
+<div class="process-step"><span class="step-index">07</span><strong>Respond</strong><p>Return a structured outcome for any client.</p></div>
 </div>
 
-!!! success "Core invariant"
-    A failed action must leave no partial changes. Retrying a successful critical request must not apply it a second time.
+!!! success "The invariant"
+    A failed action leaves no partial changes. Retrying a successful critical request must not apply it a second time.
 
-## Determinism and compatibility
+## Follow a subsystem
 
-Generated output is a function of explicit inputs: world seed, subsystem rule version, coordinates and configuration. Independent systems use independent deterministic derivations, so changing structure placement must not unexpectedly change terrain or resource placement.
+<div class="system-topic-grid" markdown>
+<div><strong>World generation</strong><p>How explicit inputs produce terrain, climate and deterministic content.</p><a href="world-generation.md">Read generation →</a></div>
+<div><strong>Spatial data</strong><p>How chunks, regions and bounded caches organize a large world.</p><a href="chunks-and-regions.md">Read spatial organization →</a></div>
+<div><strong>Gameplay</strong><p>How characters, inventory and actions obey consistent rules.</p><a href="gameplay.md">Read gameplay logic →</a></div>
+<div><strong>Persistence</strong><p>What must be saved and how durable changes stay safe.</p><a href="resources.md">Read state and resources →</a></div>
+<div><strong>Rendering</strong><p>How generated facts become maps and interactive views.</p><a href="world-rendering.md">Read rendering →</a></div>
+<div><strong>Client boundary</strong><p>How the Playground inspects world data without owning it.</p><a href="wasm-contract.md">Read the client contract →</a></div>
+</div>
 
-Exact cross-language compatibility requires canonical input encoding, ordering, numeric precision, rounding and explicit hash/random algorithms. Unspecified language defaults are not a compatibility contract.
+## Design constraints
 
-## Spatial organization
+- **Reproducibility:** generated output depends on explicit inputs, canonical rules and versioned algorithms.
+- **Authority:** clients request actions and display results; they do not decide whether a change succeeded.
+- **Bounded work:** generate spatial data on demand, bound memory use and avoid a global simulation tick.
+- **Portability:** rules describe behavior, not a required language, database or deployment topology.
 
-The world uses an integer tile grid grouped into chunks and larger regions. These units bound generation, caching and persistence work. Players primarily interact with meaningful destinations and activities rather than needing to understand the tile grid.
-
-## Persistence boundary
-
-Save facts that cannot be reconstructed safely: character state, inventory, progression, player edits, construction, resource depletion, ownership, discoveries, quests, events and version metadata. Do not save every generated tile by default.
-
-Persistence needs atomic updates, idempotent retries, corruption detection, safe writes, recovery and migrations. Saved changes take precedence over regenerated base data.
-
-## Authority and concurrency
-
-The authoritative host validates actions and owns canonical mutable state. Clients may cache and display information but cannot declare a successful state change. Independent spatial areas should proceed without one global world lock; conflicting actions on the same inventory or deposit must be serialized or use transactional/version-check semantics.
-
-Simulation should be event-driven or scheduled around meaningful activity rather than a fixed global tick.
-
-## Replaceable technology
-
-A different language can implement the same rules; a different database can store the same logical records; a different chat provider can submit the same actions; and a different renderer can consume the same summaries. A monolith or distributed deployment can preserve the same authority and consistency rules.
+A different implementation can preserve these contracts. The architecture is defined by its rules and invariants, not by a particular technology stack.
