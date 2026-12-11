@@ -187,4 +187,7 @@
     grid-template-columns: 1fr;
   }
 }
-\n/* Shared reading and keyboard-navigation refinements. */\n.md-typeset h1, .md-typeset h2, .md-typeset h3 { text-wrap: balance; }\n.md-typeset [id] { scroll-margin-top: 5rem; }\n
+
+/* Shared reading and keyboard-navigation refinements. */
+.md-typeset h1, .md-typeset h2, .md-typeset h3 { text-wrap: balance; }
+.md-typeset [id] { scroll-margin-top: 5rem; }

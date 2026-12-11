@@ -346,7 +346,10 @@ function pointerUp(event) {
   cursor = { x: (event.clientX - rect.left) * canvas.width / rect.width, y: (event.clientY - rect.top) * canvas.height / rect.height };
   const moved = Math.abs(event.clientX - dragging.x) + Math.abs(event.clientY - dragging.y);
   dragging = null; viewport.classList.remove("dragging");
-  if (moved < 5) {\n    const point = worldAt(cursor.x, cursor.y);\n    inspectWorldAt(point.x, point.y);\n  }
+  if (moved < 5) {
+    const point = worldAt(cursor.x, cursor.y);
+    inspectWorldAt(point.x, point.y);
+  }
   markDirty();
 }
 function loadUrl() {
@@ -380,7 +383,8 @@ $("copy-link").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(location.href); $("copy-link").textContent = "Copied"; setTimeout(() => $("copy-link").textContent = "Share view", 1400); }
   catch { $("map-error").textContent = "Clipboard unavailable. Copy the address bar URL instead."; $("map-error").hidden = false; }
 });
-viewport.addEventListener("keydown", keyboardMap);\nviewport.addEventListener("pointerdown", pointerDown);
+viewport.addEventListener("keydown", keyboardMap);
+viewport.addEventListener("pointerdown", pointerDown);
 viewport.addEventListener("pointermove", pointerMove);
 viewport.addEventListener("pointerup", pointerUp);
 viewport.addEventListener("pointercancel", pointerUp);
