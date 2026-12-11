@@ -2,45 +2,49 @@
 
 ## Purpose
 
-The playground is a browser-based inspection tool for procedural world output. It is not a game client and does not own world-generation rules. It calls the same Rust engine crate used by the rest of the project, compiled to WebAssembly.
+The playground is a browser-based inspection surface for procedural world output. It is not a game client and does not own world-generation rules. It calls the same Rust engine crate used by the rest of the project, compiled to WebAssembly.
 
 ## Boundaries
 
-- `engine/` remains platform-independent and has no browser or WebAssembly dependencies.
-- `playground/wasm/` is a thin adapter. It validates browser-facing inputs and calls engine APIs.
-- `playground/site/` contains the static browser interface.
+- \`engine/\` remains platform-independent and has no browser or WebAssembly dependencies.
+- \`playground/wasm/\` is a thin adapter. It converts browser inputs into engine calls and returns presentation data.
+- \`playground/site/\` contains the static browser interface.
 - GitHub Actions builds the WebAssembly module and deploys the assembled static site to GitHub Pages.
 - The browser performs generation locally; no application server or user data storage is required.
 
-The adapter currently exposes the existing deterministic `BiomeMap` PNG and ASCII renderers. It does not reimplement terrain, climate, or biome classification in JavaScript.
+The adapter exposes the engine's deterministic \`BiomeMap\` renderer. A single engine map is encoded into PNG and ASCII output, avoiding separate terrain and climate sampling passes.
 
-## Controls
+## Current controls
 
-The first version exposes world seed, map origin, width, height, PNG preview/export, and ASCII output. Map dimensions are bounded by the engine's `MAX_MAP_PIXELS` limit.
+- Unsigned 64-bit world seed, including random seed generation.
+- Signed world origin coordinates; negative coordinates are supported.
+- Local, Region and Province viewport presets.
+- Tile-count zoom with the engine's maximum map-pixel limit.
+- PNG and ASCII presentation modes.
+- PNG export.
+- Shareable view URLs containing the seed, origin, viewport, zoom and output mode.
 
-Terrain and climate parameter sliders are intentionally not exposed yet: the current engine generator uses fixed internal configuration. Adding UI controls before the engine has validated, explicit configuration types would create misleading controls that do not actually tune generation.
+## Feature boundaries
 
-Likewise, resource and structure overlays are deferred until the engine exposes a stable consolidated render-data API. The current site generator needs environment candidates and the resource generator needs configured rules; the playground must not fabricate these independently.
+The current playground displays biome classifications only. It does not claim to display authoritative gameplay tiles, resource deposits, structures, player state, elevation or hydrology overlays.
+
+Those views should be added through engine-owned inspection APIs. In particular, resource and structure overlays should use the same consolidated chunk gameplay overview used by gameplay responses, rather than duplicating procedural rules in browser JavaScript. Terrain and climate tuning controls should wait until validated engine configuration types are public.
 
 ## Build
 
 The adapter is excluded from the root Cargo workspace and has its own manifest and target directory:
 
-```sh
+\`\`\`sh
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.100 --locked
 cargo build --release --manifest-path playground/wasm/Cargo.toml --target wasm32-unknown-unknown
 mkdir -p dist/pkg
 wasm-bindgen --target web --out-dir dist/pkg playground/wasm/target/wasm32-unknown-unknown/release/playground.wasm
 cp -R playground/site/. dist/
-```
+\`\`\`
 
-Serve `dist/` over HTTP; browser ES modules and WebAssembly should not be tested through `file://`.
+Serve \`dist/\` over HTTP; browser ES modules and WebAssembly should not be tested through \`file://\`.
 
 ## Deployment
 
-The `.github/workflows/playground.yml` workflow builds on relevant pull requests and deploys on pushes to `main`. It configures GitHub Pages to use GitHub Actions and deploys through the `github-pages` environment.
-
-## Future extensions
-
-Add controls only when corresponding engine configuration or inspection APIs exist. Likely additions are terrain/climate configuration, elevation and hydrology layers, world-site/resource overlays, chunk inspection, and map scale controls. Each should call engine-owned APIs and have deterministic tests.
+The \`.github/workflows/playground.yml\` workflow builds on relevant pull requests and deploys on pushes to \`main\`. It configures GitHub Pages to use GitHub Actions and deploys through the \`github-pages\` environment.
