@@ -54,8 +54,8 @@ pub struct LocalChunkCoord {
 impl LocalChunkCoord {
     #[must_use]
     pub const fn new(x: u8, y: u8) -> Self {
-        assert!(i64::from(x) < REGION_SIZE_CHUNKS);
-        assert!(i64::from(y) < REGION_SIZE_CHUNKS);
+        assert!(x < REGION_SIZE_CHUNKS as u8);
+        assert!(y < REGION_SIZE_CHUNKS as u8);
         Self { x, y }
     }
 
