@@ -78,6 +78,7 @@ function showError(message) {
   byId("map-image").hidden = true;
   byId("ascii-map").hidden = true;
   byId("status").textContent = "Generation failed";
+  byId("download").disabled = true;
 }
 
 function setBusy(busy) {
@@ -178,7 +179,13 @@ function downloadPng() {
 }
 
 function copyViewLink() {
-  const settings = readSettings();
+  let settings;
+  try {
+    settings = readSettings();
+  } catch (error) {
+    showError(error instanceof Error ? error.message : String(error));
+    return;
+  }
   updateUrl(settings);
   const url = window.location.href;
   if (navigator.clipboard && window.isSecureContext) {

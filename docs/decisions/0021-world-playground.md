@@ -10,10 +10,10 @@ Procedural generation and rendering need a visual inspection surface before game
 
 ## Decision
 
-- Compile a thin Rust adapter against the existing engine crate for \`wasm32-unknown-unknown\`.
+- Compile a thin Rust adapter against the existing engine crate for `wasm32-unknown-unknown`.
 - Keep browser bindings and UI outside the engine crate.
 - Use a static HTML, CSS and JavaScript site deployed through GitHub Pages.
-- Expose deterministic biome output from the engine's \`BiomeMap\` renderer.
+- Expose deterministic biome output from the engine's `BiomeMap` renderer.
 - Keep the browser stateless; a view URL captures the seed, origin, viewport, zoom and output mode.
 - Add inspection controls only when matching engine configuration or inspection APIs exist.
 
