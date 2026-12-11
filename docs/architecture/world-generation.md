@@ -14,7 +14,30 @@ The initial implementation includes:
 - A two-layer terrain prototype: low-frequency continentalness plus
   higher-frequency elevation detail.
 - Deterministic 64x64 chunk generation in row-major order.
+- Independent climate fields for temperature and moisture.
+- A first-pass biome classifier for ocean, beach, desert, grassland, forest,
+  taiga, tundra, swamp, and mountain.
 - A local benchmark executable for 64x64 and 256x256 sampling workloads.
+
+## Climate and biome model (initial)
+
+Climate generation has its own temperature and moisture noise streams, so
+changing climate sampling does not perturb terrain generation. The initial
+latitude model treats the world's y-axis as latitude: y=0 is the equator and
+the configured latitude span reaches the polar band. The default span is
+100,000 tiles; values beyond it remain in the polar band.
+
+Temperature combines a broad latitude gradient, a smaller deterministic
+temperature variation, and cooling for positive terrain elevation. Humidity
+is a normalized moisture-noise field. It is a moisture proxy, not a physical
+precipitation, evaporation, or water-budget simulation.
+
+Biome classification consumes continuous terrain and climate samples. Its
+thresholds are deliberately provisional. In particular, the current terrain
+field has not been calibrated to a global sea level, so ocean and beach
+thresholds are placeholders rather than a finalized coastline model. The
+classifier is kept separate from sampling so thresholds can be tuned without
+changing terrain or climate fields.
 
 ## Determinism contract
 
@@ -51,8 +74,8 @@ thresholds to ordinary pull-request CI.
 
 ## Not implemented yet
 
-- Biome and climate classification.
-- Rivers, drainage, coast shaping, erosion, and caves.
+- Hydrology, drainage, flow accumulation, and rivers.
+- Calibrated coast shaping, erosion, and caves.
 - Resource and structure placement.
 - Chunk caching, region persistence, or rendering.
 - Cross-platform bitwise deterministic floating-point guarantees.
