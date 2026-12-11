@@ -20,7 +20,7 @@ pub use resources::{
     ResourceItemMapError,
 };
 pub use site_resource_generation::{
-    SiteResourceBuildError, SiteResourceCatalog, SiteResourceCatalogError, SiteResourceGenerator,
-    SiteResourceRule, SITE_RESOURCE_GENERATOR_VERSION, resource_kinds,
+    SITE_RESOURCE_GENERATOR_VERSION, SiteResourceBuildError, SiteResourceCatalog,
+    SiteResourceCatalogError, SiteResourceGenerator, SiteResourceRule, resource_kinds,
 };
 pub use site_resources::{SiteResources, SiteResourcesError};
