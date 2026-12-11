@@ -351,7 +351,7 @@ mod tests {
         for kind in 1..=8 {
             map.register(
                 ResourceKindId::new(kind),
-                ItemId::new(100 + u64::from(kind)),
+                ItemId::new(100 + u32::from(kind)),
             )
             .unwrap();
         }
