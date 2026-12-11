@@ -66,9 +66,10 @@ the resource node changes.
 
 SiteResourceCatalog defines which resource kinds belong to each site kind and
 the deterministic deposit-count and reserve ranges. SiteResourceGenerator
-uses the site's stable identity and explicit generator version to generate reproducible deposits, resolving
-resource kinds through an explicit ResourceItemMap. SiteResources then owns
-the mutable deposits belonging to that WorldSite. Deposit IDs are unique
+uses the site's stable identity and explicit generator version to generate
+reproducible deposits, resolving resource kinds through an explicit
+ResourceItemMap. SiteResources then owns the mutable deposits belonging to
+that WorldSite. Deposit IDs are unique
 within their site, and the site/deposit pair is the complete resource identity.
 Gathering requires CharacterLocation::Site to match the owning site before
 invoking the atomic Character::gather transition. A failed inventory insert
