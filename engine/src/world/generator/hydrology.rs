@@ -25,16 +25,26 @@ impl fmt::Display for DrainageError {
         match self {
             Self::EmptyDimensions => formatter.write_str("drainage dimensions must be non-zero"),
             Self::DimensionOverflow => formatter.write_str("drainage dimensions overflow usize"),
-            Self::LengthMismatch { expected, actual } => write!(formatter, "expected {expected} elevations, received {actual}"),
-            Self::NonFiniteElevation { index } => write!(formatter, "elevation at index {index} is not finite"),
-            Self::AccumulationOverflow { index } => write!(formatter, "flow accumulation overflowed at index {index}"),
+            Self::LengthMismatch { expected, actual } => write!(
+                formatter,
+                "expected {expected} elevations, received {actual}"
+            ),
+            Self::NonFiniteElevation { index } => {
+                write!(formatter, "elevation at index {index} is not finite")
+            }
+            Self::AccumulationOverflow { index } => {
+                write!(formatter, "flow accumulation overflowed at index {index}")
+            }
         }
     }
 }
 impl Error for DrainageError {}
 
 #[derive(Clone, Copy, Debug)]
-struct FloodCell { elevation: f64, index: usize }
+struct FloodCell {
+    elevation: f64,
+    index: usize,
+}
 
 impl PartialEq for FloodCell {
     fn eq(&self, other: &Self) -> bool {
@@ -43,11 +53,16 @@ impl PartialEq for FloodCell {
 }
 impl Eq for FloodCell {}
 impl PartialOrd for FloodCell {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> { Some(self.cmp(other)) }
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
 }
 impl Ord for FloodCell {
     fn cmp(&self, other: &Self) -> Ordering {
-        other.elevation.total_cmp(&self.elevation).then_with(|| other.index.cmp(&self.index))
+        other
+            .elevation
+            .total_cmp(&self.elevation)
+            .then_with(|| other.index.cmp(&self.index))
     }
 }
 
@@ -72,13 +87,22 @@ impl DrainageGrid {
     /// All perimeter cells are outlets. Priority-flood ordering resolves flats
     /// without cycles and assigns each interior cell a stable downstream parent.
     pub fn new(width: usize, height: usize, elevations: &[f64]) -> Result<Self, DrainageError> {
-        if width == 0 || height == 0 { return Err(DrainageError::EmptyDimensions); }
-        let count = width.checked_mul(height).ok_or(DrainageError::DimensionOverflow)?;
+        if width == 0 || height == 0 {
+            return Err(DrainageError::EmptyDimensions);
+        }
+        let count = width
+            .checked_mul(height)
+            .ok_or(DrainageError::DimensionOverflow)?;
         if elevations.len() != count {
-            return Err(DrainageError::LengthMismatch { expected: count, actual: elevations.len() });
+            return Err(DrainageError::LengthMismatch {
+                expected: count,
+                actual: elevations.len(),
+            });
         }
         for (index, elevation) in elevations.iter().enumerate() {
-            if !elevation.is_finite() { return Err(DrainageError::NonFiniteElevation { index }); }
+            if !elevation.is_finite() {
+                return Err(DrainageError::NonFiniteElevation { index });
+            }
         }
 
         let mut downstream = vec![None; count];
@@ -88,12 +112,17 @@ impl DrainageGrid {
 
         for y in 0..height {
             for x in 0..width {
-                if x != 0 && x + 1 != width && y != 0 && y + 1 != height { continue; }
+                if x != 0 && x + 1 != width && y != 0 && y + 1 != height {
+                    continue;
+                }
                 let index = y * width + x;
                 if !visited[index] {
                     visited[index] = true;
                     filled_elevation[index] = elevations[index];
-                    frontier.push(FloodCell { elevation: elevations[index], index });
+                    frontier.push(FloodCell {
+                        elevation: elevations[index],
+                        index,
+                    });
                 }
             }
         }
@@ -107,20 +136,30 @@ impl DrainageGrid {
             let y = current.index / width;
             for ny in y.saturating_sub(1)..=(y + 1).min(height - 1) {
                 for nx in x.saturating_sub(1)..=(x + 1).min(width - 1) {
-                    if nx == x && ny == y { continue; }
+                    if nx == x && ny == y {
+                        continue;
+                    }
                     let next = ny * width + nx;
-                    if visited[next] { continue; }
+                    if visited[next] {
+                        continue;
+                    }
                     visited[next] = true;
                     downstream[next] = Some(current.index);
                     let spill = elevations[next].max(current.elevation);
                     filled_elevation[next] = spill;
-                    frontier.push(FloodCell { elevation: spill, index: next });
+                    frontier.push(FloodCell {
+                        elevation: spill,
+                        index: next,
+                    });
                 }
             }
         }
 
-        let depression_depth = elevations.iter().zip(&filled_elevation)
-            .map(|(original, filled)| (filled - original).max(0.0)).collect();
+        let depression_depth = elevations
+            .iter()
+            .zip(&filled_elevation)
+            .map(|(original, filled)| (filled - original).max(0.0))
+            .collect();
         let mut flow_accumulation = vec![1_u64; count];
         for &index in visit_order.iter().rev() {
             if let Some(target) = downstream[index] {
@@ -130,34 +169,56 @@ impl DrainageGrid {
             }
         }
 
-        Ok(Self { width, height, downstream, filled_elevation, depression_depth, flow_accumulation })
+        Ok(Self {
+            width,
+            height,
+            downstream,
+            filled_elevation,
+            depression_depth,
+            flow_accumulation,
+        })
     }
 
     #[must_use]
-    pub const fn width(&self) -> usize { self.width }
+    pub const fn width(&self) -> usize {
+        self.width
+    }
     #[must_use]
-    pub const fn height(&self) -> usize { self.height }
+    pub const fn height(&self) -> usize {
+        self.height
+    }
 
     /// Returns the downstream row-major index, or None for a boundary outlet.
     #[must_use]
-    pub fn downstream(&self, index: usize) -> Option<usize> { self.downstream.get(index).copied().flatten() }
+    pub fn downstream(&self, index: usize) -> Option<usize> {
+        self.downstream.get(index).copied().flatten()
+    }
 
     /// Returns the conditioned spill elevation for a cell.
     #[must_use]
-    pub fn filled_elevation(&self, index: usize) -> Option<f64> { self.filled_elevation.get(index).copied() }
+    pub fn filled_elevation(&self, index: usize) -> Option<f64> {
+        self.filled_elevation.get(index).copied()
+    }
 
     /// Returns the minimum fill depth required to reach an outlet.
     #[must_use]
-    pub fn depression_depth(&self, index: usize) -> Option<f64> { self.depression_depth.get(index).copied() }
+    pub fn depression_depth(&self, index: usize) -> Option<f64> {
+        self.depression_depth.get(index).copied()
+    }
 
     /// Returns upstream cell count, including this cell, within this window.
     #[must_use]
-    pub fn flow_accumulation(&self, index: usize) -> Option<u64> { self.flow_accumulation.get(index).copied() }
+    pub fn flow_accumulation(&self, index: usize) -> Option<u64> {
+        self.flow_accumulation.get(index).copied()
+    }
 
     /// Returns a row-major drainage mask using an inclusive flow threshold.
     #[must_use]
     pub fn river_mask(&self, minimum_flow: u64) -> Vec<bool> {
-        self.flow_accumulation.iter().map(|&flow| flow >= minimum_flow).collect()
+        self.flow_accumulation
+            .iter()
+            .map(|&flow| flow >= minimum_flow)
+            .collect()
     }
 }
 
@@ -198,8 +259,8 @@ mod tests {
     #[test]
     fn all_cells_reach_a_boundary_outlet_and_accumulation_is_nonzero() {
         let elevations = [
-            9.0, 8.0, 7.0, 6.0, 5.0, 8.0, 7.0, 6.0, 5.0, 4.0, 7.0, 6.0, 5.0,
-            4.0, 3.0, 6.0, 5.0, 4.0, 3.0, 2.0, 5.0, 4.0, 3.0, 2.0, 1.0,
+            9.0, 8.0, 7.0, 6.0, 5.0, 8.0, 7.0, 6.0, 5.0, 4.0, 7.0, 6.0, 5.0, 4.0, 3.0, 6.0, 5.0,
+            4.0, 3.0, 2.0, 5.0, 4.0, 3.0, 2.0, 1.0,
         ];
         let grid = DrainageGrid::new(5, 5, &elevations).unwrap();
         for index in 0..25 {
@@ -229,10 +290,16 @@ mod tests {
 
     #[test]
     fn rejects_invalid_dimensions_and_sample_counts() {
-        assert_eq!(DrainageGrid::new(0, 1, &[]).unwrap_err(), DrainageError::EmptyDimensions);
+        assert_eq!(
+            DrainageGrid::new(0, 1, &[]).unwrap_err(),
+            DrainageError::EmptyDimensions
+        );
         assert_eq!(
             DrainageGrid::new(2, 2, &[1.0, 2.0, 3.0]).unwrap_err(),
-            DrainageError::LengthMismatch { expected: 4, actual: 3 }
+            DrainageError::LengthMismatch {
+                expected: 4,
+                actual: 3
+            }
         );
     }
 
@@ -247,6 +314,9 @@ mod tests {
     #[test]
     fn equal_inputs_produce_equal_drainage() {
         let elevations = [8.0, 7.0, 6.0, 7.0, 0.0, 7.0, 6.0, 7.0, 8.0];
-        assert_eq!(DrainageGrid::new(3, 3, &elevations).unwrap(), DrainageGrid::new(3, 3, &elevations).unwrap());
+        assert_eq!(
+            DrainageGrid::new(3, 3, &elevations).unwrap(),
+            DrainageGrid::new(3, 3, &elevations).unwrap()
+        );
     }
 }
