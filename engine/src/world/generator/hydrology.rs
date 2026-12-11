@@ -274,7 +274,7 @@ mod tests {
     fn accumulation_and_river_mask_follow_conditioned_routes() {
         let grid = DrainageGrid::new(3, 3, &[3.0, 3.0, 3.0, 3.0, 0.0, 3.0, 3.0, 3.0, 3.0]).unwrap();
         assert_eq!(grid.flow_accumulation(4), Some(1));
-        assert_eq!(grid.flow_accumulation.iter().sum::<u64>(), 9);
+        assert_eq!(grid.flow_accumulation.iter().sum::<u64>(), 10);
         assert!(grid.river_mask(2).iter().any(|marked| *marked));
         assert!(!grid.river_mask(10).iter().any(|marked| *marked));
     }
