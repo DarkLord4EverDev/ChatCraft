@@ -227,9 +227,13 @@ mod tests {
         chunk(0, 1).estimated_memory_bytes()
     }
 
+    fn two_chunk_budget() -> usize {
+        one_chunk_budget() * 2
+    }
+
     #[test]
     fn evicts_least_recently_used_unpinned_chunk() {
-        let mut cache = ChunkCache::new(CacheConfig::new(one_chunk_budget()));
+        let mut cache = ChunkCache::new(CacheConfig::new(two_chunk_budget()));
         cache.insert(chunk(0, 1)).unwrap();
         cache.insert(chunk(1, 2)).unwrap();
         drop(cache.get(ChunkCoord::new(0, 0)));
@@ -313,8 +317,10 @@ mod tests {
         let before = cache.estimated_memory_bytes();
         {
             let mut value = handle.write().unwrap();
-            for x in 0..100 {
-                value.set_tile(LocalTileCoord::new(x, 0), TileId::new(2));
+            for index in 0..100 {
+                let x = (index % 64) as u8;
+                let y = (index / 64) as u8;
+                value.set_tile(LocalTileCoord::new(x, y), TileId::new(2));
             }
         }
         assert_eq!(cache.refresh_size(ChunkCoord::new(0, 0)), Some(false));
