@@ -1,7 +1,7 @@
 //! Compact chunk tile data and sparse player modifications.
 //!
-//! Base tile IDs are palette-compressed. Player edits are kept separately as
-//! sparse overrides so generated/base data can be regenerated independently.
+//! Base tile IDs use palette compression when it saves space, otherwise they
+//! are stored directly. Player edits remain separate sparse overrides.
 
 use super::coordinates::{CHUNK_SIZE, ChunkCoord, LocalTileCoord};
 use std::collections::BTreeMap;
@@ -24,6 +24,15 @@ impl TileId {
     pub const fn value(self) -> u16 {
         self.0
     }
+}
+
+/// Encoding selected for a chunk's base tile data.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TileStorageKind {
+    /// Palette plus packed palette indices.
+    Paletted,
+    /// Raw 16-bit tile IDs, used when palette encoding would cost more.
+    Direct,
 }
 
 /// A player-authored change to one tile in a chunk.
@@ -63,6 +72,16 @@ impl fmt::Display for ChunkError {
 
 impl Error for ChunkError {}
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum BaseTiles {
+    Paletted {
+        palette: Vec<TileId>,
+        bits_per_index: u8,
+        packed_indices: Vec<u64>,
+    },
+    Direct(Vec<TileId>),
+}
+
 /// A chunk's base tile data and sparse modifications.
 ///
 /// Base tile data is immutable after construction. Mutations are represented
@@ -71,9 +90,7 @@ impl Error for ChunkError {}
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Chunk {
     coord: ChunkCoord,
-    palette: Vec<TileId>,
-    bits_per_index: u8,
-    packed_indices: Vec<u64>,
+    base_tiles: BaseTiles,
     overrides: Vec<TileOverride>,
 }
 
@@ -105,22 +122,34 @@ impl Chunk {
         }
 
         let bits_per_index = bits_required(palette.len());
-        let mut packed_indices = vec![0; packed_word_count(bits_per_index)];
+        let packed_words = packed_word_count(bits_per_index);
+        let palette_bytes = palette.len() * std::mem::size_of::<TileId>();
+        let packed_bytes = packed_words * std::mem::size_of::<u64>();
+        let direct_bytes = tiles.len() * std::mem::size_of::<TileId>();
 
-        for (index, palette_index) in indices.into_iter().enumerate() {
-            write_packed_index(
-                &mut packed_indices,
-                index,
+        let base_tiles = if palette_bytes + packed_bytes < direct_bytes {
+            let mut packed_indices = vec![0; packed_words];
+            for (index, palette_index) in indices.into_iter().enumerate() {
+                write_packed_index(
+                    &mut packed_indices,
+                    index,
+                    bits_per_index,
+                    u64::from(palette_index),
+                );
+            }
+
+            BaseTiles::Paletted {
+                palette,
                 bits_per_index,
-                u64::from(palette_index),
-            );
-        }
+                packed_indices,
+            }
+        } else {
+            BaseTiles::Direct(tiles.to_vec())
+        };
 
         Ok(Self {
             coord,
-            palette,
-            bits_per_index,
-            packed_indices,
+            base_tiles,
             overrides: Vec::new(),
         })
     }
@@ -133,9 +162,18 @@ impl Chunk {
     /// Returns the base tile before player modifications are applied.
     #[must_use]
     pub fn base_tile_at(&self, local: LocalTileCoord) -> TileId {
-        let palette_index =
-            read_packed_index(&self.packed_indices, local.index(), self.bits_per_index) as usize;
-        self.palette[palette_index]
+        match &self.base_tiles {
+            BaseTiles::Paletted {
+                palette,
+                bits_per_index,
+                packed_indices,
+            } => {
+                let palette_index =
+                    read_packed_index(packed_indices, local.index(), *bits_per_index) as usize;
+                palette[palette_index]
+            }
+            BaseTiles::Direct(tiles) => tiles[local.index()],
+        }
     }
 
     /// Returns the effective tile after applying any player modification.
@@ -177,20 +215,42 @@ impl Chunk {
     }
 
     #[must_use]
-    pub fn palette_len(&self) -> usize {
-        self.palette.len()
+    pub const fn storage_kind(&self) -> TileStorageKind {
+        match self.base_tiles {
+            BaseTiles::Paletted { .. } => TileStorageKind::Paletted,
+            BaseTiles::Direct(_) => TileStorageKind::Direct,
+        }
     }
 
-    /// Number of bits used for each base palette index.
+    /// Number of palette entries, or None when direct storage is more compact.
     #[must_use]
-    pub const fn bits_per_index(&self) -> u8 {
-        self.bits_per_index
+    pub fn palette_len(&self) -> Option<usize> {
+        match &self.base_tiles {
+            BaseTiles::Paletted { palette, .. } => Some(palette.len()),
+            BaseTiles::Direct(_) => None,
+        }
     }
 
-    /// Number of 64-bit words used by the packed base palette indices.
+    /// Bits per palette index, or None when direct storage is used.
+    #[must_use]
+    pub const fn bits_per_index(&self) -> Option<u8> {
+        match self.base_tiles {
+            BaseTiles::Paletted {
+                bits_per_index, ..
+            } => Some(bits_per_index),
+            BaseTiles::Direct(_) => None,
+        }
+    }
+
+    /// Number of 64-bit words used by packed indices (zero for direct storage).
     #[must_use]
     pub fn packed_word_count(&self) -> usize {
-        self.packed_indices.len()
+        match &self.base_tiles {
+            BaseTiles::Paletted {
+                packed_indices, ..
+            } => packed_indices.len(),
+            BaseTiles::Direct(_) => 0,
+        }
     }
 }
 
@@ -266,8 +326,9 @@ mod tests {
         let tiles = vec![TileId::new(7); CHUNK_TILE_COUNT];
         let chunk = Chunk::from_tiles(ChunkCoord::new(2, -1), &tiles).unwrap();
 
-        assert_eq!(chunk.palette_len(), 1);
-        assert_eq!(chunk.bits_per_index(), 1);
+        assert_eq!(chunk.storage_kind(), TileStorageKind::Paletted);
+        assert_eq!(chunk.palette_len(), Some(1));
+        assert_eq!(chunk.bits_per_index(), Some(1));
         assert_eq!(chunk.packed_word_count(), 64);
         assert_eq!(chunk.base_tile_at(local(4095)), TileId::new(7));
     }
@@ -275,15 +336,36 @@ mod tests {
     #[test]
     fn packed_palette_round_trips_indices_across_word_boundaries() {
         let tiles: Vec<_> = (0..CHUNK_TILE_COUNT)
+            .map(|index| TileId::new((index % 1024) as u16))
+            .collect();
+        let chunk = Chunk::from_tiles(ChunkCoord::new(0, 0), &tiles).unwrap();
+
+        assert_eq!(chunk.storage_kind(), TileStorageKind::Paletted);
+        assert_eq!(chunk.palette_len(), Some(1024));
+        assert_eq!(chunk.bits_per_index(), Some(10));
+        assert_eq!(chunk.packed_word_count(), 640);
+
+        for index in [0, 5, 6, 12, 63, 64, 127, 2048, 4095] {
+            assert_eq!(
+                chunk.base_tile_at(local(index)),
+                TileId::new((index % 1024) as u16)
+            );
+        }
+    }
+
+    #[test]
+    fn direct_storage_avoids_palette_overhead_for_high_cardinality_chunks() {
+        let tiles: Vec<_> = (0..CHUNK_TILE_COUNT)
             .map(|index| TileId::new(index as u16))
             .collect();
         let chunk = Chunk::from_tiles(ChunkCoord::new(0, 0), &tiles).unwrap();
 
-        assert_eq!(chunk.palette_len(), CHUNK_TILE_COUNT);
-        assert_eq!(chunk.bits_per_index(), 12);
-        assert_eq!(chunk.packed_word_count(), 768);
+        assert_eq!(chunk.storage_kind(), TileStorageKind::Direct);
+        assert_eq!(chunk.palette_len(), None);
+        assert_eq!(chunk.bits_per_index(), None);
+        assert_eq!(chunk.packed_word_count(), 0);
 
-        for index in [0, 4, 5, 10, 21, 63, 64, 127, 2048, 4095] {
+        for index in [0, 5, 6, 63, 64, 2048, 4095] {
             assert_eq!(chunk.base_tile_at(local(index)), TileId::new(index as u16));
         }
     }
