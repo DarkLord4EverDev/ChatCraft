@@ -71,7 +71,11 @@ impl WorldRenderer {
         ];
         let mut biome_counts = Vec::new();
         for biome in biome_types {
-            let count = biome_map.biomes().iter().filter(|value| **value == biome).count();
+            let count = biome_map
+                .biomes()
+                .iter()
+                .filter(|value| **value == biome)
+                .count();
             if count > 0 {
                 biome_counts.push((format!("{biome:?}"), count));
             }
