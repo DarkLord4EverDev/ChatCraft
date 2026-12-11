@@ -353,6 +353,21 @@ mod tests {
     fn candidate(x: i64, y: i64, biome: Biome, water: WaterFeature) -> SiteCandidate {
         SiteCandidate::new(TileCoord::new(x, y), SiteEnvironment::new(biome, water))
     }
+    fn only_rule(kind: StructureKind, biome: Biome, water: WaterFeature) -> StructureGenerator {
+        let rule = StructureRule::new(
+            kind,
+            StructureCategory::Landmark,
+            vec![biome],
+            water,
+            SCALE,
+            1,
+            StructureFootprint::new(8, 8).unwrap(),
+        ).unwrap();
+        StructureGenerator::new(
+            WorldSeed::new(42),
+            StructureCatalog::new(vec![rule]).unwrap(),
+        )
+    }
     fn generator() -> StructureGenerator {
         StructureGenerator::new(WorldSeed::new(42), StructureCatalog::standard())
     }
@@ -370,7 +385,7 @@ mod tests {
 
     #[test]
     fn ocean_monument_requires_deep_ocean() {
-        let g = generator();
+        let g = only_rule(StructureKind::OceanMonument, Biome::Ocean, WaterFeature::DeepOcean);
         let candidates = [
             candidate(1, 1, Biome::Ocean, WaterFeature::DeepOcean),
             candidate(9, 1, Biome::Ocean, WaterFeature::ShallowOcean),
@@ -383,7 +398,7 @@ mod tests {
 
     #[test]
     fn river_structures_require_river_context() {
-        let g = generator();
+        let g = only_rule(StructureKind::Bridge, Biome::Forest, WaterFeature::River);
         let candidates = [
             candidate(1, 1, Biome::Forest, WaterFeature::River),
             candidate(9, 1, Biome::Forest, WaterFeature::None),
