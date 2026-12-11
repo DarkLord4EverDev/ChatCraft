@@ -194,7 +194,10 @@ impl BiomeMap {
     ) -> Result<Vec<u8>, MapRenderError> {
         let map_width = self.width as usize;
         let map_height = self.height as usize;
-        if width == 0 || height == 0 || x == 0 || y == 0
+        if width == 0
+            || height == 0
+            || x == 0
+            || y == 0
             || x.checked_add(width).is_none_or(|end| end >= map_width)
             || y.checked_add(height).is_none_or(|end| end >= map_height)
         {
@@ -202,10 +205,14 @@ impl BiomeMap {
         }
         let png_width = u32::try_from(width).map_err(|_| MapRenderError::InvalidDimensions)?;
         let png_height = u32::try_from(height).map_err(|_| MapRenderError::InvalidDimensions)?;
-        let byte_count = width.checked_mul(height).and_then(|count| count.checked_mul(3))
+        let byte_count = width
+            .checked_mul(height)
+            .and_then(|count| count.checked_mul(3))
             .ok_or(MapRenderError::InvalidDimensions)?;
         let mut pixels = Vec::new();
-        pixels.try_reserve_exact(byte_count).map_err(|_| MapRenderError::AllocationFailed)?;
+        pixels
+            .try_reserve_exact(byte_count)
+            .map_err(|_| MapRenderError::AllocationFailed)?;
 
         for row in y..(y + height) {
             for column in x..(x + width) {
