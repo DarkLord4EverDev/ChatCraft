@@ -5,6 +5,6 @@
 pub mod inventory;
 
 pub use inventory::{
-    Inventory, InventoryError, ItemCatalog, ItemCatalogError, ItemDefinition,
-    ItemDefinitionError, ItemId, ItemStack,
+    Inventory, InventoryError, ItemCatalog, ItemCatalogError, ItemDefinition, ItemDefinitionError,
+    ItemId, ItemStack,
 };
