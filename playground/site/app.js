@@ -65,22 +65,16 @@ function updateZoomControls() {
   byId("zoom-level").textContent = factor + "× · " + (dimensions.width / CHUNK_SIZE) + " × " + (dimensions.height / CHUNK_SIZE) + " chunks";
   byId("zoom-in").disabled = zoomLevel <= -1;
   byId("zoom-out").disabled = zoomLevel >= maxZoomOutLevel();
-}
-
-function updateLabels() {
-  byId("width-value").value = controls.width.value;
-  byId("height-value").value = controls.height.value;
-  byId("size-value").textContent = `${controls.width.value} × ${controls.height.value}`;
-  zoomLevel = Math.min(zoomLevel, maxZoomOutLevel());
-  updateZoomControls();
+  byId("zoom-range").min = "-1";
+  byId("zoom-range").max = String(maxZoomOutLevel());
+  byId("zoom-range").value = String(zoomLevel);
+  byId("zoom-range-value").textContent = factor + "×";
 }
 
 function showMode(mode) {
   displayMode = mode;
-  byId("show-png").classList.toggle("selected", mode === "png");
-  byId("show-ascii").classList.toggle("selected", mode === "ascii");
-  byId("show-png").setAttribute("aria-pressed", String(mode === "png"));
-  byId("show-ascii").setAttribute("aria-pressed", String(mode === "ascii"));
+  byId("show-png").checked = mode === "png";
+  byId("show-ascii").checked = mode === "ascii";
   byId("map-image").hidden = mode !== "png";
   byId("ascii-map").hidden = mode !== "ascii";
   byId("download").disabled = mode !== "png" || !currentPng;
@@ -120,14 +114,33 @@ for (const input of [controls.seed, controls.x, controls.y]) {
   input.addEventListener("change", generate);
 }
 
-for (const input of [controls.width, controls.height]) {
-  input.addEventListener("input", updateLabels);
-  input.addEventListener("change", generate);
-}
 
 byId("generate").addEventListener("click", generate);
 byId("zoom-in").addEventListener("click", () => { zoomLevel = Math.max(-1, zoomLevel - 1); updateZoomControls(); generate(); });
 byId("zoom-out").addEventListener("click", () => { zoomLevel = Math.min(maxZoomOutLevel(), zoomLevel + 1); updateZoomControls(); generate(); });
+byId("zoom-range").addEventListener("input", (event) => {
+  zoomLevel = Number(event.currentTarget.value);
+  updateZoomControls();
+});
+byId("zoom-range").addEventListener("change", generate);
+
+for (const preset of document.querySelectorAll('input[name="viewport"]')) {
+  preset.addEventListener("change", () => {
+    if (!preset.checked) return;
+    const size = Number(preset.value);
+    controls.width.value = String(size);
+    controls.height.value = String(size);
+    zoomLevel = 0;
+    updateZoomControls();
+    generate();
+  });
+}
+
+for (const option of document.querySelectorAll('input[name="map-display"]')) {
+  option.addEventListener("change", () => {
+    if (option.checked) showMode(option.value);
+  });
+}
 
 byId("random-seed").addEventListener("click", () => {
   const bytes = new Uint32Array(2);
@@ -136,8 +149,6 @@ byId("random-seed").addEventListener("click", () => {
   generate();
 });
 
-byId("show-png").addEventListener("click", () => showMode("png"));
-byId("show-ascii").addEventListener("click", () => showMode("ascii"));
 
 byId("download").addEventListener("click", () => {
   if (!currentPng) return;
@@ -151,7 +162,7 @@ byId("download").addEventListener("click", () => {
   URL.revokeObjectURL(url);
 });
 
-updateLabels();
+updateZoomControls();
 
 try {
   await init();
