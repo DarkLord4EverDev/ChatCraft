@@ -5,8 +5,8 @@
 
 use super::coordinates::TileCoord;
 use super::generator::{
-    classify_biome, Biome, ClimateConfig, ClimateConfigError, ClimateGenerator,
-    TerrainGenerationError, TerrainGenerator,
+    Biome, ClimateConfig, ClimateConfigError, ClimateGenerator, TerrainGenerationError,
+    TerrainGenerator, classify_biome,
 };
 use super::seed::WorldSeed;
 use std::error::Error;
@@ -29,11 +29,14 @@ pub enum MapRenderError {
 impl fmt::Display for MapRenderError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidDimensions => formatter.write_str(
-                "map width and height must be non-zero and fit PNG dimensions",
-            ),
+            Self::InvalidDimensions => {
+                formatter.write_str("map width and height must be non-zero and fit PNG dimensions")
+            }
             Self::TooManyPixels { requested, maximum } => {
-                write!(formatter, "map contains {requested} pixels; limit is {maximum}")
+                write!(
+                    formatter,
+                    "map contains {requested} pixels; limit is {maximum}"
+                )
             }
             Self::CoordinateOverflow => {
                 formatter.write_str("map extent exceeds the representable world coordinates")
@@ -114,8 +117,14 @@ impl BiomeMap {
 
         let last_x = i64::try_from(width - 1).map_err(|_| MapRenderError::CoordinateOverflow)?;
         let last_y = i64::try_from(height - 1).map_err(|_| MapRenderError::CoordinateOverflow)?;
-        origin.x.checked_add(last_x).ok_or(MapRenderError::CoordinateOverflow)?;
-        origin.y.checked_add(last_y).ok_or(MapRenderError::CoordinateOverflow)?;
+        origin
+            .x
+            .checked_add(last_x)
+            .ok_or(MapRenderError::CoordinateOverflow)?;
+        origin
+            .y
+            .checked_add(last_y)
+            .ok_or(MapRenderError::CoordinateOverflow)?;
 
         let terrain = TerrainGenerator::new(seed)?;
         let climate = ClimateGenerator::new(seed, ClimateConfig::default())?;
@@ -267,7 +276,11 @@ mod tests {
         let ascii = map.to_ascii();
         assert_eq!(ascii.lines().count(), 4);
         assert!(ascii.lines().all(|line| line.chars().count() == 8));
-        assert!(ascii.chars().all(|glyph| glyph == '\n' || "~.:,Tt^sM".contains(glyph)));
+        assert!(
+            ascii
+                .chars()
+                .all(|glyph| glyph == '\n' || "~.:,Tt^sM".contains(glyph))
+        );
     }
 
     #[test]
@@ -284,7 +297,12 @@ mod tests {
             Err(MapRenderError::InvalidDimensions)
         ));
         assert!(matches!(
-            BiomeMap::generate(WorldSeed::new(1), TileCoord::new(0, 0), MAX_MAP_PIXELS + 1, 1),
+            BiomeMap::generate(
+                WorldSeed::new(1),
+                TileCoord::new(0, 0),
+                MAX_MAP_PIXELS + 1,
+                1
+            ),
             Err(MapRenderError::TooManyPixels { .. })
         ));
     }
