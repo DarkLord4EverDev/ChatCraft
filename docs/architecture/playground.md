@@ -1,49 +1,30 @@
-# World playground
+# World Playground as a system client
 
 ## Purpose
 
-The playground is a browser-based inspection surface for procedural world output. It is not a game client and does not own world-generation rules. It calls the same Rust engine crate used by the rest of the project, compiled to WebAssembly.
+The World Playground is an inspection client for generated world data. It is not the game itself and does not own world-generation, placement or gameplay rules. It exercises the same world contracts through a different presentation surface.
 
-## Boundaries
+## Data flow
 
-- `engine/` remains platform-independent and has no browser or WebAssembly dependencies.
-- `playground/wasm/` is a thin adapter. It converts browser inputs into engine calls and returns presentation data.
-- `playground/site/` contains the static browser interface.
-- GitHub Actions builds the WebAssembly module and deploys the assembled static site to GitHub Pages.
-- The browser performs generation locally; no application server or user data storage is required.
+1. The user chooses a world seed and view.
+2. The client requests visible chunk data at the required sampling resolution.
+3. A background worker performs expensive work so interaction remains responsive.
+4. The client draws returned map samples and overlays.
+5. Selecting a chunk requests its consolidated content summary.
+6. Stale results are discarded when the user changes the world or view.
 
-The adapter exposes the engine's deterministic `BiomeMap` renderer as PNG. There is no fixed chunk-count or pixel-count cap; image dimensions, world-coordinate bounds, and available memory are the practical limits. Very large requests may fail when memory cannot be reserved.
+A worker is a responsiveness strategy, not a game rule. Another client may use threads, tasks, processes or asynchronous requests.
 
-## Current controls
+## Current capabilities
 
-- Unsigned 64-bit world seed, including random seed generation.
-- Signed world origin coordinates; negative coordinates are supported.
-- Local, Region and Province viewport presets.
-- Map-overlay zoom controls that expand or contract the generated viewport.
-- PNG biome map presentation and export.
-- Shareable view URLs containing the seed, origin, viewport and zoom.
+Seed and coordinate navigation; drag-to-pan, wheel zoom and touch pinch zoom; chunk grid and viewport-aware rendering; biome layer and generic site/structure overlays; on-demand chunk inspection; bounded client caches; and shareable URLs.
 
-## Feature boundaries
+Site and structure discovery is on demand when a chunk is inspected; the client does not scan every visible chunk for all content.
 
-The current Playground renders biome classifications, world-site markers, and generic structure-footprint overlays. Its chunk inspector receives a versioned engine-owned overview containing sites, structures, and available activities. Structure marker styling is category-driven, so new structure kinds automatically use the existing renderer. It does not claim to display authoritative gameplay tiles, resource deposits, player state, elevation or hydrology overlays.
+## Client responsibilities
 
-Resource and mutable player-state views should be added through engine-owned inspection APIs. Structure and site descriptors now share WorldContentOverview; browser code must not duplicate procedural rules. Terrain and climate tuning controls should wait until validated engine configuration types are public.
+The client may cache immutable generated summaries and image results. It must not treat cached data as authoritative mutable player state. It should bound memory and prefetch, identify requests by world and view revision, discard obsolete responses, handle failures without blocking navigation and render unknown content kinds using generic metadata.
 
-## Build
+## Current delivery choice
 
-The adapter is excluded from the root Cargo workspace and has its own manifest and target directory:
-
-```sh
-rustup target add wasm32-unknown-unknown
-cargo install wasm-bindgen-cli --version 0.2.100 --locked
-cargo build --release --manifest-path playground/wasm/Cargo.toml --target wasm32-unknown-unknown
-mkdir -p dist/pkg
-wasm-bindgen --target web --out-dir dist/pkg playground/wasm/target/wasm32-unknown-unknown/release/playground.wasm
-cp -R playground/site/. dist/
-```
-
-Serve `dist/` over HTTP; browser ES modules and WebAssembly should not be tested through `file://`.
-
-## Deployment
-
-The `.github/workflows/playground.yml` workflow builds on relevant pull requests and deploys on pushes to `main`. It configures GitHub Pages to use GitHub Actions and deploys through the `github-pages` environment.
+The published Playground currently runs the Rust world engine in a browser through WebAssembly and is deployed as a static GitHub Pages site. These are replaceable delivery choices, not requirements of the world model. Build and deployment procedures belong in the developer reference.

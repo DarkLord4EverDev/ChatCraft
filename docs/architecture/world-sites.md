@@ -1,100 +1,41 @@
-# World sites
+# World sites and destinations
 
-A world site is a meaningful destination with a consolidated set of gameplay
-activities. Sites include built structures (villages, harbors, mineshafts),
-natural locations (river fishing grounds, hunting grounds, oases), and special
-locations (ocean monuments, ruins, dungeons). A site is not an individual
-resource object or a tile-by-tile interaction target.
+**Status: Partial implementation.** ChatCraft has deterministic site catalogs, environment-qualified candidates, stable identities and consolidated destination summaries. Many site activities are descriptors rather than complete playable systems.
 
-## Placement pipeline
+## Purpose
 
-    terrain + climate -> biome samples
-    elevation drainage -> river/lake/ocean context
-    sampled environment -> site candidates
-    site catalog + world seed + candidates -> generated sites
-    generated sites + saved changes -> location overview
+A world site is a meaningful destination grouping related activities: settlements, harbors, fishing grounds, mining locations, ruins and dungeons. Sites provide a player-facing layer over a large generated landscape. A site is not an individual resource node or tile-by-tile movement target.
 
-Candidates are internal placement anchors, not player movement destinations.
-Their biome and water feature must come from actual world-generation data.
-River fishing grounds require a River feature; ocean monuments require
-DeepOcean. A biome label alone cannot establish that a river or deep ocean
-exists.
+## Candidate and selection model
 
-SiteGenerator is deterministic for a fixed seed, catalog, placement version,
-and candidate set. It sorts candidates, rejects duplicate or out-of-chunk
-anchors, and chooses at most one site per candidate. Explicit rule priority
-resolves overlapping eligible kinds. Independent hashing avoids a shared
-random stream whose results depend on request order.
+Site placement has two stages: candidate extraction identifies positions where the actual environment satisfies basic conditions; catalog selection decides which site kind belongs at an eligible candidate.
 
-## Identity and state
+A candidate carries environmental facts such as biome and verified water context. A river fishing ground requires a river feature; an ocean monument requires deep-ocean context. A biome label alone cannot establish either fact.
 
-WorldSiteId is a structured identity containing world seed, site kind, and
-absolute anchor coordinate. It is not a display name and does not rely on a
-hash as its sole identity. Two sites of the same kind at different coordinates
-are distinct. Regeneration at the same seed and anchor reproduces the identity.
+The current candidate process samples terrain, climate, biome classification and local drainage. It uses regular spatial sampling and neighboring hydrology context. Candidate spacing, thresholds and search radius remain provisional.
 
-WorldSite is an immutable generated descriptor. Mutable reserves, depletion,
-NPC rosters, quests, loot, threats, construction condition, ownership,
-discoveries, and events belong in persistent gameplay state layered over it.
+## Deterministic placement
 
-SiteResourceCatalog and SiteResourceGenerator populate deposits according to
-site kind using the site's stable identity and generator version.
-SiteResources owns the mutable deposits for a specific WorldSite. Deposit IDs are unique within their owning
-site; together, the site ID and deposit ID provide stable identity. Gathering
-is only permitted while the character's discrete location matches that site.
-The application must keep site state alive and persist depletion before
-eviction or regeneration.
+For fixed world identity, catalog version and candidate set:
+1. Sort candidates by absolute position using stable ordering.
+2. Reject duplicates and anchors outside the requested ownership area.
+3. Find rules whose environmental requirements are satisfied.
+4. Resolve competing rules by explicit priority and stable kind identifier.
+5. Evaluate rarity with an independent deterministic decision.
+6. Emit permitted site records.
 
-Generator-version migrations that move sites will need an explicit migration
-or alias policy for live worlds.
+The result must not depend on chunk request order or candidate enumeration order.
 
-## Initial catalog
+## Identity and mutable state
 
-The standard catalog is a starting content vocabulary and provisional rarity
-set: villages, river fishing grounds, ocean monuments, shipwrecks, harbors,
-lighthouses, mineshafts, mining camps, hunting grounds, ranger camps, ancient
-groves, desert temples, oases, swamp huts, mountain passes, caves, ruins, and
-dungeons.
+A site identity is based on world identity, site kind and absolute anchor, not display name. The generated descriptor is stable world content. Mutable reserves, NPCs, quests, loot, threats, condition, ownership, discoveries and events belong to saved gameplay state layered over it.
 
-Each rule declares eligible biomes, required water context, placement density,
-overlap priority, category, and activity kinds. The catalog is intentionally
-small and not yet a complete content/balance specification.
+If a generator revision moves or removes a site, persistent player state needs an explicit migration or alias policy.
 
-## Consolidated player interaction
+## Activities and summaries
 
-WorldOverview represents the generated sites in one chunk and exposes both
-the complete site list and a deduplicated set of activities available there.
-Each site's own activity list remains available for choosing a destination.
-ChunkGameplayOverview now joins the generated site list with loaded
-SiteResources and returns each site's activities and current deposit summaries
-in one response. Unloaded resource state is distinct from a known empty list. NPCs, quests, services, events, and player-specific
-availability can be added to this same projection without separate discovery
-commands.
+A site can advertise activity categories. These describe possible interactions; they do not guarantee every activity is playable.
 
-Player-facing APIs should address a site or current location by stable identity.
-Travel is discrete between locations. Chunk and tile coordinates remain useful
-for generation, maps, and internal placement, but ordinary gameplay selects a
-destination or activity rather than walking individual tiles.
+A chunk summary combines generated sites, activities and structures. A gameplay summary may additionally join loaded mutable state such as deposit reserves. Unknown or unloaded state must remain distinguishable from known-empty state.
 
-## Environment candidate extraction
-
-SiteCandidateGenerator now derives candidate anchors from generated terrain,
-climate, biome classification, and D8 drainage. It samples the requested chunk
-on an 8-tile grid and evaluates water context using actual elevation, nearby
-ocean classifications, and a one-chunk hydrology halo around the chunk.
-
-DeepOcean is an elevation threshold within the Ocean biome. ShallowOcean is
-used for shallower ocean samples and beaches adjacent to ocean. River context
-comes from a local flow-accumulation mask and is associated with candidate
-anchors within the configured search radius. The generator does not label
-drainage sinks as lakes; Oasis placement remains unavailable until explicit
-lake detection/generation exists.
-
-The 3x3-chunk drainage window reduces edge artifacts but does not guarantee
-continent-scale hydrological continuity. A later region-scale hydrology pass
-should replace it before the world is treated as a seamless persistent map.
-Candidate spacing, flow threshold, depth threshold, and search radius are
-provisional and need distribution/performance measurements. Standard site
-densities must be tuned against this candidate spacing.
-
-Durable storage and richer site-specific simulation remain future layers.
+Current limitations: candidate density and environmental thresholds need calibration; local drainage is not continent-scale hydrology; lake-dependent oasis placement awaits explicit lake rules; NPCs, quests, services, events and player-specific availability are incomplete; durable site-state persistence and generator-version migration are not implemented.

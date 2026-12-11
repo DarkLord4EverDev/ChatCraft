@@ -1,109 +1,39 @@
-# Gameplay domain
+# Gameplay state and action rules
 
-## Boundary
+**Status: Early foundations.** Character locations, bounded inventories and atomic in-memory gathering operations exist. Crafting, combat, quests, progression and durable multiplayer state are not implemented.
 
-Player-facing game rules live in engine::game. This module is part of the
-platform-independent engine and must not depend on chat commands, HTTP,
-database clients, rendering, or hosting.
+## Domain boundary
 
-Adapters translate external requests into typed domain operations. The engine
-validates the operation and owns the resulting state transition. Persistence
-will later store non-regenerable player state, but the in-memory model must not
-assume a database or wire format.
+Game rules are independent of chat syntax, network protocols, databases, rendering and hosting. External requests are translated into game actions; game rules decide whether actions are valid and what transition they produce.
+
+A client must never be trusted to submit the final inventory, resource reserve or ownership value. It submits intent. The authoritative host validates and applies the transition.
 
 ## Characters and locations
 
-CharacterId is an application-assigned stable identifier. Character owns its
-inventory and a discrete CharacterLocation. A new character starts at
-Chunk(0, 0). Travel selects another chunk or a WorldSite; players do not
-navigate the tile grid one tile at a time.
+A character has a stable identity, inventory and discrete location. The current model can identify a chunk or a specific world site. The intended interaction model is travel between meaningful destinations rather than tile-by-tile movement.
 
-Chunk and tile coordinates remain essential for procedural generation,
-rendering, site placement, maps, and internal spatial calculations. They are
-not the normal player-facing interaction target. Character's tile position and
-InteractionRange APIs remain transitional spatial primitives and must not be
-used to design new player-facing gameplay.
+## Inventory model
 
-WorldOverview provides the generated sites and deduplicated activities in a
-chunk. ChunkGameplayOverview joins that generated view with loaded
-SiteResources, returning every site, its activities, and current resource
-deposit summaries in one response. Missing resource state remains distinct from a known empty deposit list;
-orphaned or duplicate state is rejected.
+An inventory has a fixed slot capacity. Each occupied slot contains one item kind and a positive quantity bounded by that item's registered stack limit. Multiple stacks of the same item are allowed.
 
-## Item definitions and inventory
+Insertion fills matching partial stacks in slot order, then uses empty capacity. Removal consumes matching stacks in slot order and removes empty stacks. Transfer validates both sides before changing either inventory. Unknown items or inconsistent stack limits are rejected. Failed operations leave inventory unchanged.
 
-ItemId is a stable engine-level identifier. ItemDefinition currently contains
-the maximum stack size; display names, descriptions, recipes, rarity, and
-other content metadata are intentionally deferred until the content model is
-designed.
+The current item definition contains an identifier and maximum stack size. Names, descriptions, equipment, weight, rarity and recipes are not yet part of the model.
 
-ItemCatalog is an explicit registry. Duplicate IDs are rejected rather than
-silently replacing existing definitions. An inventory mutation that references
-an item absent from the supplied catalog fails. Mutations also reject a supplied
-stack limit that is smaller than an existing stack, preventing inconsistent
-catalog versions from invalidating inventory state.
+## Gathering model
 
-Inventory has a fixed slot capacity. Each slot contains one non-empty stack of
-one item kind, and each stack is bounded by its registered ItemDefinition.
-Multiple stacks of the same item are allowed when a quantity exceeds one
-stack's limit or when prior slot order makes merging partial.
+A deposit is a finite reserve with stable identity, item yield, remaining units and fixed yield per gathered unit. A gathering action checks location, requested amount, remaining reserve, item mapping, arithmetic and inventory capacity. The inventory reward is validated before reserve units are consumed. If any check fails, neither inventory nor deposit changes.
 
-Insert, remove, and transfer are all-or-nothing operations:
+Site-owned deposits use owning site identity plus deposit identity. A character must be at the owning site to gather from them.
 
-- Insert fills existing matching stacks in slot order, then appends new stacks.
-- Remove consumes matching stacks in slot order and removes empty slots.
-- Transfer validates source quantity and destination capacity before changing
-  either inventory. If validation fails, both inventories remain unchanged.
+## Atomicity and retries
 
-## Gathering
+An action changing multiple pieces of state must behave as one transition. Gathering cannot update inventory but fail to reduce the deposit, or reduce the deposit but fail to award the item.
 
-A ResourceNode is a finite deposit with a stable node ID, an item yield, a
-remaining unit count, and a fixed yield per gathered unit. A zero remaining
-count represents a depleted node; a zero yield is invalid.
+In one process, validate a proposed result before committing all mutations under appropriate synchronization. In a persistent multiplayer system, use a database transaction or equivalent conditional update with version checks.
 
-Character::gather validates the requested amount, checks the deposit and yield
-arithmetic, and inserts the reward into the character inventory before
-consuming resource units. If the inventory is full, the item is unknown, the
-requested amount is invalid, or the yield overflows, neither the inventory nor
-the resource node changes.
+Critical requests need an idempotency key or durable action identity. Repeating a successful request after a timeout must return the original outcome rather than apply it again.
 
-SiteResourceCatalog defines which resource kinds belong to each site kind and
-the deterministic deposit-count and reserve ranges. SiteResourceGenerator
-uses the site's stable identity and explicit generator version to generate
-reproducible deposits, resolving resource kinds through an explicit
-ResourceItemMap. SiteResources then owns the mutable deposits belonging to
-that WorldSite. Deposit IDs are unique
-within their site, and the site/deposit pair is the complete resource identity.
-Gathering requires CharacterLocation::Site to match the owning site before
-invoking the atomic Character::gather transition. A failed inventory insert
-leaves both inventory and deposit unchanged.
+## Future gameplay systems
 
-ResourceChunk still connects tile-based procedural resource placement to
-runtime chunk state for transitional/internal use. It must not become the
-player-facing gathering interface. New resource gameplay should use
-site-owned deposits and stable deposit IDs.
-
-SiteResources is runtime state. Keep it in the active site's state cache and
-persist depletion before evicting or regenerating the site. Tool requirements,
-permissions, cooldowns, regeneration, and durable storage remain separate
-rules and application responsibilities.
-
-## Current limitations
-
-- Inventory capacity is slot-based; weight, equipment slots, containers, and
-  permissions are not modeled.
-- Item definitions are runtime data and are not yet versioned or persisted.
-- Character names, attributes, health, progression, equipment, and lifecycle
-  transitions are not modeled.
-- Site deposit counts and reserves are generated deterministically from
-  provisional content rules. Fishing conditions, richer mining layers, and
-  regeneration are future work.
-- Inventory and gathering methods are in-memory domain operations, not durable
-  transactions. A later persistence layer must preserve atomicity and
-  idempotency across retries.
-
-## Next gameplay work
-
-Add site-specific NPCs, services, quests, crafting, fishing conditions, richer
-mine layers, and activity rules. Durable persistence and region-scale
-hydrology continuity remain separate infrastructure milestones.
+Crafting, equipment, attributes, classes, progression, turn-based combat, NPCs, quests, player construction, ownership, territories, guilds, trading and durable character/world persistence are planned, not current playable features. Each system should define state transitions, validation, failure behavior and persistence needs before being exposed through chat commands.

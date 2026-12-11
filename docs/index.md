@@ -1,38 +1,28 @@
 # ChatCraft Technical Wiki
 
-The technical reference for **ChatCraft**, a persistent multiplayer sandbox RPG built around chat-first interaction.
+This is the language- and stack-independent reference for how ChatCraft works internally. It explains system logic, conceptual models, algorithms, data flow, guarantees and trade-offs. It is not a Rust guide or a tour of the repository. A reader should be able to reproduce compatible behavior using another language, database, runtime or hosting stack.
 
-This wiki documents what exists, why it is designed that way, what remains incomplete, and how planned systems fit together. It is version-controlled in this repository and reviewed with code.
-
-For player-facing information, see the [Game Wiki](game/index.md).
+For player-facing explanations, see the [Game Wiki](game/index.md).
 
 ## Start here
+- [System overview](architecture/README.md)
+- [World generation](architecture/world-generation.md)
+- [Hydrology](architecture/hydrology.md)
+- [World sites](architecture/world-sites.md)
+- [Structures](architecture/structures.md)
+- [Chunks and regions](architecture/chunks-and-regions.md)
+- [Resources](architecture/resources.md)
+- [Gameplay](architecture/gameplay.md)
+- [Rendering](architecture/world-rendering.md)
+- [Status](status.md) and [roadmap](roadmap.md)
 
-- [Current status](status.md) — implemented foundations and known limitations.
-- [Roadmap](roadmap.md) — milestone sequence and dependencies.
-- [Architecture](architecture/README.md) — module boundaries and system-level rules.
-- [World generation](architecture/world-generation.md) — terrain, climate, biomes, and drainage.
-- [World sites](architecture/world-sites.md) — environment candidates and meaningful destinations.
-- [Structures](architecture/structures.md) — catalog, placement, and missing blueprint work.
-- [Playground](architecture/playground.md) — browser viewer and Rust/WASM boundary.
-- [Glossary](glossary.md) — shared vocabulary.
+## What belongs here
+
+Document conceptual models, inputs and outputs, state transitions, language-neutral algorithms, invariants, identity, determinism, compatibility, failure behavior, concurrency, versioning and trade-offs. Language-specific types, modules, source paths, dependencies and build commands belong in the developer reference.
 
 ## Status language
+- **Implemented:** behavior exists and is tested in the current project.
+- **Partial:** a foundation exists, but important rules, integration or guarantees are missing.
+- **Planned:** design intent only; do not assume it exists.
 
-- **Implemented:** code and tests exist in the current repository.
-- **Partial:** a foundation exists, but important behavior or integration is missing.
-- **Planned:** design intent only; do not assume it exists in the engine.
-
-Source code and tests are authoritative for implementation. This wiki explains intent, invariants, interfaces, and limitations. If code and documentation disagree, correct the discrepancy in a reviewed change.
-
-## Project principles
-
-- Procedural and deterministic world generation; no AI-generated world art.
-- Platform-independent Rust engine with adapters at the edges.
-- Server-authoritative gameplay and explicit state transitions.
-- Generate reproducible world data on demand; persist player changes and non-regenerable state.
-- Bounded memory, bounded work, and measured performance.
-- Data-driven presentation: the Playground consumes generic engine output rather than hardcoding individual content types.
-- Prefer cohesive Rust modules over premature crates or unnecessary object-oriented abstractions.
-
-[Source repository](https://github.com/DarkLord4EverDev/ChatCraft) · [Issues](https://github.com/DarkLord4EverDev/ChatCraft/issues) · [Pull requests](https://github.com/DarkLord4EverDev/ChatCraft/pulls) · [World Playground](https://darklord4everdev.github.io/ChatCraft/)
+The technical model describes system contracts. Implementation and tests establish current behavior. If they differ, document the gap.

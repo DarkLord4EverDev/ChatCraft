@@ -1,42 +1,30 @@
 # World sites
 
-**Status: Generated destination foundation.** World sites are discrete places that give players meaningful destinations and group activities at a location. They are distinct from the individual terrain tiles used internally by the engine.
+**Status: Generated destination foundation.** World sites are meaningful destinations that group activities in a particular place.
 
-## Current site catalog
-
-| Site | Intended identity |
+| Site | What players can expect it to represent |
 |---|---|
-| Village | A built settlement and potential social destination. |
+| Village | A settlement and potential social destination. |
 | Fishing Ground | A natural fishing destination. |
-| Ocean Monument | A special ocean destination. |
-| Shipwreck | A maritime exploration or salvage destination. |
+| Ocean Monument | A special ocean location. |
+| Shipwreck | A maritime exploration or salvage location. |
 | Harbor | A built maritime destination. |
 | Lighthouse | A coastal landmark. |
 | Mineshaft | An underground mining destination. |
-| Mining Camp | An industrial mining destination. |
+| Mining Camp | An industrial mining location. |
 | Hunting Ground | A natural hunting destination. |
 | Ranger Camp | A wilderness outpost. |
 | Ancient Grove | A natural or historic landmark. |
 | Desert Temple | A desert landmark. |
 | Oasis | A desert water destination. |
-| Swamp Hut | A swamp structure destination. |
+| Swamp Hut | A location in a swamp. |
 | Mountain Pass | A route through mountainous terrain. |
 | Cave | An underground exploration destination. |
-| Ruins | An exploration destination. |
+| Ruins | A place to explore. |
 | Dungeon | A dungeon destination. |
 
-The catalog describes generated site kinds; it does not mean every site already has its full quest, NPC, loot, combat, or service content.
+These are generated destination types. Their full NPCs, services, quests, loot, combat and rewards are not all available yet.
 
-## Activities
+The current world model recognizes activity categories such as fishing, mining, exploration, trading, crafting, quests, resting, hunting, gathering, fighting, salvage, diving, farming, travel and loot. An activity label describes the kind of interaction a site may support; it does not promise the complete activity is playable.
 
-The engine currently defines these activity categories: Fish, Mine, Explore, Trade, Craft, Quest, Rest, Hunt, Gather, Fight, Salvage, Dive, Farm, Travel, and Loot.
-
-These are activity descriptors, not a guarantee that every activity has a complete player-facing interaction. Availability depends on the generated site and its configured rules.
-
-## Finding and visiting sites
-
-The world is generated deterministically from a world seed and coordinates. Site identities are stable generated identifiers. Player-facing location is designed around discrete destinations rather than requiring players to navigate every tile.
-
-A complete travel interface, site services, NPC schedules, quests, and persistent site ownership are not yet implemented.
-
-See the [Technical Wiki's world-sites reference](../../architecture/world-sites.md).
+The intended experience is organized around choosing meaningful destinations and interacting with their available activities. A complete travel interface, site services, NPC schedules, quests and persistent ownership remain in development.
