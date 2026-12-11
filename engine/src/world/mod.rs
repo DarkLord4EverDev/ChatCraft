@@ -9,6 +9,7 @@ pub mod rendering;
 pub mod resources;
 pub mod seed;
 pub mod site_candidates;
+pub mod structures;
 pub mod sites;
 
 pub use cache::{CacheConfig, ChunkCache, ChunkHandle, InsertReport, RemoveError};
@@ -21,6 +22,11 @@ pub use resources::{
     ResourceRule, ResourceSpawn,
 };
 pub use seed::WorldSeed;
+pub use structures::{
+    STRUCTURE_PLACEMENT_VERSION, StructureCatalog, StructureCatalogError, StructureCategory,
+    StructureFootprint, StructureGenerator, StructureKind, StructureRule, WorldStructure,
+    WorldStructureId,
+};
 pub use site_candidates::{SiteCandidateError, SiteCandidateGenerator};
 pub use sites::{
     SITE_PLACEMENT_VERSION, SiteActivity, SiteCandidate, SiteCatalog, SiteCatalogError,
