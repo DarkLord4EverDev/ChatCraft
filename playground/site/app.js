@@ -265,6 +265,8 @@ function keyboardMap(event) {
     if (key === "ArrowDown") centerY += step;
     if (key === "ArrowLeft") centerX -= step;
     if (key === "ArrowRight") centerX += step;
+    $("goto-x").value = Math.round(centerX);
+    $("goto-y").value = Math.round(centerY);
     updateUrl();
     markDirty();
   } else if (key === "+" || key === "=") {
