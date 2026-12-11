@@ -145,7 +145,11 @@ impl fmt::Display for ResourceChunkError {
                 position.y
             ),
             Self::CharacterNotPlaced => formatter.write_str("character has no world position"),
-            Self::OutOfRange { character, target, range } => write!(
+            Self::OutOfRange {
+                character,
+                target,
+                range,
+            } => write!(
                 formatter,
                 "target tile ({}, {}) is outside interaction range {range} of character at ({}, {})",
                 target.x, target.y, character.x, character.y
@@ -159,7 +163,9 @@ impl Error for ResourceChunkError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Gather(error) => Some(error),
-            Self::ResourceNotFound { .. } | Self::CharacterNotPlaced | Self::OutOfRange { .. } => None,
+            Self::ResourceNotFound { .. }
+            | Self::CharacterNotPlaced
+            | Self::OutOfRange { .. } => None,
         }
     }
 }
@@ -260,7 +266,9 @@ impl ResourceChunk {
             .find_index(position, kind)
             .ok_or(ResourceChunkError::ResourceNotFound { position, kind })?;
 
-        let character_position = character.position().ok_or(ResourceChunkError::CharacterNotPlaced)?;
+        let character_position = character
+            .position()
+            .ok_or(ResourceChunkError::CharacterNotPlaced)?;
         if !character.can_reach(position, range) {
             return Err(ResourceChunkError::OutOfRange {
                 character: character_position,
@@ -419,6 +427,60 @@ mod tests {
             map.register(ORE_KIND, WOOD_ITEM),
             Err(ResourceItemMapError::DuplicateKind(ORE_KIND))
         );
+    }
+
+    #[test]
+    fn gathering_requires_a_character_world_position() {
+        let mut chunk =
+            ResourceChunk::generate(&generator(), ChunkCoord::new(0, 0), &item_map()).unwrap();
+        let position = TileCoord::new(12, 19);
+        let mut character = Character::new(CharacterId::new(3), Inventory::new(4));
+
+        assert_eq!(
+            chunk.gather_at(
+                &mut character,
+                &catalog(),
+                position,
+                ORE_KIND,
+                1,
+                InteractionRange::new(1)
+            ),
+            Err(ResourceChunkError::CharacterNotPlaced)
+        );
+        assert_eq!(
+            chunk.resource_at(position, ORE_KIND).unwrap().remaining_units(),
+            3
+        );
+    }
+
+    #[test]
+    fn gathering_rejects_targets_outside_interaction_range_without_mutation() {
+        let mut chunk =
+            ResourceChunk::generate(&generator(), ChunkCoord::new(0, 0), &item_map()).unwrap();
+        let position = TileCoord::new(12, 19);
+        let mut character = character();
+        character.set_position(TileCoord::new(10, 19));
+
+        assert_eq!(
+            chunk.gather_at(
+                &mut character,
+                &catalog(),
+                position,
+                ORE_KIND,
+                1,
+                InteractionRange::new(1)
+            ),
+            Err(ResourceChunkError::OutOfRange {
+                character: TileCoord::new(10, 19),
+                target: position,
+                range: 1,
+            })
+        );
+        assert_eq!(
+            chunk.resource_at(position, ORE_KIND).unwrap().remaining_units(),
+            3
+        );
+        assert!(character.inventory().slots().is_empty());
     }
 
     #[test]

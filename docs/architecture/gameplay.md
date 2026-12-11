@@ -67,8 +67,9 @@ remains independent of gameplay item definitions.
 A loaded ResourceChunk owns depletion state for its lifetime. Keep it in the
 application's chunk-state cache while it is active; reconstructing it from
 procedural generation resets depletion. A future persistence layer must
-restore saved node state before exposing a reloaded chunk. ResourceChunk::gather_at requires an explicit InteractionRange and checks
-the character's current position before invoking the atomic gather operation.
+restore saved node state before exposing a reloaded chunk.
+ResourceChunk::gather_at requires an explicit InteractionRange and checks the
+character's current position before invoking the atomic gather operation.
 Range is an inclusive Euclidean radius in tiles, evaluated with widened
 integer arithmetic. An unplaced character cannot gather through this API.
 Tools, ownership, permissions, and cooldowns remain caller responsibilities.
