@@ -4,7 +4,7 @@
 //! to the gameplay/application layer and must not be written back into generated
 //! terrain data.
 
-use super::random::mix64;
+use super::generator::random::mix64;
 use crate::world::{CHUNK_SIZE, ChunkCoord, TileCoord, WorldSeed};
 use std::error::Error;
 use std::fmt;
