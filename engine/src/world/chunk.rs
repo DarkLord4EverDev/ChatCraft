@@ -203,7 +203,8 @@ impl Chunk {
             }
             Ok(position) => self.overrides[position].tile = tile,
             Err(position) if tile != base_tile => {
-                self.overrides.insert(position, TileOverride { index, tile });
+                self.overrides
+                    .insert(position, TileOverride { index, tile });
             }
             Err(_) => {}
         }
@@ -235,9 +236,7 @@ impl Chunk {
     #[must_use]
     pub const fn bits_per_index(&self) -> Option<u8> {
         match &self.base_tiles {
-            BaseTiles::Paletted {
-                bits_per_index, ..
-            } => Some(*bits_per_index),
+            BaseTiles::Paletted { bits_per_index, .. } => Some(*bits_per_index),
             BaseTiles::Direct(_) => None,
         }
     }
@@ -246,9 +245,7 @@ impl Chunk {
     #[must_use]
     pub fn packed_word_count(&self) -> usize {
         match &self.base_tiles {
-            BaseTiles::Paletted {
-                packed_indices, ..
-            } => packed_indices.len(),
+            BaseTiles::Paletted { packed_indices, .. } => packed_indices.len(),
             BaseTiles::Direct(_) => 0,
         }
     }
