@@ -47,7 +47,7 @@ impl ResourceDepositSummary {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SiteGameplayOverview {
     site: WorldSite,
-    deposits: Vec<ResourceDepositSummary>,
+    deposits: Option<Vec<ResourceDepositSummary>>,
 }
 
 impl SiteGameplayOverview {
@@ -62,8 +62,8 @@ impl SiteGameplayOverview {
     }
 
     #[must_use]
-    pub fn deposits(&self) -> &[ResourceDepositSummary] {
-        &self.deposits
+    pub fn deposits(&self) -> Option<&[ResourceDepositSummary]> {
+        self.deposits.as_deref()
     }
 }
 
@@ -112,8 +112,7 @@ impl ChunkGameplayOverview {
                             yield_per_unit: deposit.yield_per_unit(),
                         })
                         .collect()
-                })
-                .unwrap_or_default();
+                });
 
             sites.push(SiteGameplayOverview {
                 site: site.clone(),
@@ -278,10 +277,10 @@ mod tests {
                 SiteActivity::Trade
             ]
         );
-        assert_eq!(overview.sites()[0].deposits()[0].item(), FISH);
-        assert_eq!(overview.sites()[0].deposits()[0].remaining_units(), 6);
-        assert_eq!(overview.sites()[1].deposits()[0].item(), ORE);
-        assert_eq!(overview.sites()[1].deposits()[0].remaining_units(), 9);
+        assert_eq!(overview.sites()[0].deposits().unwrap()[0].item(), FISH);
+        assert_eq!(overview.sites()[0].deposits().unwrap()[0].remaining_units(), 6);
+        assert_eq!(overview.sites()[1].deposits().unwrap()[0].item(), ORE);
+        assert_eq!(overview.sites()[1].deposits().unwrap()[0].remaining_units(), 9);
     }
 
     #[test]
@@ -294,7 +293,7 @@ mod tests {
             overview
                 .sites()
                 .iter()
-                .all(|site| site.deposits().is_empty())
+                .all(|site| site.deposits().is_none())
         );
         assert_eq!(overview.available_activities().len(), 4);
     }
