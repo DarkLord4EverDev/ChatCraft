@@ -1,7 +1,7 @@
 //! Character identity, position, and owned gameplay state.
 
 use super::inventory::Inventory;
-use crate::world::TileCoord;
+use crate::world::{ChunkCoord, TileCoord, WorldSiteId};
 
 /// Stable identifier for a character.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -17,6 +17,17 @@ impl CharacterId {
     pub const fn value(self) -> u64 {
         self.0
     }
+}
+
+/// A character's discrete gameplay location.
+///
+/// Chunk coordinates identify broad world locations; a site identity selects
+/// a specific destination within the world. Tile coordinates are retained only
+/// for transitional spatial APIs and internal world calculations.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CharacterLocation {
+    Chunk(ChunkCoord),
+    Site(WorldSiteId),
 }
 
 /// Maximum tile distance allowed for a world interaction.
@@ -44,6 +55,7 @@ impl InteractionRange {
 pub struct Character {
     id: CharacterId,
     inventory: Inventory,
+    location: CharacterLocation,
     position: Option<TileCoord>,
 }
 
@@ -53,6 +65,7 @@ impl Character {
         Self {
             id,
             inventory,
+            location: CharacterLocation::Chunk(ChunkCoord::new(0, 0)),
             position: None,
         }
     }
@@ -60,6 +73,19 @@ impl Character {
     #[must_use]
     pub const fn id(&self) -> CharacterId {
         self.id
+    }
+
+    #[must_use]
+    pub const fn location(&self) -> CharacterLocation {
+        self.location
+    }
+
+    /// Changes the character's discrete gameplay location.
+    ///
+    /// Travel eligibility and costs are application/gameplay rules; this setter
+    /// only records the validated destination.
+    pub fn set_location(&mut self, location: CharacterLocation) {
+        self.location = location;
     }
 
     #[must_use]
@@ -121,6 +147,18 @@ mod tests {
         assert_eq!(character.inventory().slot_capacity(), 12);
         assert!(character.inventory().slots().is_empty());
         assert_eq!(character.position(), None);
+        assert_eq!(
+            character.location(),
+            CharacterLocation::Chunk(ChunkCoord::new(0, 0))
+        );
+    }
+
+    #[test]
+    fn character_can_change_its_chunk_location() {
+        let mut character = character();
+        let destination = CharacterLocation::Chunk(ChunkCoord::new(-2, 5));
+        character.set_location(destination);
+        assert_eq!(character.location(), destination);
     }
 
     #[test]

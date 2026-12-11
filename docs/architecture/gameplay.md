@@ -14,19 +14,18 @@ assume a database or wire format.
 ## Characters and locations
 
 CharacterId is an application-assigned stable identifier. Character owns its
-inventory. The intended player location model is discrete: a character starts
-at a chunk-level location and can travel to a specific WorldSite. Players do
-not navigate the tile grid one tile at a time.
+inventory and a discrete CharacterLocation. A new character starts at
+Chunk(0, 0). Travel selects another chunk or a WorldSite; players do not
+navigate the tile grid one tile at a time.
 
-Tile and chunk coordinates remain essential for procedural generation,
+Chunk and tile coordinates remain essential for procedural generation,
 rendering, site placement, maps, and internal spatial calculations. They are
-not the normal player-facing interaction target. The existing tile-position
-and InteractionRange APIs are transitional pending migration; do not extend
-them for new gameplay features.
+not the normal player-facing interaction target. Character's tile position and
+InteractionRange APIs remain transitional spatial primitives and must not be
+used to design new player-facing gameplay.
 
-The generated WorldOverview provides one consolidated view of the sites and
-deduplicated activities available in a chunk. Each site retains its own
-activity list and will later expose site-specific state.
+WorldOverview provides one consolidated view of the sites and deduplicated
+activities available in a chunk. Each site retains its own activity list.
 
 ## Item definitions and inventory
 
@@ -65,22 +64,21 @@ consuming resource units. If the inventory is full, the item is unknown, the
 requested amount is invalid, or the yield overflows, neither the inventory nor
 the resource node changes.
 
-ResourceChunk connects deterministic world placement to gameplay. It creates
-runtime ResourceNode values from generated ResourceSpawn descriptors, resolves
-ResourceKindId through an explicit ResourceItemMap, and currently supports
-tile-coordinate lookup. World generation remains independent of gameplay item
-definitions.
+SiteResources owns the mutable deposits belonging to one WorldSite. Deposit
+IDs are unique within their site, and the site/deposit pair is the complete
+resource identity. Gathering requires CharacterLocation::Site to match the
+owning site before invoking the atomic Character::gather transition. A failed
+inventory insert leaves both inventory and deposit unchanged.
 
-A loaded ResourceChunk owns depletion state for its lifetime. Keep it in the
-application's chunk-state cache while active; reconstructing it from
-procedural generation resets depletion. A future persistence layer must
-restore saved node state before exposing a reloaded chunk.
+ResourceChunk still connects tile-based procedural resource placement to
+runtime chunk state for transitional/internal use. It must not become the
+player-facing gathering interface. New resource gameplay should use
+site-owned deposits and stable deposit IDs.
 
-The tile-based ResourceChunk::gather_at path is transitional. New gameplay
-interactions should target a site/location and a stable deposit identifier,
-not a tile coordinate or interaction radius. Resource deposits will move under
-site-owned runtime state in a subsequent focused change. Tools, ownership,
-permissions, and cooldowns remain caller responsibilities.
+SiteResources is runtime state. Keep it in the active site's state cache and
+persist depletion before evicting or regenerating the site. Tool requirements,
+permissions, cooldowns, regeneration, and durable storage remain separate
+rules and application responsibilities.
 
 ## Current limitations
 
@@ -89,14 +87,15 @@ permissions, and cooldowns remain caller responsibilities.
 - Item definitions are runtime data and are not yet versioned or persisted.
 - Character names, attributes, health, progression, equipment, and lifecycle
   transitions are not modeled.
-- Gathering has no tool requirements, skills, permissions, cooldowns,
-  regeneration, or durable world-state persistence.
+- Site deposits are supplied as runtime definitions; procedural deposit
+  population, fishing conditions, mining reserves, and regeneration are future
+  work.
 - Inventory and gathering methods are in-memory domain operations, not durable
   transactions. A later persistence layer must preserve atomicity and
   idempotency across retries.
 
 ## Next gameplay work
 
-Migrate character location and gathering to discrete WorldSite/location
-identities, then attach resource deposits and activity summaries to site state.
-Follow with crafting, tools, and activity-specific gameplay rules.
+Connect procedural site kinds to resource-deposit definitions and generate
+biome/hydrology-aware site candidates from actual world data. Follow with
+site-specific NPCs, services, quests, crafting, and activity rules.
