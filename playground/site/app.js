@@ -11,7 +11,7 @@ let displayMode = "png";
 let objectUrl = null;
 
 function readSettings() {
-  const seed = BigInt(controls.seed.value || "0");
+  const seedText = controls.seed.value.trim();\n  if (!/^\\d+$/.test(seedText)) throw new Error("Seed must be an unsigned whole number.");\n  const seed = BigInt(seedText);
   const x = Number(controls.x.value);
   const y = Number(controls.y.value);
   const width = Number(controls.width.value);

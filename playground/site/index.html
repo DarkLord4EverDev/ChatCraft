@@ -33,7 +33,7 @@
 
           <label class="field-label" for="seed">World seed</label>
           <div class="inline-field">
-            <input id="seed" type="number" min="0" max="9007199254740991" step="1" value="42">
+            <input id="seed" type="text" inputmode="numeric" pattern="[0-9]*" value="42" autocomplete="off">
             <button id="random-seed" class="icon-button" type="button" title="Random seed" aria-label="Generate random seed">↻</button>
           </div>
 

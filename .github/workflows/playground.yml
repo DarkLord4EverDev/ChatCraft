@@ -39,7 +39,7 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
 
-      - name: Cache Rust build artifacts
+      - name: Check adapter formatting\n        run: cargo fmt --manifest-path playground/wasm/Cargo.toml -- --check\n\n      - name: Check adapter with Clippy\n        run: cargo clippy --manifest-path playground/wasm/Cargo.toml --all-targets -- -D warnings\n\n      - name: Test adapter\n        run: cargo test --manifest-path playground/wasm/Cargo.toml --all-targets\n\n      - name: Cache Rust build artifacts
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
