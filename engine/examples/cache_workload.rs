@@ -38,7 +38,7 @@ fn main() {
     let started = Instant::now();
     for index in 0..HOT_READS {
         let coord = ChunkCoord::new((index as i64) % INITIAL_CHUNKS, 0);
-        black_box(cache.get(coord));
+        drop(black_box(cache.get(coord)));
     }
     report("cache reads", HOT_READS, started.elapsed());
 
