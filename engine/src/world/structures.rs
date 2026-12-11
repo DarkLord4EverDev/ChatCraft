@@ -693,7 +693,11 @@ mod tests {
 
     #[test]
     fn ocean_monument_requires_deep_ocean() {
-        let g = only_rule(StructureKind::OceanMonument, Biome::Ocean, WaterFeature::DeepOcean);
+        let g = only_rule(
+            StructureKind::OceanMonument,
+            Biome::Ocean,
+            WaterFeature::DeepOcean,
+        );
         let candidates = [
             candidate(1, 1, Biome::Ocean, WaterFeature::DeepOcean),
             candidate(9, 1, Biome::Ocean, WaterFeature::ShallowOcean),
