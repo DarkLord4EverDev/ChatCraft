@@ -132,8 +132,9 @@ impl From<GatherError> for SiteResourcesError {
 mod tests {
     use super::*;
     use crate::game::{CharacterId, Inventory, ItemDefinition, ItemId};
+    use crate::world::generator::Biome;
     use crate::world::{
-        Biome, ChunkCoord, SiteActivity, SiteCandidate, SiteCatalog, SiteCategory, SiteEnvironment,
+        ChunkCoord, SiteActivity, SiteCandidate, SiteCatalog, SiteCategory, SiteEnvironment,
         SiteGenerator, SiteKind, SiteRule, TileCoord, WaterFeature, WorldSeed,
     };
 
