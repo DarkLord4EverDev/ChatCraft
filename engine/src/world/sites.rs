@@ -790,7 +790,7 @@ mod tests {
         assert_eq!(overview.sites().len(), 2);
         assert_eq!(
             overview.activities(),
-            vec![SiteActivity::Fish, SiteActivity::Quest, SiteActivity::Trade]
+            vec![SiteActivity::Fish, SiteActivity::Trade, SiteActivity::Quest]
         );
     }
 
