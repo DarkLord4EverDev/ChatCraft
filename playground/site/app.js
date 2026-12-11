@@ -67,8 +67,8 @@ async function generate() {
 
   try {
     const { seed, x, y, width, height } = readSettings();
-    const pngBytes = render_png(seed, x, y, width, height);
-    const ascii = render_ascii(seed, x, y, width, height);
+    const pngBytes = render_png(seed, BigInt(x), BigInt(y), width, height);
+    const ascii = render_ascii(seed, BigInt(x), BigInt(y), width, height);
     currentPng = pngBytes;
 
     if (objectUrl) URL.revokeObjectURL(objectUrl);
