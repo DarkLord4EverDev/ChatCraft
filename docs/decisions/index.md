@@ -22,3 +22,4 @@ Accepted decisions record durable project conventions. Newer records may superse
 - [0019-consolidated-chunk-overview](./0019-consolidated-chunk-overview.md)
 - [0020-priority-flood-drainage](./0020-priority-flood-drainage.md)
 - [0021-world-playground](./0021-world-playground.md)
+- [0022-versioned-sparse-region-persistence](./0022-versioned-sparse-region-persistence.md)
