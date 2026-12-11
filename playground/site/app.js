@@ -122,6 +122,7 @@ async function generate() {
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     objectUrl = URL.createObjectURL(new Blob([pngBytes], { type: "image/png" }));
     byId("map-image").src = objectUrl;
+    byId("map-image").hidden = false;
     byId("dimensions").textContent = size.width + " × " + size.height + " tiles · " +
       (size.width / CHUNK_SIZE) + " × " + (size.height / CHUNK_SIZE) + " chunks";
     byId("status").textContent = "Seed " + settings.seed.toString() + " · Origin (" +
