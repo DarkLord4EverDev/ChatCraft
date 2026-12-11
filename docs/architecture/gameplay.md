@@ -56,10 +56,17 @@ consuming resource units. If the inventory is full, the item is unknown, the
 requested amount is invalid, or the yield overflows, neither the inventory nor
 the resource node changes.
 
-The domain operation does not validate world position, reach, permissions,
-tool requirements, action cooldowns, or resource regeneration. The
-application/world orchestration layer must validate those rules before calling
-it. Resource nodes are currently in-memory values, not persisted world state.
+ResourceChunk connects deterministic world placement to gameplay. It creates
+runtime ResourceNode values from generated ResourceSpawn descriptors, resolves
+ResourceKindId through an explicit ResourceItemMap, and supports lookup and
+gathering by absolute tile coordinate and resource kind. World generation
+remains independent of gameplay item definitions.
+
+A loaded ResourceChunk owns depletion state for its lifetime. Keep it in the
+application's chunk-state cache while it is active; reconstructing it from
+procedural generation resets depletion. A future persistence layer must
+restore saved node state before exposing a reloaded chunk. Reach, tools,
+ownership, permissions, and cooldowns remain caller responsibilities.
 
 ## Current limitations
 
@@ -69,13 +76,12 @@ it. Resource nodes are currently in-memory values, not persisted world state.
 - Character names, attributes, health, progression, equipment, and lifecycle
   transitions are not modeled.
 - Gathering has no tool requirements, skills, range checks, cooldowns,
-  regeneration, or world placement integration.
+  regeneration, or durable world-state persistence.
 - Inventory and gathering methods are in-memory domain operations, not durable
   transactions. A later persistence layer must preserve atomicity and
   idempotency across retries.
 
 ## Next gameplay work
 
-Build a typed character lifecycle and player action boundary, then add
-resource placement and world integration. Crafting should reuse the same
-all-or-nothing inventory primitives.
+Add resource-aware action validation (reach, tools, permissions, and cooldowns),
+then build crafting on the existing all-or-nothing inventory primitives.

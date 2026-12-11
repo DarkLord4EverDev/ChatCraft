@@ -5,10 +5,15 @@
 pub mod character;
 pub mod gathering;
 pub mod inventory;
+pub mod resources;
 
 pub use character::{Character, CharacterId};
 pub use gathering::{GatherError, GatherOutcome, ResourceNode, ResourceNodeError, ResourceNodeId};
 pub use inventory::{
     Inventory, InventoryError, ItemCatalog, ItemCatalogError, ItemDefinition, ItemDefinitionError,
     ItemId, ItemStack,
+};
+pub use resources::{
+    ResourceChunk, ResourceChunkBuildError, ResourceChunkError, ResourceItemMap,
+    ResourceItemMapError,
 };
