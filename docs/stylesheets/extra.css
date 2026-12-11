@@ -382,3 +382,48 @@
 @media(max-width:700px){.md-typeset .home-hero{grid-template-columns:1fr;gap:.8rem;padding:1.15rem}.md-typeset .learning-path,.md-typeset .reference-links{grid-template-columns:1fr}.md-typeset .principle-grid{grid-template-columns:1fr;gap:.5rem}.md-typeset .world-entry-grid{gap:.5rem}.md-typeset .world-entry{min-height:9.5rem;padding:.85rem}.md-typeset .system-topic-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.md-typeset .world-entry-grid,.md-typeset .play-loop,.md-typeset .architecture-bottom,.md-typeset .system-topic-grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.md-typeset .learning-step,.md-typeset .world-entry{transition:none}.md-typeset .learning-step:hover,.md-typeset .world-entry:hover{transform:none}}
+
+/* Wiki homepages are compact indexes, not promotional landing pages.
+   Layout starts with the phone viewport and expands only when space allows. */
+.md-typeset .wiki-index {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.1rem;
+  margin: 1rem 0 1.4rem;
+}
+.md-typeset .wiki-index__section { min-width: 0; }
+.md-typeset .wiki-index__section h2 {
+  margin: .2rem 0 .55rem;
+  padding-bottom: .4rem;
+  border-bottom: 1px solid var(--cc-line);
+  font-size: 1rem;
+}
+.md-typeset .wiki-index__links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .45rem;
+}
+.md-typeset .wiki-index__links > p {
+  min-width: 0;
+  margin: 0;
+  padding: .65rem .7rem;
+  border: 1px solid var(--cc-line);
+  border-radius: .5rem;
+  background: var(--cc-panel);
+  font-size: .75rem;
+  line-height: 1.45;
+}
+.md-typeset .wiki-index__links a {
+  font-weight: 750;
+  text-decoration: none;
+}
+.md-typeset .wiki-index__links a:hover { color: var(--cc-teal); text-decoration: underline; }
+.md-typeset .wiki-index__links p { color: var(--md-default-fg-color--light); }
+.md-typeset .wiki-index__links p:focus-within { border-color: var(--cc-teal); }
+@media (min-width: 680px) {
+  .md-typeset .wiki-index { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+  .md-typeset .wiki-index__links { grid-template-columns: 1fr; }
+}
+@media (max-width: 360px) {
+  .md-typeset .wiki-index__links { grid-template-columns: 1fr; }
+}
