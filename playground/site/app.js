@@ -5,8 +5,6 @@ const controls = {
   seed: byId("seed"),
   x: byId("origin-x"),
   y: byId("origin-y"),
-  width: byId("width"),
-  height: byId("height")
 };
 
 let wasmReady = false;
@@ -14,6 +12,7 @@ let currentPng = null;
 let displayMode = "png";
 let objectUrl = null;
 let zoomLevel = 0;
+let baseViewport = 128;
 const CHUNK_SIZE = 64;
 const MAX_MAP_PIXELS = 1_048_576;
 
@@ -26,26 +25,21 @@ function readSettings() {
   const seed = BigInt(seedText);
   const x = Number(controls.x.value);
   const y = Number(controls.y.value);
-  const width = Number(controls.width.value);
-  const height = Number(controls.height.value);
-
   if (
     seed > 18446744073709551615n ||
     !Number.isSafeInteger(x) ||
-    !Number.isSafeInteger(y) ||
-    !Number.isInteger(width) ||
-    !Number.isInteger(height)
+    !Number.isSafeInteger(y)
   ) {
     throw new Error("Enter a valid unsigned 64-bit seed and map coordinates.");
   }
 
-  return { seed, x, y, width, height };
+  return { seed, x, y };
 }
 
 function mapDimensions(level = zoomLevel) {
   const factor = 2 ** level;
-  const width = Math.max(CHUNK_SIZE, Math.ceil((Number(controls.width.value) * factor) / CHUNK_SIZE) * CHUNK_SIZE);
-  const height = Math.max(CHUNK_SIZE, Math.ceil((Number(controls.height.value) * factor) / CHUNK_SIZE) * CHUNK_SIZE);
+  const width = Math.max(CHUNK_SIZE, Math.ceil((baseViewport * factor) / CHUNK_SIZE) * CHUNK_SIZE);
+  const height = Math.max(CHUNK_SIZE, Math.ceil((baseViewport * factor) / CHUNK_SIZE) * CHUNK_SIZE);
   return { width, height };
 }
 
@@ -128,8 +122,7 @@ for (const preset of document.querySelectorAll('input[name="viewport"]')) {
   preset.addEventListener("change", () => {
     if (!preset.checked) return;
     const size = Number(preset.value);
-    controls.width.value = String(size);
-    controls.height.value = String(size);
+    baseViewport = size;
     zoomLevel = 0;
     updateZoomControls();
     generate();
