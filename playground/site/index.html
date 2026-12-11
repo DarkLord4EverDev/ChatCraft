@@ -60,7 +60,14 @@
         <section class="preview">
           <div class="preview-heading">
             <div><p class="eyebrow">GENERATED OUTPUT</p><h2 id="preview-title">Biome overview</h2></div>
-            <button id="download" class="secondary-button" type="button" disabled>↓ Export PNG</button>
+            <div class="preview-actions">
+              <div class="zoom-controls" role="group" aria-label="Map zoom">
+                <button id="zoom-in" class="zoom-button" type="button" aria-label="Zoom in">−</button>
+                <span id="zoom-level" aria-live="polite">1× · 2 × 2 chunks</span>
+                <button id="zoom-out" class="zoom-button" type="button" aria-label="Zoom out">+</button>
+              </div>
+              <button id="download" class="secondary-button" type="button" disabled>↓ Export PNG</button>
+            </div>
           </div>
           <div id="map-frame" class="map-frame">
             <div id="loading" class="loading"><span class="spinner"></span><span>Loading Rust engine…</span></div>
