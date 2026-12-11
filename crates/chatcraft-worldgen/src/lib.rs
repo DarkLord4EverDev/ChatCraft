@@ -9,6 +9,4 @@ pub mod terrain;
 
 pub use noise::{FastNoiseField, Noise2D, NoiseAlgorithm, NoiseConfig, NoiseConfigError};
 pub use random::RandomStream;
-pub use terrain::{
-    GeneratedChunk, TerrainGenerationError, TerrainGenerator, TerrainSample,
-};
+pub use terrain::{GeneratedChunk, TerrainGenerationError, TerrainGenerator, TerrainSample};
