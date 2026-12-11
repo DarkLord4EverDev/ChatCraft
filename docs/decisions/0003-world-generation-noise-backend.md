@@ -12,7 +12,7 @@ CPU features, compiler flags, sample layout, coordinate frequency, and workload.
 
 FastNoise Lite provides a portable Rust implementation of Perlin, OpenSimplex2,
 OpenSimplex2S, Value, Cellular, fractal modes, and domain warping. Its API
-supports f64 sampling positions when its f64 feature is enabled. The
+supports f64 sampling coordinates when its f64 feature is enabled; its frequency setting and returned sample values remain f32. The
 quick-noise project advertises high-throughput SIMD and uniform-grid paths,
 but its published figures are project benchmarks, not independent results for
 ChatCraft's chunk-generation workload.
