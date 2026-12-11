@@ -1,0 +1,107 @@
+import init, { render_png, render_ascii } from "./pkg/playground.js";
+
+const byId = (id) => document.getElementById(id);
+const controls = {
+  seed: byId("seed"), x: byId("origin-x"), y: byId("origin-y"),
+  width: byId("width"), height: byId("height")
+};
+let wasmReady = false;
+let currentPng = null;
+let displayMode = "png";
+let objectUrl = null;
+
+function readSettings() {
+  const seed = BigInt(controls.seed.value || "0");
+  const x = Number(controls.x.value);
+  const y = Number(controls.y.value);
+  const width = Number(controls.width.value);
+  const height = Number(controls.height.value);
+  if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y) ||
+      !Number.isInteger(width) || !Number.isInteger(height) ||
+      seed < 0n || seed > 18446744073709551615n) {
+    throw new Error("Enter valid coordinates and an unsigned 64-bit seed.");
+  }
+  return { seed, x, y, width, height };
+}
+
+function updateLabels() {
+  byId("width-value").value = controls.width.value;
+  byId("height-value").value = controls.height.value;
+  byId("size-value").textContent = `${controls.width.value} × ${controls.height.value}`;
+}
+
+function showMode(mode) {
+  displayMode = mode;
+  byId("show-png").classList.toggle("selected", mode === "png");
+  byId("show-ascii").classList.toggle("selected", mode === "ascii");
+  byId("show-png").setAttribute("aria-pressed", String(mode === "png"));
+  byId("show-ascii").setAttribute("aria-pressed", String(mode === "ascii"));
+  byId("map-image").hidden = mode !== "png";
+  byId("ascii-map").hidden = mode !== "ascii";
+  byId("download").disabled = mode !== "png" || !currentPng;
+  byId("preview-title").textContent = mode === "png" ? "Biome overview" : "ASCII biome map";
+}
+
+async function generate() {
+  if (!wasmReady) return;
+  const button = byId("generate");
+  const status = byId("status");
+  button.disabled = true;
+  status.textContent = "Generating with the Rust engine…";
+  try {
+    const { seed, x, y, width, height } = readSettings();
+    const pngBytes = render_png(seed, x, y, width, height);
+    const ascii = render_ascii(seed, x, y, width, height);
+    currentPng = pngBytes;
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    objectUrl = URL.createObjectURL(new Blob([pngBytes], { type: "image/png" }));
+    byId("map-image").src = objectUrl;
+    byId("ascii-map").textContent = ascii;
+    byId("dimensions").textContent = `${width} × ${height} tiles`;
+    status.textContent = `Seed ${seed.toString()} · Origin (${x}, ${y}) · generated locally`;
+    showMode(displayMode);
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : String(error);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+for (const input of [controls.seed, controls.x, controls.y]) {
+  input.addEventListener("change", generate);
+}
+for (const input of [controls.width, controls.height]) {
+  input.addEventListener("input", updateLabels);
+  input.addEventListener("change", generate);
+}
+byId("generate").addEventListener("click", generate);
+byId("random-seed").addEventListener("click", () => {
+  const bytes = new Uint32Array(2);
+  crypto.getRandomValues(bytes);
+  controls.seed.value = ((BigInt(bytes[0]) << 32n) | BigInt(bytes[1])).toString();
+  generate();
+});
+byId("show-png").addEventListener("click", () => showMode("png"));
+byId("show-ascii").addEventListener("click", () => showMode("ascii"));
+byId("download").addEventListener("click", () => {
+  if (!currentPng) return;
+  const blob = new Blob([currentPng], { type: "image/png" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `chatcraft-${controls.seed.value}-biomes.png`;
+  link.click();
+  URL.revokeObjectURL(url);
+});
+
+updateLabels();
+try {
+  await init();
+  wasmReady = true;
+  byId("loading").hidden = true;
+  await generate();
+} catch (error) {
+  byId("loading").textContent = "Could not initialize the WebAssembly engine. Check that the playground build completed correctly.";
+  byId("status").textContent = error instanceof Error ? error.message : String(error);
+  byId("generate").disabled = true;
+}

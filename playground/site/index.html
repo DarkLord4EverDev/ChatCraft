@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101713">
+    <meta name="description" content="Explore ChatCraft's deterministic procedural worlds in your browser.">
+    <title>World Playground · ChatCraft</title>
+    <link rel="stylesheet" href="./style.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="ChatCraft World Playground home">
+        <span class="brand-mark">C</span>
+        <span>ChatCraft <span class="muted">/ World Playground</span></span>
+      </a>
+      <a class="source-link" href="https://github.com/DarkLord4EverDev/ChatCraft" target="_blank" rel="noreferrer">Source repository ↗</a>
+    </header>
+
+    <main class="layout">
+      <section class="intro">
+        <p class="eyebrow">PROCEDURAL WORLD LAB</p>
+        <h1>Explore worlds.<br><span>Change the seed.</span></h1>
+        <p class="lede">A live view of ChatCraft's Rust world engine, compiled to WebAssembly. Every map is generated from its seed and world coordinates—no generated artwork or server required.</p>
+      </section>
+
+      <section class="workspace" aria-label="World generator">
+        <aside class="controls">
+          <div class="panel-heading">
+            <div><p class="eyebrow">WORLD SETTINGS</p><h2>Generator</h2></div>
+            <span class="live-dot" title="Runs locally in your browser"></span>
+          </div>
+
+          <label class="field-label" for="seed">World seed</label>
+          <div class="inline-field">
+            <input id="seed" type="number" min="0" max="9007199254740991" step="1" value="42">
+            <button id="random-seed" class="icon-button" type="button" title="Random seed" aria-label="Generate random seed">↻</button>
+          </div>
+
+          <div class="section-label">MAP ORIGIN</div>
+          <div class="two-fields">
+            <label class="field-label">X coordinate<input id="origin-x" type="number" value="0" min="-1000000" max="1000000"></label>
+            <label class="field-label">Y coordinate<input id="origin-y" type="number" value="0" min="-1000000" max="1000000"></label>
+          </div>
+
+          <div class="section-label">MAP SIZE <span id="size-value">128 × 128</span></div>
+          <label class="range-field">Width <output id="width-value">128</output><input id="width" type="range" min="32" max="512" step="16" value="128"></label>
+          <label class="range-field">Height <output id="height-value">128</output><input id="height" type="range" min="32" max="512" step="16" value="128"></label>
+
+          <div class="section-label">DISPLAY</div>
+          <div class="segmented" role="group" aria-label="Map display">
+            <button id="show-png" class="selected" type="button" aria-pressed="true">Biome map</button>
+            <button id="show-ascii" type="button" aria-pressed="false">ASCII</button>
+          </div>
+
+          <button id="generate" class="primary-button" type="button">Generate world <span>→</span></button>
+          <p class="hint">Generation runs locally. Large maps may take a moment on mobile devices.</p>
+        </aside>
+
+        <section class="preview">
+          <div class="preview-heading">
+            <div><p class="eyebrow">GENERATED OUTPUT</p><h2 id="preview-title">Biome overview</h2></div>
+            <button id="download" class="secondary-button" type="button" disabled>↓ Export PNG</button>
+          </div>
+          <div id="map-frame" class="map-frame">
+            <div id="loading" class="loading"><span class="spinner"></span><span>Loading Rust engine…</span></div>
+            <img id="map-image" alt="Procedurally generated biome map" hidden>
+            <pre id="ascii-map" hidden></pre>
+          </div>
+          <div class="map-meta">
+            <span id="status" role="status">Initializing WebAssembly…</span>
+            <span id="dimensions">—</span>
+          </div>
+          <div class="legend">
+            <div class="legend-heading"><span>BIOME KEY</span><span>Engine palette</span></div>
+            <div class="legend-items">
+              <span><i class="ocean"></i>Ocean</span><span><i class="beach"></i>Beach</span>
+              <span><i class="desert"></i>Desert</span><span><i class="grass"></i>Grassland</span>
+              <span><i class="forest"></i>Forest</span><span><i class="taiga"></i>Taiga</span>
+              <span><i class="tundra"></i>Tundra</span><span><i class="swamp"></i>Swamp</span>
+              <span><i class="mountain"></i>Mountain</span>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <section class="notes">
+        <div><p class="eyebrow">WHAT YOU ARE SEEING</p><h2>The actual engine, not a mock-up.</h2></div>
+        <p>The browser calls ChatCraft's Rust <code>BiomeMap</code> implementation through a small WebAssembly adapter. Seed, origin and dimensions are passed directly to the engine. Terrain and climate tuning controls will be added when those generator parameters become configurable in the engine itself.</p>
+      </section>
+    </main>
+    <footer><span>ChatCraft · Procedural worlds, deterministic by design.</span><span>Runs entirely in your browser</span></footer>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
