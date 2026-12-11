@@ -36,6 +36,13 @@ are distinct. Regeneration at the same seed and anchor reproduces the identity.
 WorldSite is an immutable generated descriptor. Mutable reserves, depletion,
 NPC rosters, quests, loot, threats, construction condition, ownership,
 discoveries, and events belong in persistent gameplay state layered over it.
+
+SiteResources now owns mutable resource deposits for a specific WorldSite.
+Deposit IDs are unique within their owning site; together, the site ID and
+deposit ID provide stable identity. Gathering is only permitted while the
+character's discrete location matches that site. The application must keep
+site state alive and persist depletion before eviction or regeneration.
+
 Generator-version migrations that move sites will need an explicit migration
 or alias policy for live worlds.
 
@@ -56,24 +63,18 @@ small and not yet a complete content/balance specification.
 WorldOverview represents the generated sites in one chunk and exposes both
 the complete site list and a deduplicated set of activities available there.
 Each site's own activity list remains available for choosing a destination.
-A future application response can add site-owned resource summaries, NPCs,
-quests, services, events, and player-specific availability without requiring
-the player to issue separate discovery commands for every object.
+A future application response can add NPCs, quests, services, events, and
+player-specific availability without requiring separate discovery commands.
 
-Player-facing APIs should address a site or current location by stable identity
-and return a consolidated overview of activities and relevant state. Travel is
-discrete between locations. Chunk and tile coordinates remain useful for
-generation, maps, and internal placement, but ordinary gameplay should select
-a destination or activity rather than walk individual tiles.
-
-The current tile-based gathering API is transitional and should not be expanded
-for new player-facing features. Resource deposits will move under site/location
-state in a follow-up change.
+Player-facing APIs should address a site or current location by stable identity.
+Travel is discrete between locations. Chunk and tile coordinates remain useful
+for generation, maps, and internal placement, but ordinary gameplay selects a
+destination or activity rather than walking individual tiles.
 
 ## Integration boundary
 
 Candidate extraction from generated terrain and hydrology is not wired yet.
 Callers currently supply candidates annotated with real biome and water
 context. Standard densities are provisional. WaterFeature is input data, not a
-hydrology solver. Persistent mutable site state and durable storage are future
-layers.
+hydrology solver. Procedural site-specific deposit population and durable
+storage are future layers.

@@ -6,8 +6,9 @@ pub mod character;
 pub mod gathering;
 pub mod inventory;
 pub mod resources;
+pub mod site_resources;
 
-pub use character::{Character, CharacterId, InteractionRange};
+pub use character::{Character, CharacterId, CharacterLocation, InteractionRange};
 pub use gathering::{GatherError, GatherOutcome, ResourceNode, ResourceNodeError, ResourceNodeId};
 pub use inventory::{
     Inventory, InventoryError, ItemCatalog, ItemCatalogError, ItemDefinition, ItemDefinitionError,
@@ -17,3 +18,4 @@ pub use resources::{
     ResourceChunk, ResourceChunkBuildError, ResourceChunkError, ResourceItemMap,
     ResourceItemMapError,
 };
+pub use site_resources::{SiteResources, SiteResourcesError};

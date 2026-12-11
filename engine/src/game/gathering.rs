@@ -179,7 +179,7 @@ impl Character {
     ///
     /// The operation is all-or-nothing: inventory capacity and item validity
     /// are checked before the node is depleted. The caller must validate
-    /// location, range, permissions, and any action cooldown before invoking
+    /// location, permissions, and any action cooldown before invoking
     /// this domain operation.
     pub fn gather(
         &mut self,
