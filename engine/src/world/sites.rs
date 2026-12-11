@@ -70,6 +70,14 @@ impl SiteRule {
         }
         Ok(Self { kind, category, biomes, water, density: density_per_million, priority, activities })
     }
+    #[must_use] pub const fn kind(&self) -> SiteKind { self.kind }
+    #[must_use] pub const fn category(&self) -> SiteCategory { self.category }
+    #[must_use] pub fn biomes(&self) -> &[Biome] { &self.biomes }
+    #[must_use] pub const fn water(&self) -> WaterFeature { self.water }
+    #[must_use] pub const fn density_per_million(&self) -> u32 { self.density }
+    #[must_use] pub const fn priority(&self) -> u8 { self.priority }
+    #[must_use] pub fn activities(&self) -> &[SiteActivity] { &self.activities }
+
     fn matches(&self, env: SiteEnvironment) -> bool {
         self.biomes.contains(&env.biome) && self.water == env.water
     }
@@ -97,7 +105,7 @@ impl SiteCatalog {
             rule(Village, Built, vec![Grassland, Forest, Taiga, Desert], Dry, 2_000, 10, vec![Trade, Quest, Craft, Rest]),
             rule(FishingGround, Natural, vec![Grassland, Forest, Taiga, Tundra, Swamp], River, 80_000, 20, vec![Fish, Trade]),
             rule(OceanMonument, Special, vec![Ocean], DeepOcean, 350, 50, vec![Dive, Explore, Fight, Loot]),
-            rule(Shipwreck, Special, vec![Ocean, Beach], DeepOcean, 2_000, 40, vec![Dive, Salvage, Loot]),
+            rule(Shipwreck, Special, vec![Ocean], DeepOcean, 2_000, 40, vec![Dive, Salvage, Loot]),
             rule(Harbor, Built, vec![Beach], ShallowOcean, 8_000, 30, vec![Trade, Fish, Salvage]),
             rule(Lighthouse, Built, vec![Beach], ShallowOcean, 2_000, 25, vec![Explore, Rest, Travel]),
             rule(Mineshaft, Special, vec![Mountain], Dry, 5_000, 30, vec![Mine, Explore, Fight, Loot]),
@@ -227,8 +235,8 @@ mod tests {
 
     #[test]
     fn ocean_monuments_require_deep_ocean() {
-        let gen = only_rule(SiteKind::OceanMonument, Biome::Ocean, WaterFeature::DeepOcean);
-        let sites = gen.generate_chunk(ChunkCoord::new(0, 0), &[
+        let generator = only_rule(SiteKind::OceanMonument, Biome::Ocean, WaterFeature::DeepOcean);
+        let sites = generator.generate_chunk(ChunkCoord::new(0, 0), &[
             candidate(1, 1, Biome::Ocean, WaterFeature::DeepOcean),
             candidate(2, 1, Biome::Ocean, WaterFeature::ShallowOcean),
         ]).unwrap();
@@ -239,8 +247,8 @@ mod tests {
 
     #[test]
     fn river_fishing_sites_require_river_hydrology() {
-        let gen = only_rule(SiteKind::FishingGround, Biome::Forest, WaterFeature::River);
-        let sites = gen.generate_chunk(ChunkCoord::new(0, 0), &[
+        let generator = only_rule(SiteKind::FishingGround, Biome::Forest, WaterFeature::River);
+        let sites = generator.generate_chunk(ChunkCoord::new(0, 0), &[
             candidate(1, 1, Biome::Forest, WaterFeature::River),
             candidate(2, 1, Biome::Forest, WaterFeature::None),
         ]).unwrap();
@@ -250,7 +258,7 @@ mod tests {
 
     #[test]
     fn candidate_order_does_not_change_results_and_ids_are_stable() {
-        let gen = SiteGenerator::new(WorldSeed::new(42), SiteCatalog::standard());
+        let generator = SiteGenerator::new(WorldSeed::new(42), SiteCatalog::standard());
         let candidates = [
             candidate(9, 8, Biome::Forest, WaterFeature::River),
             candidate(2, 3, Biome::Ocean, WaterFeature::DeepOcean),
@@ -258,20 +266,20 @@ mod tests {
         ];
         let mut reversed = candidates;
         reversed.reverse();
-        let first = gen.generate_chunk(ChunkCoord::new(0, 0), &candidates).unwrap();
-        let second = gen.generate_chunk(ChunkCoord::new(0, 0), &reversed).unwrap();
+        let first = generator.generate_chunk(ChunkCoord::new(0, 0), &candidates).unwrap();
+        let second = generator.generate_chunk(ChunkCoord::new(0, 0), &reversed).unwrap();
         assert_eq!(first, second);
         assert!(first.iter().all(|site| site.id().seed() == WorldSeed::new(42)));
     }
 
     #[test]
     fn rejects_out_of_chunk_and_duplicate_candidates() {
-        let gen = SiteGenerator::new(WorldSeed::new(1), SiteCatalog::standard());
-        assert_eq!(gen.generate_chunk(ChunkCoord::new(0, 0),
+        let generator = SiteGenerator::new(WorldSeed::new(1), SiteCatalog::standard());
+        assert_eq!(generator.generate_chunk(ChunkCoord::new(0, 0),
             &[candidate(-1, 0, Biome::Forest, WaterFeature::None)]),
             Err(SiteCatalogError::CandidateOutsideChunk(TileCoord::new(-1, 0))));
         let point = candidate(1, 1, Biome::Forest, WaterFeature::None);
-        assert_eq!(gen.generate_chunk(ChunkCoord::new(0, 0), &[point, point]),
+        assert_eq!(generator.generate_chunk(ChunkCoord::new(0, 0), &[point, point]),
             Err(SiteCatalogError::DuplicateCandidate(TileCoord::new(1, 1))));
     }
 
