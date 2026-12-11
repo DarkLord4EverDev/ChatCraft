@@ -16,14 +16,14 @@ The project is being built from the engine outward. Its first milestones establi
 
 ## Development status
 
-The engine has deterministic world generation, climate, biome and drainage systems; compact chunks and regions; a bounded chunk cache; ASCII/PNG biome-map rendering; and the first gameplay-domain foundation for item definitions and transactional inventories. Durable persistence, gathering, crafting, and multiplayer state remain future milestones.
+The engine has deterministic world generation, climate, biome and drainage systems; compact chunks and regions; a bounded chunk cache; ASCII/PNG biome-map rendering; and gameplay-domain foundations for item definitions, transactional inventories, character identity, and atomic resource gathering. Resource placement, durable persistence, crafting, and multiplayer state remain future milestones.
 
 ## Repository layout
 
 The Rust workspace starts with one platform-independent engine crate. Its code is organized into domain modules; separate crates will be introduced only when a boundary has a concrete reason to exist.
 
 - engine/ — game-domain types, world systems, and deterministic procedural generation.
-  - engine/src/game/ — item definitions and player-facing gameplay rules.
+  - engine/src/game/ — character identity, inventory, resource gathering, and player-facing gameplay rules.
   - engine/src/world/ — world identity, coordinates, chunk data, region mapping, and map rendering.
   - engine/src/world/generator/ — noise, terrain, climate, biomes, and hydrology.
 - .github/ — automation, contribution templates, and repository guidance.
