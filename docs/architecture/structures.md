@@ -1,40 +1,51 @@
-# World structures
+# Structure generation and composition
 
-## Status
+**Status: Partial implementation.** ChatCraft has a deterministic catalog of 26 structure kinds, eligibility rules, categories, footprints and generated descriptors. It does not yet have complete building blueprints or global cross-boundary collision resolution.
 
-**Partial implementation.** `engine/src/world/structures.rs` defines structure kinds, categories, footprints, rules, a standard catalog, deterministic placement, generated descriptors, and stable IDs. It is not a building or blueprint system.
+## Structure descriptor
 
-## Current catalog
+A generated structure is a world-content record describing a kind of place at a stable world position. Its descriptor includes category, anchor, footprint and environmental context. It is not a building layout: rooms, walls, floors, roofs, doors, furniture, terrain edits and player construction require a separate composition model.
 
-The 26 kinds are grouped as follows:
+## Catalog and eligibility
 
-- Settlements: village, hamlet, farmstead, ranch, fishing village, oasis settlement.
-- Industry: lumber camp, mining camp, quarry.
-- Maritime: harbor, lighthouse, shipwreck, underwater ruins, river dock, bridge.
-- Wilderness: ranger outpost, watchtower, swamp hut, cave entrance, river fishing camp.
-- Landmarks: mountain fortress, desert temple, ancient ruins, ancient grove shrine, ocean monument.
-- Dungeons: dungeon entrance.
+Each catalog rule defines structure kind and category, eligible biome and water conditions, placement density or rarity, priority, footprint dimensions and anchor convention, and a rule version. The current catalog spans settlements, industry, maritime locations, wilderness, landmarks and dungeons. These are initial content rules, not final balance.
 
-Rules include category, biome/water requirements, placement configuration, priority, and footprint. These are initial content rules, not a balanced final distribution.
+A candidate is eligible only when all required environmental facts are present. A river structure requires river context; a cave entrance requires cave topology; an oasis settlement requires actual lake/oasis context.
 
-## Determinism and placement
+## Deterministic selection
 
-Generation consumes explicit world identity and candidate inputs. Candidate ordering and rarity decisions are deterministic; IDs derive from stable world inputs rather than display names. Validation and tests cover repeatability, biome/water gating, duplicate candidates, footprints, and chunk membership.
+For each candidate anchor:
+1. Gather applicable catalog rules.
+2. Reject rules whose environmental requirements are unmet.
+3. Order remaining rules by explicit priority and stable kind identifier.
+4. Evaluate rarity using a deterministic decision derived from world identity, rule version, kind and absolute anchor.
+5. Apply the catalog's conflict policy.
+6. Produce a descriptor with stable identity and declared footprint.
 
-Overlap suppression is currently local to the generated chunk. It does not guarantee that a large structure anchored near a chunk edge cannot overlap a structure anchored in an adjacent chunk. A neighborhood-aware canonical placement pass is required before large footprints are globally collision-safe.
+Selection must not depend on candidate enumeration order, process scheduling or neighboring chunk request order.
 
-## Environment constraints
+## Stable identity
 
-Structures must require real generated context. River structures need river context; ocean monuments need deep-ocean classification; cave entrances must wait for cave topology. Oasis settlement is catalogued but cannot be placed until lake/oasis water context exists. Do not invent terrain features just to display catalog entries.
+A structure identity is derived from canonical world identity, kind and absolute anchor. Display names are not identity. A compatible implementation must specify canonical field encoding and must not rely on a language's default hash function.
 
-## Not implemented
+If a generator revision moves or removes structures in a persistent world, player-owned changes and references need an explicit migration or alias policy.
 
-- Tile-by-tile blueprints, rooms, doors, walls, floors, roofs, and components.
-- Terrain modification and foundations.
-- NPCs, loot, services, quests, ownership, or player construction.
-- Global cross-chunk ownership and collision resolution.
-- Durable player modifications.
+## Footprints and cross-boundary conflicts
 
-## Playground integration
+A footprint describes the rectangular area occupied relative to the anchor. The anchor's owning chunk is the canonical owner, even when the footprint extends into neighboring chunks.
 
-Structures are now included in the versioned WorldContentOverview returned by the WASM chunk inspector. The Playground renders footprints using generic category styling; it does not enumerate individual structure kinds. Markers are populated for chunks the user inspects, avoiding an expensive scan of every visible chunk. Adding a catalog entry that uses an existing category and footprint contract requires no content-specific frontend change.
+Current overlap suppression is local to the generated chunk. It does not guarantee that structures anchored on opposite sides of a chunk boundary cannot overlap.
+
+A correct global policy must evaluate a sufficient neighborhood, apply one stable ordering to competing candidates, and assign each accepted structure to exactly one canonical owner. Results must be identical regardless of which chunk is generated first. Tests must include footprints crossing edges and corners, reverse request order and duplicate candidate delivery.
+
+## Blueprint composition: next design stage
+
+Blueprints should be separate from generated descriptors and terrain tile identifiers. A reusable blueprint model should describe rooms and connected spaces; foundations and floors; walls, openings, doors and windows; roofs and vertical transitions; stairs and access paths; decorations and functional components.
+
+A variant defines local bounds, entrances, component relationships and valid orientations. Rotation must transform every component and the declared bounds consistently. Validation rejects components outside the footprint, invalid connections, blocked entrances and impossible vertical relationships.
+
+Begin with a few coherent archetypes and a reusable extension model. Do not fabricate detailed layouts for every catalog entry before composition rules exist.
+
+## Current limitations
+
+There are no tile-by-tile blueprints, terrain modifications, global cross-chunk collision guarantees, durable ownership/damage/construction state or complete environmental prerequisites for every catalog entry.

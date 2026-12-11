@@ -1,124 +1,60 @@
 # World generation
 
-## Current implementation
+**Status: Partial implementation.** The current world has deterministic terrain, climate, biome classification, local drainage, resource-placement foundations and environment-aware candidates. These systems are not yet a complete physical simulation.
 
-The engine::world::generator module owns procedural algorithms. Shared world
-identity and coordinates live in engine::world.
+## Purpose and contract
 
-The initial implementation includes:
+World generation creates stable world facts without requiring the entire world to be stored. For compatible rule versions, the same seed and absolute coordinate must produce the same result regardless of request order, process restart or requesting client.
 
-- A Noise2D sampling interface and a FastNoise Lite adapter.
-- Perlin, OpenSimplex2, OpenSimplex2S, Value, and Cellular algorithm options.
-- f64 coordinate sampling.
-- SplitMix64 random streams derived from a world seed and subsystem ID.
-- A two-layer terrain prototype: low-frequency continentalness plus
-  higher-frequency elevation detail.
-- Deterministic 64x64 chunk generation in row-major order.
-- Independent climate fields for temperature and moisture.
-- A first-pass biome classifier for ocean, beach, desert, grassland, forest,
-  taiga, tundra, swamp, and mountain.
-- A grid-based D8 drainage solver with deterministic flow accumulation.
-- Deterministic, chunk-local resource placement with stable spawn descriptors.
-- A gameplay-side resource chunk that resolves spawn descriptors into mutable
-  gatherable nodes without modifying generated terrain.
+A request is defined by world seed, absolute coordinate or bounded window, relevant subsystem versions and explicit configuration. Outputs may include elevation, temperature, moisture, biome, water context and generated-content descriptors. Results must not depend on hidden mutable process state.
 
-## Resource placement and runtime state
+## Generation stages
 
-engine::world::resources generates immutable resource-spawn descriptors from
-the world seed, absolute tile coordinates, resource kind, placement
-configuration, and RESOURCE_PLACEMENT_VERSION. Each tile/resource pair is
-hashed independently, so placement is independent of chunk request order and
-does not consume or perturb the random streams used by terrain or climate.
+1. **Terrain shape:** combine broad landmass variation with smaller local elevation detail.
+2. **Climate fields:** independently derive temperature and moisture signals.
+3. **Biome classification:** classify locations from terrain and climate.
+4. **Drainage:** analyze elevation neighborhoods for downhill flow and provisional river context.
+5. **Candidate extraction:** identify positions whose environment satisfies site, structure or resource rules.
+6. **Content selection:** use versioned deterministic rules to select generated content.
 
-ResourceKindId is deliberately separate from gameplay ItemId. The gameplay
-ResourceItemMap explicitly maps kinds to item identifiers. game::ResourceChunk
-turns generated descriptors into runtime ResourceNode values and supports
-tile-and-kind lookup and gathering. Depletion belongs to this loaded runtime
-chunk, not the procedural generator or base terrain data.
+A biome label must not substitute for a river, lake, cave or other feature that has not actually been generated.
 
-The application owns chunk-state caching and must keep a loaded ResourceChunk
-alive while it is interactive. Reconstructing it from the generator resets
-depletion, so a future persistence layer must restore saved depletion state
-before exposing a reloaded chunk. The current implementation does not provide
-persistence, regeneration, or cross-version migration.
+## Multi-scale terrain
 
-Rules currently provide a per-million placement density, inclusive deposit
-unit bounds, and a fixed yield per gathered unit. Placement is not yet
-conditioned on elevation, biome, cave topology, or structures. Density and
-quantities are configuration inputs, not balanced game content.
+The current prototype combines a low-frequency continental signal with higher-frequency elevation detail:
 
-## Climate and biome model (initial)
+    continental = broad_field(seed, position)
+    detail      = local_field(seed, position)
+    elevation   = combine(continental, detail, configured_weights)
 
-Climate generation has its own temperature and moisture noise streams, so
-changing climate sampling does not perturb terrain generation. The initial
-latitude model treats the world's y-axis as latitude: y=0 is the equator and
-the configured latitude span reaches the polar band. The default span is
-100,000 tiles; values beyond it remain in the polar band.
+The exact field algorithm and parameters are versioned choices. Sampling uses absolute coordinates so adjacent windows agree at shared positions.
 
-Temperature combines a broad latitude gradient, a smaller deterministic
-temperature variation, and cooling for positive terrain elevation. Humidity
-is a normalized moisture-noise field. It is a moisture proxy, not a physical
-precipitation, evaporation, or water-budget simulation.
+## Climate and biomes
 
-Biome classification consumes continuous terrain and climate samples. Its
-thresholds are deliberately provisional. In particular, the current terrain
-field has not been calibrated to a global sea level, so ocean and beach
-thresholds are placeholders rather than a finalized coastline model. The
-classifier is kept separate from sampling so thresholds can be tuned without
-changing terrain or climate fields.
+Temperature and moisture are independent signals. The current temperature model includes a broad latitude gradient, deterministic variation and cooling associated with positive elevation. Moisture is a procedural proxy, not a physical rainfall, evaporation or water-budget simulation.
 
-## Drainage model (initial)
+The current classifier recognizes ocean, beach, desert, grassland, forest, taiga, tundra, swamp and mountain. Thresholds are provisional, and global sea-level calibration is unfinished. Classification rules need explicit ordering where conditions overlap.
 
-The drainage solver accepts a row-major rectangular elevation grid and routes
-each cell to its steepest strictly lower neighbor among the eight surrounding
-cells (D8). Equal-height neighbors are not connected, so the graph is acyclic.
-Flow accumulation counts upstream cells, including the receiving cell, and is
-computed in descending elevation order. A river mask is derived from an
-inclusive flow-accumulation threshold.
+## Independent deterministic decisions
 
-This is a local grid primitive, not yet a complete world hydrology system.
-Local depressions remain sinks; depression filling/breaching, lakes, rainfall,
-infiltration, river width, and cross-region continuity are not implemented.
-Callers must choose a grid resolution and provide adequate neighboring context
-(typically a halo) before stitching drainage across chunk or region boundaries.
-River thresholds must be calibrated to the selected grid scale.
+Each subsystem derives decisions from the world seed and a stable subsystem identity. A decision must not consume a shared sequence whose output depends on which chunks were generated first.
 
-## Determinism contract
+    decision = deterministic_hash(seed, subsystem_id, rule_version, position, salt)
 
-For a fixed generator version, seed, coordinates, and configuration, generation
-must return the same values on the same supported implementation. Tests cover
-repeatability, distinct seeds, negative chunk coordinates, and chunk/sample
-consistency.
+A cross-language compatibility specification must define the hash algorithm, canonical input encoding, byte order and integer behavior. Language-native hash functions are not an implicit contract.
 
-Cross-platform bit-for-bit floating-point identity has not yet been established.
-Do not use generated floating-point output as a durable compatibility contract
-until CI has tested the supported architectures and a versioning policy exists.
+## Coordinates and numeric compatibility
 
-Random stream IDs are stable constants owned by their subsystem. Adding random
-draws in one subsystem must not perturb another subsystem's output.
+All samples are anchored to absolute coordinates. Negative coordinates require floor-based division and remainder semantics when mapped into chunks.
 
-## Coordinate precision
+The current design uses floating-point sampling. Bit-for-bit identity across architectures has not been established. A cross-language specification must define numeric precision, conversion, rounding and supported coordinate bounds before promising identical output everywhere.
 
-Noise inputs use f64. This is more precise than f32, but f64 cannot represent
-every integer above 2^53. The project must define a maximum world coordinate or
-adopt a hierarchical/local-coordinate sampling strategy before claiming
-precision across the entire i64 coordinate space.
+## Resource placement
 
-## Benchmarking
+Resource placement is a separate deterministic subsystem derived from seed, absolute position, resource kind, configuration and rule version. Each position/kind decision is independent. Current rules include density, reserve bounds and fixed yield; placement is not fully conditioned on elevation, biome, caves or structures.
 
-Run:
+## Guarantees and reproduction checklist
 
-    cargo run --release -p engine --example noise_sampling
+Current guarantees include repeatability for supported inputs, absolute-coordinate sampling and independent subsystem decisions. Moisture is not physical climate, biome thresholds are provisional, and drainage is not continent-scale hydrology.
 
-The harness reports samples per second for 64x64 and 256x256 grids and chunk
-throughput for the two-layer terrain prototype. Results depend on the CPU,
-compiler, optimization settings, thermal state, and workload. Record the
-machine and toolchain alongside any comparison. Do not add noisy microbenchmark
-thresholds to ordinary pull-request CI.
-
-## Not implemented yet
-
-- Terrain-conditioned resource placement, caves, and structures.
-- Calibrated coast shaping and erosion.
-- Durable region persistence or depletion overlays.
-- Cross-platform bitwise deterministic floating-point guarantees.
+An independent implementation must specify seed encoding, subsystem identifiers, derivation algorithm, field algorithms and parameters, coordinate precision, rounding, classification thresholds, generator-version semantics, rarity decisions and fixed test vectors. Until then this is a model description, not a complete bit-compatible reference specification.

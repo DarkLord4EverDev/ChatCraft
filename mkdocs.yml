@@ -1,5 +1,5 @@
 site_name: ChatCraft Wiki
-site_description: Game guide and technical reference for ChatCraft.
+site_description: Player guide and language-independent technical reference for ChatCraft.
 site_url: https://darklord4everdev.github.io/ChatCraft/docs/
 repo_url: https://github.com/DarkLord4EverDev/ChatCraft
 repo_name: DarkLord4EverDev/ChatCraft
@@ -61,8 +61,7 @@ nav:
           - Resources: architecture/resources.md
           - Gameplay: architecture/gameplay.md
           - Playground: architecture/playground.md
-          - WASM contract: architecture/wasm-contract.md
-      - Development:
+      - Developer reference:
           - Getting started: development/getting-started.md
           - Documentation rules: development/documentation.md
       - Decisions: decisions/index.md

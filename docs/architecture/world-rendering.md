@@ -1,54 +1,27 @@
-# World map rendering
+# World rendering and map views
 
-## Scope
+## Purpose
 
-The rendering module turns deterministic terrain and climate samples into a
-biome map suitable for text or image output. It is a presentation layer over
-world-generation data. It does not modify chunks, assign gameplay tile IDs,
-persist maps, or depend on a chat, web, or graphics platform.
+Rendering converts world facts into a view people can inspect. It must not become a second source of world truth. A map may simplify, color, aggregate or omit information for readability, but must not alter terrain or invent gameplay facts.
 
-## Biome map
+## Viewport model
 
-world::BiomeMap::generate(seed, origin, width, height) creates a rectangular
-row-major viewport. The first cell is the north-west tile at origin;
-increasing x moves east and increasing y moves south. Every cell is classified
-using the existing terrain and climate generators and the current provisional
-biome thresholds.
+A map request identifies world identity, absolute origin, width and height, sampling resolution or level of detail, and requested data layers. Every sample is tied to absolute coordinates. Overlapping viewports must agree on shared samples at the same resolution and rule versions.
 
-Generation is deterministic for the same seed, origin, dimensions, generator
-revision, and climate defaults. Adjacent viewports sample absolute world
-coordinates, so their shared edges agree without stitching or shared mutable
-state.
+The current biome-map foundation renders a rectangular row-major viewport. It is useful for inspecting generated biome fields, not a finalized cartographic or gameplay map.
 
-A single render is limited to 1,048,576 pixels. Zero dimensions, dimensions
-that cannot be represented by PNG, pixel-count overflow, and coordinate
-overflow are rejected before allocating the map.
+## Levels of detail
 
-## Output formats
+A distant view cannot display every underlying tile. LOD should reduce work while preserving large-scale meaning. The current Playground uses deterministic regular-stride sampling at progressively coarser world intervals. This is not statistical aggregation.
 
-- to_ascii() returns one character per tile, with rows separated by newline.
-- ascii_legend() describes the glyph mapping.
-- encode_png() returns RGB PNG bytes. The palette is an authored display
-  convention, not gameplay data or a promise of final art direction.
+A more advanced overview may aggregate biome proportions, elevation ranges, water coverage and content density. LOD must be explicit and deterministic; it changes sampling or aggregation, not the underlying world.
 
-The caller owns file output, transport, caching, and delivery. The engine
-returns bytes and does not write to disk.
+## Layers and overlays
 
-## Known limitations
+Biome, elevation, hydrology, resources, sites and structures are separate data layers. Each should declare coordinate system, resolution, legend and availability. Overlays should come from canonical world summaries; a renderer must not contain its own placement logic.
 
-- Biome classification still uses provisional elevation and climate thresholds.
-  The map is useful for inspecting generated fields, not a calibrated final map.
-- Rivers and drainage are not overlaid yet; the current hydrology solver works
-  on caller-provided elevation grids and has no global cross-viewport context.
-- There is no zoom pyramid, map-label system, camera abstraction, or client UI.
-- PNG encoding allocates a complete RGB buffer and encoded output. The pixel
-  limit bounds one operation, but callers should still avoid many concurrent
-  large renders.
-- Map generation samples every tile independently. It does not reuse cached
-  chunks or introduce background jobs.
+## Output and performance
 
-## Validation
+The current renderer produces image data for a bounded viewport. Callers own file output, transport, presentation and caching. Large viewports and simultaneous requests consume memory and CPU. Clients should request visible areas plus a small prefetch margin, bound image caches and discard stale responses.
 
-Tests cover deterministic output, adjacent viewport agreement, ASCII dimensions,
-PNG signatures, out-of-bounds lookup, invalid dimensions, and world-coordinate
-overflow. CI runs these tests with the rest of the engine workspace.
+Current limitations: provisional biome thresholds; globally discontinuous hydrology; resource and mutable player-state layers not integrated into the map overview; incomplete labels, cartographic styling and aggregate statistical LOD.

@@ -1,67 +1,42 @@
-# Chunk and region model
+# Spatial partitioning: chunks and regions
 
-## Coordinate hierarchy
+**Status: Implemented in memory; durable storage is not implemented.**
 
-The world uses integer tile coordinates. A chunk contains 64×64 tiles and a
-region groups 32×32 chunks (2,048×2,048 tiles). These dimensions are initial
-engine conventions and remain revisable until workload and storage benchmarks
-justify freezing them.
+## Purpose
 
-Coordinate conversion uses Euclidean division and remainder. This is important
-for negative coordinates: tile -1 belongs to chunk -1 at local tile 63, and
-chunk -1 belongs to region -1 at local chunk 31. Truncating division is not
-correct for this grid.
+The world is logically unbounded, but generation, caching, inspection and persistence need bounded units of work. Chunks and regions provide that organization without requiring the entire world to be loaded.
 
-All coordinate-origin calculations that can overflow return `None` rather
-than wrapping.
+Current working dimensions: one chunk is 64 by 64 tiles; one region groups 32 by 32 chunks. These are current design values, not immutable guarantees.
 
-## Chunk base data
+## Coordinate model
 
-A chunk's base tile data is represented by a palette:
+World positions use signed integer tile coordinates. Chunk coordinates identify fixed-size areas. Region coordinates group fixed-size collections of chunks.
 
-- Each distinct `TileId` appears once in the palette.
-- Each tile stores a packed palette index.
-- The index width is the minimum number of bits needed for the palette.
-- Packed indices are stored in 64-bit words and may cross word boundaries.
-- Palette encoding is selected only when its palette and index payload is
-  smaller than storing all tile IDs directly as 16-bit values.
+For chunk width C:
 
-A chunk containing one tile kind uses one bit per index. A high-cardinality
-chunk falls back to direct 16-bit tile IDs when palette overhead would make it
-larger. The comparison uses payload lengths and does not include allocator
-metadata or spare vector capacity. This is an in-memory representation, not yet
-a durable binary file format.
+    chunk(x) = floor(x / C)
+    local(x) = x - chunk(x) * C
 
-The tile ID is an engine-level identifier. A tile catalog and the conversion
-from continuous terrain/climate samples into gameplay tile kinds are separate
-follow-up work; the chunk container does not invent those rules.
+The floor-based definition matters for negative positions. With a width of 64, world tile -1 belongs to chunk -1 at local position 63. Truncating division toward zero is incorrect. Origin and extent calculations must detect overflow rather than wrap.
 
-## Player modifications
+## Base data and modifications
 
-Player changes are stored separately from base tile data as a sorted sparse
-list of local tile index and replacement tile ID. Reads prefer an override and
-fall back to base data. Setting a tile back to its base value removes the
-override.
+A chunk contains regenerable base data and may have sparse player changes layered over it. Reading a location first checks for a player override; otherwise it uses generated base data. Returning a location to its base value removes the override.
 
-This keeps generated/base content distinct from player-authored state and
-provides a natural boundary for future persistence. The in-memory override
-container is not a promise about the eventual on-disk encoding.
+The current in-memory representation uses a palette when repeated values make it smaller, and direct identifiers when palette overhead would be larger. This is an optimization, not a required wire or file format. Other implementations may use different representations while preserving logical behavior.
 
 ## Region grouping
 
-A region is currently a coordinate grouping, not a loaded 1,024-chunk object.
-The model maps any chunk coordinate to a region coordinate and a local slot,
-and maps a region-local slot back to a chunk coordinate.
+A region is a coordinate grouping, not a promise that all of its chunks are allocated or loaded. Asking for a region must not force creation of every chunk inside it.
 
-No region allocation, loading, saving, compression, or cache policy is
-implemented in this milestone. Those decisions belong to later storage and
-memory-management work.
+A region may later become a unit for file storage, streaming, hydrology continuity or bulk operations. Those responsibilities need explicit lifecycle and failure rules before being coupled to the grouping.
 
-## Deferred decisions
+## Generation and boundaries
 
-- Durable region file format, versioning, checksums, and atomic writes.
-- Compression algorithm and region/chunk record layout.
-- Tile catalog, tile metadata, and terrain-to-tile conversion.
-- Chunk cache, eviction, pinning, and concurrent load deduplication.
-- Cross-chunk structures and world-generation halos.
-- Whether 64×64 chunks and 32×32-chunk regions remain optimal after benchmarks.
+A chunk is generated from absolute coordinates and explicit rule versions. Neighboring chunks must agree at shared positions. Algorithms needing neighborhood context must request a defined halo rather than treating chunk edges as world boundaries.
+
+Structures and water flow may cross chunk boundaries. Ownership and continuity must be defined globally even when computation is requested one chunk at a time.
+
+## Persistence requirements
+
+A future durable format must define logical records and stable identifiers, schema and generator-version metadata, corruption detection, compression and framing, atomic writes and recovery, migration rules, and separation of regenerable base data from player modifications. The current region model does not implement file loading, saving, compression, checksums or migrations.
