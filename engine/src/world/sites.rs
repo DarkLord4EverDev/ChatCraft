@@ -37,7 +37,9 @@ pub enum SiteKind {
     Dungeon,
 }
 impl SiteKind {
-    const fn code(self) -> u16 {
+    /// Stable numeric code used by deterministic world-content identities.
+    #[must_use]
+    pub const fn stable_code(self) -> u16 {
         match self {
             Self::Village => 1,
             Self::FishingGround => 2,
@@ -613,7 +615,7 @@ fn hash_site(seed: WorldSeed, p: TileCoord, kind: SiteKind) -> u64 {
     let mut value = mix64(seed.value() ^ STREAM);
     value = mix64(value ^ p.x as u64);
     value = mix64(value ^ (p.y as u64).rotate_left(29));
-    value = mix64(value ^ u64::from(kind.code()).rotate_left(47));
+    value = mix64(value ^ u64::from(kind.stable_code()).rotate_left(47));
     mix64(value ^ u64::from(SITE_PLACEMENT_VERSION))
 }
 fn passes_density(hash: u64, density: u32) -> bool {

@@ -37,11 +37,13 @@ WorldSite is an immutable generated descriptor. Mutable reserves, depletion,
 NPC rosters, quests, loot, threats, construction condition, ownership,
 discoveries, and events belong in persistent gameplay state layered over it.
 
-SiteResources now owns mutable resource deposits for a specific WorldSite.
-Deposit IDs are unique within their owning site; together, the site ID and
-deposit ID provide stable identity. Gathering is only permitted while the
-character's discrete location matches that site. The application must keep
-site state alive and persist depletion before eviction or regeneration.
+SiteResourceCatalog and SiteResourceGenerator populate deposits according to
+site kind using the site's stable identity and generator version.
+SiteResources owns the mutable deposits for a specific WorldSite. Deposit IDs are unique within their owning
+site; together, the site ID and deposit ID provide stable identity. Gathering
+is only permitted while the character's discrete location matches that site.
+The application must keep site state alive and persist depletion before
+eviction or regeneration.
 
 Generator-version migrations that move sites will need an explicit migration
 or alias policy for live worlds.

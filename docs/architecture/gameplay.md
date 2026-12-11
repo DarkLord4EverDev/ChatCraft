@@ -64,11 +64,16 @@ consuming resource units. If the inventory is full, the item is unknown, the
 requested amount is invalid, or the yield overflows, neither the inventory nor
 the resource node changes.
 
-SiteResources owns the mutable deposits belonging to one WorldSite. Deposit
-IDs are unique within their site, and the site/deposit pair is the complete
-resource identity. Gathering requires CharacterLocation::Site to match the
-owning site before invoking the atomic Character::gather transition. A failed
-inventory insert leaves both inventory and deposit unchanged.
+SiteResourceCatalog defines which resource kinds belong to each site kind and
+the deterministic deposit-count and reserve ranges. SiteResourceGenerator
+uses the site's stable identity and explicit generator version to generate
+reproducible deposits, resolving resource kinds through an explicit
+ResourceItemMap. SiteResources then owns the mutable deposits belonging to
+that WorldSite. Deposit IDs are unique
+within their site, and the site/deposit pair is the complete resource identity.
+Gathering requires CharacterLocation::Site to match the owning site before
+invoking the atomic Character::gather transition. A failed inventory insert
+leaves both inventory and deposit unchanged.
 
 ResourceChunk still connects tile-based procedural resource placement to
 runtime chunk state for transitional/internal use. It must not become the
@@ -87,9 +92,9 @@ rules and application responsibilities.
 - Item definitions are runtime data and are not yet versioned or persisted.
 - Character names, attributes, health, progression, equipment, and lifecycle
   transitions are not modeled.
-- Site deposits are supplied as runtime definitions; procedural deposit
-  population, fishing conditions, mining reserves, and regeneration are future
-  work.
+- Site deposit counts and reserves are generated deterministically from
+  provisional content rules. Fishing conditions, richer mining layers, and
+  regeneration are future work.
 - Inventory and gathering methods are in-memory domain operations, not durable
   transactions. A later persistence layer must preserve atomicity and
   idempotency across retries.
