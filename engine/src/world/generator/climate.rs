@@ -101,20 +101,23 @@ impl ClimateGenerator {
     /// elevation cooling. The y-axis is the latitude axis in this initial model.
     #[must_use]
     pub fn sample(&self, coord: TileCoord, terrain: TerrainSample) -> ClimateSample {
-        let latitude = (coord.y as f64 / self.config.latitude_span).clamp(-1.0, 1.0);
+        self.sample_at(coord.x as f64, coord.y as f64, terrain)
+    }
+
+    /// Samples climate at continuous world coordinates for map level-of-detail.
+    #[must_use]
+    pub fn sample_at(&self, x: f64, y: f64, terrain: TerrainSample) -> ClimateSample {
+        let latitude = (y / self.config.latitude_span).clamp(-1.0, 1.0);
         let equatorial_temperature = 1.0 - latitude.abs() * 0.85;
-        let temperature_variation = self.temperature.sample(coord.x as f64, coord.y as f64) * 0.18;
+        let temperature_variation = self.temperature.sample(x, y) * 0.18;
         let elevation_cooling = terrain.elevation.max(0.0) * 0.35;
         let temperature =
             (equatorial_temperature + temperature_variation - elevation_cooling).clamp(-1.0, 1.0);
 
-        let moisture_noise = self.moisture.sample(coord.x as f64, coord.y as f64);
+        let moisture_noise = self.moisture.sample(x, y);
         let humidity = (0.5 + moisture_noise * 0.5).clamp(0.0, 1.0);
 
-        ClimateSample {
-            temperature,
-            humidity,
-        }
+        ClimateSample { temperature, humidity }
     }
 }
 
@@ -131,6 +134,15 @@ mod tests {
             continentalness: 0.0,
             elevation,
         }
+    }
+
+
+    #[test]
+    fn continuous_sampling_matches_integer_sampling_at_native_scale() {
+        let generator = ClimateGenerator::new(WorldSeed::new(102), ClimateConfig::default()).unwrap();
+        let coord = TileCoord::new(-1234, 5678);
+        let sample = terrain(0.31);
+        assert_eq!(generator.sample(coord, sample), generator.sample_at(coord.x as f64, coord.y as f64, sample));
     }
 
     #[test]

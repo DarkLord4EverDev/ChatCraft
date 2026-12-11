@@ -109,14 +109,22 @@ impl TerrainGenerator {
     /// must be considered when defining world-size limits.
     #[must_use]
     pub fn sample(&self, coord: TileCoord) -> TerrainSample {
-        let continentalness = self.continentalness.sample(coord.x as f64, coord.y as f64);
-        let detail = self.detail.sample(coord.x as f64, coord.y as f64);
+        self.sample_at(coord.x as f64, coord.y as f64)
+    }
+
+    /// Samples the continuous terrain field at world-space coordinates.
+    ///
+    /// This is used by map level-of-detail rendering. At integer coordinates
+    /// it is exactly equivalent to sample(TileCoord), while larger steps let
+    /// a fixed-size image cover a wider world area without generating skipped
+    /// tiles.
+    #[must_use]
+    pub fn sample_at(&self, x: f64, y: f64) -> TerrainSample {
+        let continentalness = self.continentalness.sample(x, y);
+        let detail = self.detail.sample(x, y);
         let elevation = (continentalness * 0.78 + detail * 0.22).clamp(-1.0, 1.0);
 
-        TerrainSample {
-            continentalness,
-            elevation,
-        }
+        TerrainSample { continentalness, elevation }
     }
 
     /// Generates a complete chunk in row-major order.
@@ -154,6 +162,21 @@ fn noise_seed(seed: WorldSeed, stream_id: u64) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+
+    #[test]
+    fn continuous_sampling_matches_integer_sampling_at_native_scale() {
+        let generator = TerrainGenerator::new(WorldSeed::new(101)).unwrap();
+        for (x, y) in [(-65, 12), (0, 0), (1234, -987)] {
+            assert_eq!(generator.sample(TileCoord::new(x, y)), generator.sample_at(x as f64, y as f64));
+        }
+    }
+
+    #[test]
+    fn continuous_sampling_is_deterministic_at_fractional_coordinates() {
+        let generator = TerrainGenerator::new(WorldSeed::new(101)).unwrap();
+        assert_eq!(generator.sample_at(123.5, -98.25), generator.sample_at(123.5, -98.25));
+    }
 
     #[test]
     fn same_seed_and_coordinate_reproduce_terrain() {
