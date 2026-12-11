@@ -37,11 +37,6 @@ function readSettings() {
   return { seed: seed.toString(), x, y };
 }
 
-function setLoading(visible) {
-  byId("loading").hidden = !visible;
-  byId("map-image").hidden = visible || !objectUrl;
-}
-
 function clearLoadingTimer() {
   if (loadingTimer !== null) {
     window.clearTimeout(loadingTimer);
@@ -103,6 +98,8 @@ function generate() {
   try {
     settings = readSettings();
   } catch (error) {
+    latestRequestId = ++requestSequence;
+    pendingRequest = null;
     showError(error instanceof Error ? error.message : String(error));
     return;
   }
@@ -255,6 +252,9 @@ loadUrlSettings();
 worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
 worker.addEventListener("message", handleWorkerMessage);
 worker.addEventListener("error", (event) => {
+  workerReady = false;
+  pendingRequest = null;
   showError("The background world generator stopped unexpectedly. Refresh the page to restart it.");
+  byId("generate").disabled = true;
   byId("status").textContent = event.message || "Web Worker error";
 });
