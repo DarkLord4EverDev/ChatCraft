@@ -29,9 +29,9 @@ generator versions belong to the world manifest/storage namespace; the storage
 adapter must ensure a region snapshot is applied only to its owning world.
 Filesystem paths, atomic replacement, fsync policy, compression, backup
 rotation, and cache dirty-state acknowledgement belong to a future storage
-adapter. Loading regenerates base chunks first and applies the saved overrides. The initial format does not yet
-persist mutable resource depletion, character state, inventories, or other
-gameplay state.
+adapter. Loading regenerates base chunks first and applies the saved overrides.
+The initial format does not yet persist mutable resource depletion, character
+state, inventories, or other gameplay state.
 
 ## Consequences
 
