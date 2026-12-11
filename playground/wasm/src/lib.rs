@@ -10,7 +10,6 @@ use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
 pub struct WorldRenderer {
-    seed: WorldSeed,
     renderer: BiomeRenderer,
     site_candidates: SiteCandidateGenerator,
     site_generator: SiteGenerator,
@@ -21,12 +20,16 @@ impl WorldRenderer {
     #[wasm_bindgen(constructor)]
     pub fn new(seed: u64) -> Result<WorldRenderer, JsValue> {
         let seed = WorldSeed::new(seed);
-        let renderer = BiomeRenderer::new(seed)
-            .map_err(|error| JsValue::from_str(&error.to_string()))?;
+        let renderer =
+            BiomeRenderer::new(seed).map_err(|error| JsValue::from_str(&error.to_string()))?;
         let site_candidates = SiteCandidateGenerator::new(seed)
             .map_err(|error| JsValue::from_str(&error.to_string()))?;
         let site_generator = SiteGenerator::new(seed, SiteCatalog::standard());
-        Ok(Self { seed, renderer, site_candidates, site_generator })
+        Ok(Self {
+            renderer,
+            site_candidates,
+            site_generator,
+        })
     }
 
     /// Render a fixed 64x64 sample block at a world-space stride.
@@ -36,27 +39,41 @@ impl WorldRenderer {
         origin_y: i64,
         scale: u32,
     ) -> Result<Vec<u8>, JsValue> {
-        let map = self.renderer.generate(TileCoord::new(origin_x, origin_y), 64, 64, scale)
+        let map = self
+            .renderer
+            .generate(TileCoord::new(origin_x, origin_y), 64, 64, scale)
             .map_err(|error| JsValue::from_str(&error.to_string()))?;
-        map.encode_png().map_err(|error| JsValue::from_str(&error.to_string()))
+        map.encode_png()
+            .map_err(|error| JsValue::from_str(&error.to_string()))
     }
 
     /// Return the deterministic site list for one native world chunk.
     pub fn inspect_chunk(&self, chunk_x: i64, chunk_y: i64) -> Result<String, JsValue> {
         let coord = ChunkCoord::new(chunk_x, chunk_y);
-        let candidates = self.site_candidates.generate_chunk(coord)
+        let candidates = self
+            .site_candidates
+            .generate_chunk(coord)
             .map_err(|error| JsValue::from_str(&error.to_string()))?;
-        let sites = self.site_generator.generate_chunk(coord, &candidates)
+        let sites = self
+            .site_generator
+            .generate_chunk(coord, &candidates)
             .map_err(|error| JsValue::from_str(&error.to_string()))?;
         let mut output = format!("{{\"chunk\":[{},{}],\"sites\":[", chunk_x, chunk_y);
         for (index, site) in sites.iter().enumerate() {
-            if index > 0 { output.push(','); }
+            if index > 0 {
+                output.push(',');
+            }
             output.push_str(&format!(
                 "{{\"kind\":\"{:?}\",\"category\":\"{:?}\",\"x\":{},\"y\":{},\"activities\":[",
-                site.kind(), site.category(), site.position().x, site.position().y
+                site.kind(),
+                site.category(),
+                site.position().x,
+                site.position().y
             ));
             for (activity_index, activity) in site.activities().iter().enumerate() {
-                if activity_index > 0 { output.push(','); }
+                if activity_index > 0 {
+                    output.push(',');
+                }
                 output.push_str(&format!("\"{:?}\"", activity));
             }
             output.push_str("]}");

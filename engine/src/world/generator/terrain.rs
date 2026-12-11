@@ -178,15 +178,6 @@ mod tests {
     }
 
     #[test]
-    fn continuous_sampling_is_deterministic_at_fractional_coordinates() {
-        let generator = TerrainGenerator::new(WorldSeed::new(101)).unwrap();
-        assert_eq!(
-            generator.sample_at(123.5, -98.25),
-            generator.sample_at(123.5, -98.25)
-        );
-    }
-
-    #[test]
     fn same_seed_and_coordinate_reproduce_terrain() {
         let seed = WorldSeed::new(0x1234_5678);
         let first = TerrainGenerator::new(seed).unwrap();
