@@ -19,6 +19,7 @@ let queue = [];
 let pending = new Map();
 const cache = new Map();
 const sitesByChunk = new Map();
+const structuresByChunk = new Map();
 const activePointers = new Map();
 let pinch = null;
 let dirty = true;
@@ -134,6 +135,23 @@ function draw() {
       ctx.fill(); ctx.stroke();
     }
   }
+  if ($("layer-structures").checked) {
+    const categoryColors = {
+      Settlement: "#f0c66e", Industry: "#d69b68", Maritime: "#78c8df",
+      Landmark: "#c2a1ed", Dungeon: "#e58b8b", Wilderness: "#a7c98a"
+    };
+    for (const structures of structuresByChunk.values()) for (const structure of structures) {
+      const x = (structure.x - left) * zoom, y = (structure.y - top) * zoom;
+      const width = Math.max(4, Math.min(28, structure.width * zoom));
+      const height = Math.max(4, Math.min(28, structure.height * zoom));
+      const color = categoryColors[structure.category] || "#d5d9d1";
+      ctx.fillStyle = color + "35"; ctx.strokeStyle = color; ctx.lineWidth = Math.max(1, Math.min(2, zoom));
+      ctx.fillRect(x, y, width, height); ctx.strokeRect(x, y, width, height);
+      ctx.fillStyle = color;
+      ctx.beginPath(); ctx.arc(x + width / 2, y + height / 2, Math.max(2, Math.min(4, 3 * zoom)), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   const center = worldAt(cursor.x, cursor.y);
   $("cursor-readout").textContent = "X " + Math.floor(center.x) + " · Y " + Math.floor(center.y);
   $("center-readout").textContent = "Center: " + Math.round(centerX) + ", " + Math.round(centerY);
@@ -142,7 +160,7 @@ function draw() {
 function invalidateSeed() {
   seed = validSeed();
   for (const bitmap of cache.values()) bitmap.close();
-  cache.clear(); sitesByChunk.clear(); pending.clear(); queue = [];
+  cache.clear(); sitesByChunk.clear(); structuresByChunk.clear(); pending.clear(); queue = [];
   markDirty();
 }
 function updateUrl() {
@@ -180,17 +198,29 @@ function handleWorker({ data }) {
     if (data.type === "inspection-error") { $("inspect-description").textContent = data.message; return; }
     try {
       const overview = JSON.parse(data.overview);
-      sitesByChunk.delete(overview.chunk.join(":"));
-      sitesByChunk.set(overview.chunk.join(":"), overview.sites);
-      while (sitesByChunk.size > 64) sitesByChunk.delete(sitesByChunk.keys().next().value);
+      const chunkKey = overview.chunk.join(":");
+      sitesByChunk.delete(chunkKey);
+      sitesByChunk.set(chunkKey, overview.sites);
+      structuresByChunk.delete(chunkKey);
+      structuresByChunk.set(chunkKey, overview.structures || []);
+      while (sitesByChunk.size > 64) {
+        const oldest = sitesByChunk.keys().next().value;
+        sitesByChunk.delete(oldest);
+        structuresByChunk.delete(oldest);
+      }
       $("inspect-title").textContent = "Chunk (" + overview.chunk.join(", ") + ")";
       const biomeSummary = Object.entries(overview.biomes)
         .map(([biome, count]) => biome + " " + count)
         .join(" · ");
       const siteSummary = overview.sites.length === 0
         ? "No generated sites"
-        : overview.sites.map(site => site.kind + " · (" + site.x + ", " + site.y + ") · " + site.activities.join(", ")).join(" | ");
-      $("inspect-description").textContent = "Biomes: " + biomeSummary + ". Sites: " + siteSummary + ".";
+        : overview.sites.map(site => site.kind + " [" + site.category + "] · (" + site.x + ", " + site.y + ") · " + site.activities.join(", ")).join(" | ");
+      const structureSummary = (overview.structures || []).length === 0
+        ? "No generated structures"
+        : overview.structures.map(item => item.kind + " [" + item.category + "] · (" + item.x + ", " + item.y + ") · " + item.width + "×" + item.height).join(" | ");
+      const activitySummary = (overview.activities || []).join(", ") || "None";
+      $("inspect-description").textContent = "Biomes: " + biomeSummary + ". Sites: " + siteSummary +
+        ". Structures: " + structureSummary + ". Activities: " + activitySummary + ".";
       markDirty();
     } catch (error) { $("inspect-description").textContent = "Could not read chunk overview: " + error.message; }
     return;
@@ -315,6 +345,7 @@ $("zoom-out").addEventListener("click", () => setZoom(zoom / 1.5));
 $("recenter").addEventListener("click", () => panTo(0, 0));
 $("layer-chunks").addEventListener("change", markDirty);
 $("layer-sites").addEventListener("change", markDirty);
+$("layer-structures").addEventListener("change", markDirty);
 $("copy-link").addEventListener("click", async () => {
   updateUrl();
   try { await navigator.clipboard.writeText(location.href); $("copy-link").textContent = "Copied"; setTimeout(() => $("copy-link").textContent = "Share view", 1400); }
