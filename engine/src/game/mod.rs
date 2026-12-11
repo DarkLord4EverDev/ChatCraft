@@ -5,6 +5,7 @@
 pub mod character;
 pub mod gathering;
 pub mod inventory;
+pub mod overview;
 pub mod resources;
 pub mod site_resource_generation;
 pub mod site_resources;
@@ -14,6 +15,9 @@ pub use gathering::{GatherError, GatherOutcome, ResourceNode, ResourceNodeError,
 pub use inventory::{
     Inventory, InventoryError, ItemCatalog, ItemCatalogError, ItemDefinition, ItemDefinitionError,
     ItemId, ItemStack,
+};
+pub use overview::{
+    ChunkGameplayOverview, ChunkGameplayOverviewError, ResourceDepositSummary, SiteGameplayOverview,
 };
 pub use resources::{
     ResourceChunk, ResourceChunkBuildError, ResourceChunkError, ResourceItemMap,

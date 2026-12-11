@@ -65,8 +65,11 @@ small and not yet a complete content/balance specification.
 WorldOverview represents the generated sites in one chunk and exposes both
 the complete site list and a deduplicated set of activities available there.
 Each site's own activity list remains available for choosing a destination.
-A future application response can add NPCs, quests, services, events, and
-player-specific availability without requiring separate discovery commands.
+ChunkGameplayOverview now joins the generated site list with loaded
+SiteResources and returns each site's activities and current deposit summaries
+in one response. Unloaded resource state is distinct from a known empty list. NPCs, quests, services, events, and player-specific
+availability can be added to this same projection without separate discovery
+commands.
 
 Player-facing APIs should address a site or current location by stable identity.
 Travel is discrete between locations. Chunk and tile coordinates remain useful
@@ -94,5 +97,4 @@ Candidate spacing, flow threshold, depth threshold, and search radius are
 provisional and need distribution/performance measurements. Standard site
 densities must be tuned against this candidate spacing.
 
-Procedural site-specific deposit population and durable storage are future
-layers.
+Durable storage and richer site-specific simulation remain future layers.

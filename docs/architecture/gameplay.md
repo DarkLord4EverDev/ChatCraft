@@ -24,8 +24,11 @@ not the normal player-facing interaction target. Character's tile position and
 InteractionRange APIs remain transitional spatial primitives and must not be
 used to design new player-facing gameplay.
 
-WorldOverview provides one consolidated view of the sites and deduplicated
-activities available in a chunk. Each site retains its own activity list.
+WorldOverview provides the generated sites and deduplicated activities in a
+chunk. ChunkGameplayOverview joins that generated view with loaded
+SiteResources, returning every site, its activities, and current resource
+deposit summaries in one response. Missing resource state remains distinct from a known empty deposit list;
+orphaned or duplicate state is rejected.
 
 ## Item definitions and inventory
 
@@ -101,6 +104,6 @@ rules and application responsibilities.
 
 ## Next gameplay work
 
-Connect procedural site kinds to resource-deposit definitions and generate
-biome/hydrology-aware site candidates from actual world data. Follow with
-site-specific NPCs, services, quests, crafting, and activity rules.
+Add site-specific NPCs, services, quests, crafting, fishing conditions, richer
+mine layers, and activity rules. Durable persistence and region-scale
+hydrology continuity remain separate infrastructure milestones.

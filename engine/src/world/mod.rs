@@ -24,6 +24,6 @@ pub use seed::WorldSeed;
 pub use site_candidates::{SiteCandidateError, SiteCandidateGenerator};
 pub use sites::{
     SITE_PLACEMENT_VERSION, SiteActivity, SiteCandidate, SiteCatalog, SiteCatalogError,
-    SiteCategory, SiteEnvironment, SiteGenerator, SiteKind, SiteRule, WaterFeature, WorldSite,
-    WorldSiteId,
+    SiteCategory, SiteEnvironment, SiteGenerator, SiteKind, SiteRule, WaterFeature, WorldOverview,
+    WorldSite, WorldSiteId,
 };
