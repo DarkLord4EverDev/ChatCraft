@@ -15,7 +15,7 @@ pub use coordinates::{CHUNK_SIZE, ChunkCoord, LocalTileCoord, TileCoord};
 pub use region::{LocalChunkCoord, REGION_SIZE_CHUNKS, RegionCoord};
 pub use rendering::{BiomeMap, MAX_MAP_PIXELS, MapRenderError, ascii_legend};
 pub use resources::{
-    RESOURCE_PLACEMENT_VERSION, ResourceKindId, ResourcePlacementError,
-    ResourcePlacementGenerator, ResourceRule, ResourceSpawn,
+    RESOURCE_PLACEMENT_VERSION, ResourceKindId, ResourcePlacementError, ResourcePlacementGenerator,
+    ResourceRule, ResourceSpawn,
 };
 pub use seed::WorldSeed;

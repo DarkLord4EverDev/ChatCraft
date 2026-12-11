@@ -106,11 +106,14 @@ pub enum ResourcePlacementError {
 impl fmt::Display for ResourcePlacementError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidRule => formatter.write_str(
-                "resource density, unit range, or yield is outside its valid range",
-            ),
+            Self::InvalidRule => formatter
+                .write_str("resource density, unit range, or yield is outside its valid range"),
             Self::DuplicateResourceKind(kind) => {
-                write!(formatter, "resource kind {} is configured more than once", kind.value())
+                write!(
+                    formatter,
+                    "resource kind {} is configured more than once",
+                    kind.value()
+                )
             }
             Self::CoordinateOverflow(coord) => write!(
                 formatter,
@@ -180,9 +183,7 @@ impl ResourcePlacementGenerator {
         rules.sort_unstable_by_key(|rule| rule.kind);
         for pair in rules.windows(2) {
             if pair[0].kind == pair[1].kind {
-                return Err(ResourcePlacementError::DuplicateResourceKind(
-                    pair[0].kind,
-                ));
+                return Err(ResourcePlacementError::DuplicateResourceKind(pair[0].kind));
             }
         }
 
@@ -216,12 +217,8 @@ impl ResourcePlacementGenerator {
                 let position = TileCoord::new(world_x, world_y);
 
                 for rule in &self.rules {
-                    let placement = tile_hash(
-                        self.seed,
-                        position,
-                        rule.kind,
-                        RESOURCE_PLACEMENT_STREAM,
-                    );
+                    let placement =
+                        tile_hash(self.seed, position, rule.kind, RESOURCE_PLACEMENT_STREAM);
                     if !passes_density(placement, rule.density_per_million) {
                         continue;
                     }
@@ -313,11 +310,9 @@ mod tests {
 
     #[test]
     fn placement_is_stable_across_negative_chunk_boundaries() {
-        let generator = ResourcePlacementGenerator::new(
-            WorldSeed::new(9),
-            vec![rule(ORE, DENSITY_SCALE)],
-        )
-        .unwrap();
+        let generator =
+            ResourcePlacementGenerator::new(WorldSeed::new(9), vec![rule(ORE, DENSITY_SCALE)])
+                .unwrap();
         let left = generator.generate_chunk(ChunkCoord::new(-1, 0)).unwrap();
         let right = generator.generate_chunk(ChunkCoord::new(0, 0)).unwrap();
 
@@ -329,18 +324,17 @@ mod tests {
 
     #[test]
     fn zero_and_full_density_have_exact_expected_behavior() {
-        let empty = ResourcePlacementGenerator::new(
-            WorldSeed::new(1),
-            vec![rule(ORE, 0)],
-        )
-        .unwrap();
-        let full = ResourcePlacementGenerator::new(
-            WorldSeed::new(1),
-            vec![rule(ORE, DENSITY_SCALE)],
-        )
-        .unwrap();
+        let empty = ResourcePlacementGenerator::new(WorldSeed::new(1), vec![rule(ORE, 0)]).unwrap();
+        let full =
+            ResourcePlacementGenerator::new(WorldSeed::new(1), vec![rule(ORE, DENSITY_SCALE)])
+                .unwrap();
 
-        assert!(empty.generate_chunk(ChunkCoord::new(0, 0)).unwrap().is_empty());
+        assert!(
+            empty
+                .generate_chunk(ChunkCoord::new(0, 0))
+                .unwrap()
+                .is_empty()
+        );
         assert_eq!(
             full.generate_chunk(ChunkCoord::new(0, 0)).unwrap().len(),
             (CHUNK_SIZE * CHUNK_SIZE) as usize
@@ -393,11 +387,8 @@ mod tests {
         );
 
         assert_eq!(
-            ResourcePlacementGenerator::new(
-                WorldSeed::new(1),
-                vec![rule(ORE, 1), rule(ORE, 2)]
-            )
-            .err(),
+            ResourcePlacementGenerator::new(WorldSeed::new(1), vec![rule(ORE, 1), rule(ORE, 2)])
+                .err(),
             Some(ResourcePlacementError::DuplicateResourceKind(ORE))
         );
     }
