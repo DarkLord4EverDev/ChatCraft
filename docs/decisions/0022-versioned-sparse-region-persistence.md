@@ -24,10 +24,12 @@ validates file-size bounds, version, checksum, region/chunk/tile bounds,
 duplicate records, truncation, and trailing bytes before returning state.
 The format is independent of the in-memory palette/direct chunk encoding.
 
-The engine exposes byte encoding and decoding only. Filesystem paths, atomic
-replacement, fsync policy, compression, backup rotation, and cache dirty-state
-acknowledgement belong to a future storage adapter. Loading regenerates base
-chunks first and applies the saved overrides. The initial format does not yet
+The engine exposes byte encoding and decoding only. World identity, seed, and
+generator versions belong to the world manifest/storage namespace; the storage
+adapter must ensure a region snapshot is applied only to its owning world.
+Filesystem paths, atomic replacement, fsync policy, compression, backup
+rotation, and cache dirty-state acknowledgement belong to a future storage
+adapter. Loading regenerates base chunks first and applies the saved overrides. The initial format does not yet
 persist mutable resource depletion, character state, inventories, or other
 gameplay state.
 
