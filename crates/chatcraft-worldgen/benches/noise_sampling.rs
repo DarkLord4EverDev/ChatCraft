@@ -10,7 +10,7 @@ const LARGE_EDGE: usize = 256;
 const WARM_UP: Duration = Duration::from_millis(250);
 const MEASURE: Duration = Duration::from_secs(2);
 
-fn measure_noise(algorithm: NoiseAlgorithm, edge: usize) -> (Duration, f64) {
+fn measure_noise(algorithm: NoiseAlgorithm, edge: usize) -> (Duration, u64, f64) {
     let field = FastNoiseField::new(NoiseConfig::new(42, 0.006, algorithm))
         .expect("benchmark configuration is valid");
     let mut checksum = 0.0_f64;
@@ -27,7 +27,11 @@ fn measure_noise(algorithm: NoiseAlgorithm, edge: usize) -> (Duration, f64) {
         samples += (edge * edge) as u64;
     }
 
-    (start.elapsed(), black_box(checksum / samples.max(1) as f64))
+    (
+        start.elapsed(),
+        samples,
+        black_box(checksum / samples.max(1) as f64),
+    )
 }
 
 fn sample_grid(field: &impl Noise2D, edge: usize) -> f64 {
@@ -40,12 +44,12 @@ fn sample_grid(field: &impl Noise2D, edge: usize) -> f64 {
     black_box(checksum)
 }
 
-fn measure_terrain_chunk() -> (Duration, f64) {
+fn measure_terrain_chunk() -> (Duration, u64, f64) {
     let generator =
         TerrainGenerator::new(WorldSeed::new(42)).expect("benchmark seed is valid");
-    let start = Instant::now();
     let mut checksum = 0.0;
     let mut chunks = 0_u64;
+    let start = Instant::now();
 
     while start.elapsed() < WARM_UP {
         checksum += generator
@@ -59,6 +63,7 @@ fn measure_terrain_chunk() -> (Duration, f64) {
     }
 
     let start = Instant::now();
+    let mut measured_chunks = 0_u64;
     while start.elapsed() < MEASURE {
         checksum += generator
             .generate_chunk(ChunkCoord::new(chunks as i64, 0))
@@ -68,9 +73,14 @@ fn measure_terrain_chunk() -> (Duration, f64) {
             .map(|sample| sample.elevation)
             .sum::<f64>();
         chunks += 1;
+        measured_chunks += 1;
     }
 
-    (start.elapsed(), black_box(checksum / chunks.max(1) as f64))
+    (
+        start.elapsed(),
+        measured_chunks,
+        black_box(checksum / chunks.max(1) as f64),
+    )
 }
 
 fn main() {
@@ -79,7 +89,6 @@ fn main() {
     println!("These are local measurements, not portable performance claims.");
 
     for edge in [CHUNK_EDGE, LARGE_EDGE] {
-        let samples = (edge * edge) as f64;
         for algorithm in [
             NoiseAlgorithm::Perlin,
             NoiseAlgorithm::OpenSimplex2,
@@ -87,17 +96,17 @@ fn main() {
             NoiseAlgorithm::Value,
             NoiseAlgorithm::Cellular,
         ] {
-            let (elapsed, checksum) = measure_noise(algorithm, edge);
-            let rate = samples / elapsed.as_secs_f64();
+            let (elapsed, samples, checksum) = measure_noise(algorithm, edge);
+            let rate = samples as f64 / elapsed.as_secs_f64();
             println!(
                 "{algorithm:?} {edge}x{edge}: {rate:.0} samples/s (checksum {checksum:.6})"
             );
         }
     }
 
-    let (elapsed, checksum) = measure_terrain_chunk();
+    let (elapsed, chunks, checksum) = measure_terrain_chunk();
     println!(
         "two-layer 64x64 chunk: {:.2} chunks/s (checksum {checksum:.6})",
-        1.0 / elapsed.as_secs_f64()
+        chunks as f64 / elapsed.as_secs_f64()
     );
 }
