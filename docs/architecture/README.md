@@ -2,9 +2,10 @@
 
 ## Current shape
 
-ChatCraft is a modular Rust monolith. Keep cohesive responsibilities in a small
-number of crates and extract new crates when a boundary has a concrete reason
-to exist.
+ChatCraft is a modular Rust monolith. The initial workspace uses one `engine`
+crate with domain-oriented modules. Add another crate only when independent
+compilation, reuse, ownership, or a dependency boundary provides a concrete
+benefit.
 
 The dependency direction should remain inward:
 
@@ -12,19 +13,17 @@ The dependency direction should remain inward:
                   |
              application
                   |
-           game and world domain
-                  |
-         foundational domain types
+           engine domain modules
 
 Storage and rendering are adapters around domain data. Core rules must not
 depend on a particular database, chat provider, web framework, or renderer.
 
 ## Workspace boundaries
 
-- chatcraft-core owns stable foundational types such as world identity and
-  integer coordinates. It should remain lightweight and infrastructure-free.
-- chatcraft-worldgen owns deterministic procedural algorithms and depends on
-  chatcraft-core for shared world types.
+- `engine` owns platform-independent game rules, world identity, coordinates,
+  and procedural systems.
+- Keep related functionality in nested modules such as
+  `engine::world::generator`; do not create a crate for every subsystem.
 - Future crates should be introduced when ownership, compilation, reuse, or
   dependency boundaries make the split valuable. Avoid placeholder crates.
 
@@ -84,8 +83,8 @@ boundaries, idempotency, and version checks when persistence is introduced.
 
 ## Current implementation
 
-The workspace contains foundational world identity and coordinate types plus
-the first world-generation crate. Current generation provides deterministic
-random streams, an engine-owned noise interface, a FastNoise Lite adapter, and
-a prototype multi-scale terrain signal. See world-generation.md for the
+The `engine` crate contains foundational world identity and coordinate types
+alongside deterministic random streams, an engine-owned noise interface, a
+FastNoise Lite adapter, terrain and climate fields, biome classification, and
+a grid-based drainage solver. See world-generation.md for the
 implementation contract and known limitations.

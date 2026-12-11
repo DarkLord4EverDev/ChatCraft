@@ -16,8 +16,9 @@ reasoning and small changes are more useful than large speculative additions.
 - Prefer clear names and ordinary Rust idioms over clever abstractions.
 - Document public APIs and non-obvious invariants.
 - Avoid unnecessary dependencies and broad public APIs.
+- Prefer domain modules and concrete Rust types; introduce traits and generics when they solve a real boundary or reuse problem, not by default.
 - Add tests for behavior, edge cases, and regressions.
-- Keep platform integration outside the core domain crates.
+- Keep platform integration outside the engine domain.
 
 ## Required checks
 

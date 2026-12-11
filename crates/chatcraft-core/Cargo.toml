@@ -1,8 +1,0 @@
-[package]
-name = "chatcraft-core"
-version = "0.1.0"
-description = "Platform-independent foundational types for the ChatCraft game."
-edition.workspace = true
-rust-version.workspace = true
-
-[dependencies]

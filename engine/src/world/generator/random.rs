@@ -1,6 +1,6 @@
 //! Small deterministic random streams with explicit domain separation.
 
-use chatcraft_core::WorldSeed;
+use crate::world::WorldSeed;
 
 /// A deterministic SplitMix64 stream derived from a world seed and stream ID.
 ///

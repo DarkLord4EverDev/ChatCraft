@@ -1,8 +1,8 @@
 //! Multi-scale terrain fields and chunk generation.
 
-use crate::noise::{FastNoiseField, Noise2D, NoiseAlgorithm, NoiseConfig, NoiseConfigError};
-use crate::random::mix64;
-use chatcraft_core::{CHUNK_SIZE, ChunkCoord, LocalTileCoord, TileCoord, WorldSeed};
+use super::noise::{FastNoiseField, Noise2D, NoiseAlgorithm, NoiseConfig, NoiseConfigError};
+use super::random::mix64;
+use crate::world::{CHUNK_SIZE, ChunkCoord, LocalTileCoord, TileCoord, WorldSeed};
 use std::error::Error;
 use std::fmt;
 

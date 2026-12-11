@@ -13,9 +13,10 @@ design.
 
 ## Decision
 
-Start as a small Rust workspace with cohesive modules. Extract a subsystem into
-its own crate when it has a stable interface and a concrete reason to be
-independently compiled, tested, reused, or owned.
+Start with a flat Rust workspace layout and one `engine` crate. Organize
+functionality into domain modules and nested submodules. Extract a subsystem
+into its own crate only when it has a stable interface and a concrete reason
+to be independently compiled, tested, reused, or owned.
 
 Keep the domain independent of platform and infrastructure concerns.
 

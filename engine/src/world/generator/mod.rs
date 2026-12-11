@@ -1,7 +1,7 @@
 //! Deterministic procedural world generation.
 //!
-//! Generated values depend only on explicit inputs. Keep generation independent
-//! from persistence, networking, rendering, and chat-platform concerns.
+//! Generation depends on explicit inputs and remains independent from
+//! persistence, networking, rendering, and chat-platform concerns.
 
 pub mod biome;
 pub mod climate;
