@@ -28,8 +28,9 @@ A chunk's base tile data is represented by a palette:
 
 A chunk containing one tile kind uses one bit per index. A high-cardinality
 chunk falls back to direct 16-bit tile IDs when palette overhead would make it
-larger. This is an in-memory representation, not yet a durable binary file
-format.
+larger. The comparison uses payload lengths and does not include allocator
+metadata or spare vector capacity. This is an in-memory representation, not yet
+a durable binary file format.
 
 The tile ID is an engine-level identifier. A tile catalog and the conversion
 from continuous terrain/climate samples into gameplay tile kinds are separate
