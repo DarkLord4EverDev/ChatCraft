@@ -6,7 +6,7 @@ pub mod generator;
 pub mod region;
 pub mod seed;
 
-pub use chunk::{Chunk, ChunkError, TileId, TileOverride};
+pub use chunk::{Chunk, ChunkError, TileId, TileOverride, TileStorageKind};
 pub use coordinates::{CHUNK_SIZE, ChunkCoord, LocalTileCoord, TileCoord};
 pub use region::{LocalChunkCoord, REGION_SIZE_CHUNKS, RegionCoord};
 pub use seed::WorldSeed;
