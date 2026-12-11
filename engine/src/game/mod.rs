@@ -21,6 +21,6 @@ pub use resources::{
 };
 pub use site_resource_generation::{
     SiteResourceBuildError, SiteResourceCatalog, SiteResourceCatalogError, SiteResourceGenerator,
-    SiteResourceRule, resource_kinds,
+    SiteResourceRule, SITE_RESOURCE_GENERATOR_VERSION, resource_kinds,
 };
 pub use site_resources::{SiteResources, SiteResourcesError};
