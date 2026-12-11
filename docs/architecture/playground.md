@@ -12,17 +12,16 @@ The playground is a browser-based inspection surface for procedural world output
 - GitHub Actions builds the WebAssembly module and deploys the assembled static site to GitHub Pages.
 - The browser performs generation locally; no application server or user data storage is required.
 
-The adapter exposes the engine's deterministic `BiomeMap` renderer. A single engine map is encoded into PNG and ASCII output, avoiding separate terrain and climate sampling passes.
+The adapter exposes the engine's deterministic `BiomeMap` renderer as PNG. There is no fixed chunk-count or pixel-count cap; image dimensions, world-coordinate bounds, and available memory are the practical limits. Very large requests may fail when memory cannot be reserved.
 
 ## Current controls
 
 - Unsigned 64-bit world seed, including random seed generation.
 - Signed world origin coordinates; negative coordinates are supported.
 - Local, Region and Province viewport presets.
-- Tile-count zoom with the engine's maximum map-pixel limit.
-- PNG and ASCII presentation modes.
-- PNG export.
-- Shareable view URLs containing the seed, origin, viewport, zoom and output mode.
+- Map-overlay zoom controls that expand or contract the generated viewport.
+- PNG biome map presentation and export.
+- Shareable view URLs containing the seed, origin, viewport and zoom.
 
 ## Feature boundaries
 

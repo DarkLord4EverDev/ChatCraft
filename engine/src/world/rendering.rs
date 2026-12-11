@@ -12,14 +12,11 @@ use super::seed::WorldSeed;
 use std::error::Error;
 use std::fmt;
 
-/// Maximum number of pixels accepted by one map render operation.
-pub const MAX_MAP_PIXELS: usize = 1_048_576;
-
 /// Errors returned while generating or encoding a map.
 #[derive(Debug)]
 pub enum MapRenderError {
     InvalidDimensions,
-    TooManyPixels { requested: usize, maximum: usize },
+    AllocationFailed,
     CoordinateOverflow,
     Terrain(TerrainGenerationError),
     Climate(ClimateConfigError),
@@ -32,11 +29,8 @@ impl fmt::Display for MapRenderError {
             Self::InvalidDimensions => {
                 formatter.write_str("map width and height must be non-zero and fit PNG dimensions")
             }
-            Self::TooManyPixels { requested, maximum } => {
-                write!(
-                    formatter,
-                    "map contains {requested} pixels; limit is {maximum}"
-                )
+            Self::AllocationFailed => {
+                formatter.write_str("not enough memory to allocate the requested map")
             }
             Self::CoordinateOverflow => {
                 formatter.write_str("map extent exceeds the representable world coordinates")
@@ -108,13 +102,6 @@ impl BiomeMap {
             .checked_mul(height)
             .ok_or(MapRenderError::InvalidDimensions)?;
 
-        if pixel_count > MAX_MAP_PIXELS {
-            return Err(MapRenderError::TooManyPixels {
-                requested: pixel_count,
-                maximum: MAX_MAP_PIXELS,
-            });
-        }
-
         let last_x = i64::try_from(width - 1).map_err(|_| MapRenderError::CoordinateOverflow)?;
         let last_y = i64::try_from(height - 1).map_err(|_| MapRenderError::CoordinateOverflow)?;
         origin
@@ -128,7 +115,10 @@ impl BiomeMap {
 
         let terrain = TerrainGenerator::new(seed)?;
         let climate = ClimateGenerator::new(seed, ClimateConfig::default())?;
-        let mut biomes = Vec::with_capacity(pixel_count);
+        let mut biomes = Vec::new();
+        biomes
+            .try_reserve_exact(pixel_count)
+            .map_err(|_| MapRenderError::AllocationFailed)?;
 
         for y in 0..height {
             let world_y = origin.y + y as i64;
@@ -194,7 +184,15 @@ impl BiomeMap {
 
     /// Encodes the biome map as an RGB PNG image.
     pub fn encode_png(&self) -> Result<Vec<u8>, MapRenderError> {
-        let mut pixels = Vec::with_capacity(self.biomes.len() * 3);
+        let byte_count = self
+            .biomes
+            .len()
+            .checked_mul(3)
+            .ok_or(MapRenderError::InvalidDimensions)?;
+        let mut pixels = Vec::new();
+        pixels
+            .try_reserve_exact(byte_count)
+            .map_err(|_| MapRenderError::AllocationFailed)?;
         for biome in &self.biomes {
             pixels.extend_from_slice(&biome_color(*biome));
         }
@@ -291,19 +289,10 @@ mod tests {
     }
 
     #[test]
-    fn rejects_empty_and_oversized_maps() {
+    fn rejects_empty_maps() {
         assert!(matches!(
             BiomeMap::generate(WorldSeed::new(1), TileCoord::new(0, 0), 0, 4),
             Err(MapRenderError::InvalidDimensions)
-        ));
-        assert!(matches!(
-            BiomeMap::generate(
-                WorldSeed::new(1),
-                TileCoord::new(0, 0),
-                MAX_MAP_PIXELS + 1,
-                1
-            ),
-            Err(MapRenderError::TooManyPixels { .. })
         ));
     }
 
