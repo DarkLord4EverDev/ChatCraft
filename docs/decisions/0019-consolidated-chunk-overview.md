@@ -18,7 +18,8 @@ destinations, activities, and current resources available at their location.
 - Include every generated site, its typed activities, and summaries of its
   current resource deposits in one chunk-level response.
 - Expose a deduplicated set of activities available somewhere in the chunk.
-- Allow missing SiteResources for sites with no resource population yet.
+- Represent missing SiteResources as unloaded/unknown, distinct from a known
+  empty deposit list.
 - Reject duplicate resource state and state belonging to a site outside the
   supplied WorldOverview.
 - Keep mutable SiteResources ownership and persistence outside the projection.
