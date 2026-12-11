@@ -44,6 +44,8 @@ Run the local procedural-generation and cache workload probes with:
     cargo run --release -p engine --example noise_sampling
     cargo run --release -p engine --example cache_workload
 
+Benchmark results depend on the machine and toolchain. Record both when comparing implementations; do not treat one machine's results as universal.
+
 Map rendering is available through world::BiomeMap. It generates a bounded viewport from a world seed and origin, then provides to_ascii() or encode_png(). See docs/architecture/world-rendering.md for the current contract and limitations.
 
 See docs/architecture/gameplay.md for the gameplay-domain boundaries and inventory contract. See CONTRIBUTING.md for the development workflow, AGENTS.md for coding-agent guidance, and docs/architecture/README.md for the architectural direction.
