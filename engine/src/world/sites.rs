@@ -37,7 +37,9 @@ pub enum SiteKind {
     Dungeon,
 }
 impl SiteKind {
-    /// Stable numeric code used by deterministic world-content identities.\n    #[must_use]\n    pub const fn stable_code(self) -> u16 {
+    /// Stable numeric code used by deterministic world-content identities.
+    #[must_use]
+    pub const fn stable_code(self) -> u16 {
         match self {
             Self::Village => 1,
             Self::FishingGround => 2,
