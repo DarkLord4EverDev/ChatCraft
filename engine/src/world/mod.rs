@@ -8,7 +8,5 @@ pub mod seed;
 
 pub use chunk::{Chunk, ChunkError, TileId, TileOverride};
 pub use coordinates::{CHUNK_SIZE, ChunkCoord, LocalTileCoord, TileCoord};
-pub use region::{
-    LocalChunkCoord, REGION_SIZE_CHUNKS, RegionCoord,
-};
+pub use region::{LocalChunkCoord, REGION_SIZE_CHUNKS, RegionCoord};
 pub use seed::WorldSeed;
