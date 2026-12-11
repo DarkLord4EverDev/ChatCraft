@@ -103,8 +103,7 @@ impl ClimateGenerator {
     pub fn sample(&self, coord: TileCoord, terrain: TerrainSample) -> ClimateSample {
         let latitude = (coord.y as f64 / self.config.latitude_span).clamp(-1.0, 1.0);
         let equatorial_temperature = 1.0 - latitude.abs() * 0.85;
-        let temperature_variation =
-            self.temperature.sample(coord.x as f64, coord.y as f64) * 0.18;
+        let temperature_variation = self.temperature.sample(coord.x as f64, coord.y as f64) * 0.18;
         let elevation_cooling = terrain.elevation.max(0.0) * 0.35;
         let temperature =
             (equatorial_temperature + temperature_variation - elevation_cooling).clamp(-1.0, 1.0);
