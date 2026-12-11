@@ -1,25 +1,61 @@
-<div class="landing landing--technical" markdown>
-  <div class="landing-hero">
-    <div class="landing-kicker">CHATCRAFT / TECHNICAL FIELD GUIDE</div>
-    # Inside the world
-    <p class="landing-lede">A practical guide to the rules behind ChatCraft: how the world is made, how play changes it, and how those changes remain consistent.</p>
-    <div class="landing-actions">
-      [Read the system overview](architecture/README.md)
-      [Current project status](status.md)
-    </div>
-    <div class="landing-principle"><span>THE DESIGN RULE</span><strong>Regenerate what can be derived.<br>Persist what players make different.</strong></div>
-  </div>
-  <div class="landing-index">
-    <div class="landing-section-heading"><span>01 — FOLLOW A THREAD</span><h2>Explore the systems</h2></div>
-    <div class="landing-cards">
-      <a href="architecture/world-generation.md"><span>WORLD / 01</span><strong>World generation</strong><p>Seed → terrain → climate → biomes → rivers.</p><b>Trace the pipeline ↗</b></a>
-      <a href="architecture/world-sites.md"><span>WORLD / 02</span><strong>Places & structures</strong><p>How a landscape becomes a world worth exploring.</p><b>Explore world content ↗</b></a>
-      <a href="architecture/chunks-and-regions.md"><span>DATA / 01</span><strong>Spatial data</strong><p>Chunks, regions, caches and the persistence boundary.</p><b>Understand storage ↗</b></a>
-      <a href="architecture/gameplay.md"><span>PLAY / 01</span><strong>Gameplay rules</strong><p>Player intent, validation and authoritative state changes.</p><b>Follow an action ↗</b></a>
-    </div>
-  </div>
-  <div class="landing-bottom">
-    <div><span>02 — REFERENCE</span><strong>Project library</strong><p><a href="status.md">Status</a> · <a href="roadmap.md">Roadmap</a> · <a href="glossary.md">Glossary</a> · <a href="decisions/">Decision records</a></p></div>
-    <div><span>03 — THE OTHER SIDE</span><strong>Here to play, not dissect?</strong><p><a href="game/">Open the Game Wiki →</a> for biomes, destinations and gameplay guides.</p></div>
-  </div>
+# Technical Wiki
+
+A language- and platform-independent explanation of how ChatCraft works. Follow a system from its inputs and rules to its outputs, state changes and limitations. Use the wiki search to locate a specific concept.
+
+<div class="wiki-index" markdown>
+
+## World model
+
+<div class="wiki-index__links" markdown>
+[**World generation**](architecture/world-generation.md) — Deterministic terrain, climate, biomes and placement inputs.
+
+[**Hydrology**](architecture/hydrology.md) — Drainage, flow accumulation and current boundaries.
+
+[**World sites**](architecture/world-sites.md) — Candidate selection, destination identity and activities.
+
+[**Structures**](architecture/structures.md) — Environmental placement, footprints and descriptors.
+
+[**Resources**](architecture/resources.md) — Deterministic placement and deposit behavior.
 </div>
+
+## Spatial data and presentation
+
+<div class="wiki-index__links" markdown>
+[**Chunks and regions**](architecture/chunks-and-regions.md) — Coordinate partitioning and the persistence boundary.
+
+[**Chunk cache**](architecture/chunk-cache.md) — Bounded memory, pinning and dirty data.
+
+[**World rendering**](architecture/world-rendering.md) — Viewports, layers and levels of detail.
+
+[**Client inspection contract**](architecture/wasm-contract.md) — Data exposed for world inspection.
+
+[**World Playground**](architecture/playground.md) — The interactive viewer and its responsibilities.
+</div>
+
+## Gameplay and state
+
+<div class="wiki-index__links" markdown>
+[**Gameplay rules**](architecture/gameplay.md) — Authority, inventory, gathering and atomic transitions.
+
+[**System overview**](architecture/README.md) — How generation, actions, persistence and presentation fit together.
+</div>
+
+## Project reference
+
+<div class="wiki-index__links" markdown>
+[**Project status**](status.md) — What exists today and its known limits.
+
+[**Roadmap**](roadmap.md) — Milestones and planned work.
+
+[**Glossary**](glossary.md) — Shared terminology.
+
+[**Decision records**](decisions/index.md) — Architectural choices and their rationale.
+
+[**Getting started**](development/getting-started.md) — Contributing to the project.
+
+[**Documentation rules**](development/documentation.md) — How the two wikis stay accurate and distinct.
+</div>
+
+</div>
+
+The Game Wiki is for players and world reference. Open the [Game Wiki](game/) when you want to explore the world rather than its internal systems.
