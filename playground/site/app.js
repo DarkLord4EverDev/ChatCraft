@@ -39,6 +39,7 @@ function resize() {
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w; canvas.height = h; dirty = true;
   }
+  zoom = Math.max(minimumZoom(), zoom);
   draw();
 }
 function worldAt(px, py) {
@@ -155,7 +156,10 @@ function panTo(x, y) {
   $("goto-x").value = Math.round(x); $("goto-y").value = Math.round(y);
   updateUrl(); markDirty();
 }
-function minimumZoom() { return MIN_ZOOM; }
+function minimumZoom() {
+  const targetChunkPixels = Math.sqrt((canvas.width * canvas.height) / (MAX_CACHE * 0.7));
+  return Math.max(MIN_ZOOM, targetChunkPixels / (CHUNK * MAX_LOD_SCALE));
+}
 function setZoom(next, anchorX = canvas.width / 2, anchorY = canvas.height / 2) {
   const before = worldAt(anchorX, anchorY);
   zoom = Math.max(minimumZoom(), Math.min(MAX_ZOOM, next));
@@ -176,7 +180,9 @@ function handleWorker({ data }) {
     if (data.type === "inspection-error") { $("inspect-description").textContent = data.message; return; }
     try {
       const overview = JSON.parse(data.overview);
+      sitesByChunk.delete(overview.chunk.join(":"));
       sitesByChunk.set(overview.chunk.join(":"), overview.sites);
+      while (sitesByChunk.size > 64) sitesByChunk.delete(sitesByChunk.keys().next().value);
       $("inspect-title").textContent = "Chunk (" + overview.chunk.join(", ") + ")";
       $("inspect-description").textContent = overview.sites.length === 0
         ? "No generated sites in this chunk. This is a deterministic result, not missing map data."
