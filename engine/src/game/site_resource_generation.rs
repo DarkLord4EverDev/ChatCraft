@@ -3,9 +3,9 @@
 use crate::game::{
     ResourceItemMap, ResourceNode, ResourceNodeId, SiteResources, SiteResourcesError,
 };
-use crate::game::{ResourceNodeError, ResourceKindId};
+use crate::game::ResourceNodeError;
 use crate::world::generator::random::mix64;
-use crate::world::{SiteKind, WorldSite};
+use crate::world::{ResourceKindId, SiteKind, WorldSite};
 use std::error::Error;
 use std::fmt;
 
@@ -293,7 +293,7 @@ fn sample_range(hash: u64, minimum: u32, maximum: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::{ItemCatalog, ItemId};
+    use crate::game::ItemId;
     use crate::world::generator::Biome;
     use crate::world::{
         ChunkCoord, SiteActivity, SiteCandidate, SiteCategory, SiteEnvironment, SiteGenerator,
