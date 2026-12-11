@@ -139,7 +139,6 @@ mod tests {
         }
     }
 
-
     #[test]
     fn continuous_sampling_matches_integer_sampling_at_native_scale() {
         let generator =

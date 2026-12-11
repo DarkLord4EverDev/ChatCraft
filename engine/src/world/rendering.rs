@@ -242,21 +242,39 @@ impl BiomeRenderer {
         let width_u32 = u32::try_from(width).map_err(|_| MapRenderError::InvalidDimensions)?;
         let height_u32 = u32::try_from(height).map_err(|_| MapRenderError::InvalidDimensions)?;
         let step = i64::from(scale);
-        let last_x = i64::try_from(width - 1).map_err(|_| MapRenderError::CoordinateOverflow)?
-            .checked_mul(step).ok_or(MapRenderError::CoordinateOverflow)?;
-        let last_y = i64::try_from(height - 1).map_err(|_| MapRenderError::CoordinateOverflow)?
-            .checked_mul(step).ok_or(MapRenderError::CoordinateOverflow)?;
-        origin.x.checked_add(last_x).ok_or(MapRenderError::CoordinateOverflow)?;
-        origin.y.checked_add(last_y).ok_or(MapRenderError::CoordinateOverflow)?;
-        let count = width.checked_mul(height).ok_or(MapRenderError::InvalidDimensions)?;
+        let last_x = i64::try_from(width - 1)
+            .map_err(|_| MapRenderError::CoordinateOverflow)?
+            .checked_mul(step)
+            .ok_or(MapRenderError::CoordinateOverflow)?;
+        let last_y = i64::try_from(height - 1)
+            .map_err(|_| MapRenderError::CoordinateOverflow)?
+            .checked_mul(step)
+            .ok_or(MapRenderError::CoordinateOverflow)?;
+        origin
+            .x
+            .checked_add(last_x)
+            .ok_or(MapRenderError::CoordinateOverflow)?;
+        origin
+            .y
+            .checked_add(last_y)
+            .ok_or(MapRenderError::CoordinateOverflow)?;
+        let count = width
+            .checked_mul(height)
+            .ok_or(MapRenderError::InvalidDimensions)?;
         let mut biomes = Vec::new();
-        biomes.try_reserve_exact(count).map_err(|_| MapRenderError::AllocationFailed)?;
+        biomes
+            .try_reserve_exact(count)
+            .map_err(|_| MapRenderError::AllocationFailed)?;
 
         for row in 0..height {
-            let world_y = origin.y.checked_add((row as i64) * step)
+            let world_y = origin
+                .y
+                .checked_add((row as i64) * step)
                 .ok_or(MapRenderError::CoordinateOverflow)?;
             for column in 0..width {
-                let world_x = origin.x.checked_add((column as i64) * step)
+                let world_x = origin
+                    .x
+                    .checked_add((column as i64) * step)
                     .ok_or(MapRenderError::CoordinateOverflow)?;
                 let x = world_x as f64;
                 let y = world_y as f64;
@@ -266,7 +284,12 @@ impl BiomeRenderer {
             }
         }
 
-        Ok(BiomeMap { origin, width: width_u32, height: height_u32, biomes })
+        Ok(BiomeMap {
+            origin,
+            width: width_u32,
+            height: height_u32,
+            biomes,
+        })
     }
 }
 
@@ -308,7 +331,6 @@ const fn biome_color(biome: Biome) -> [u8; 3] {
 mod tests {
     use super::*;
 
-
     #[test]
     fn reusable_renderer_matches_native_map_at_scale_one() {
         let seed = WorldSeed::new(41);
@@ -333,8 +355,14 @@ mod tests {
     #[test]
     fn scaled_sampling_rejects_zero_scale_and_overflow() {
         let renderer = BiomeRenderer::new(WorldSeed::new(42)).unwrap();
-        assert!(matches!(renderer.generate(TileCoord::new(0, 0), 8, 8, 0), Err(MapRenderError::InvalidDimensions)));
-        assert!(matches!(renderer.generate(TileCoord::new(i64::MAX - 1, 0), 8, 1, 2), Err(MapRenderError::CoordinateOverflow)));
+        assert!(matches!(
+            renderer.generate(TileCoord::new(0, 0), 8, 8, 0),
+            Err(MapRenderError::InvalidDimensions)
+        ));
+        assert!(matches!(
+            renderer.generate(TileCoord::new(i64::MAX - 1, 0), 8, 1, 2),
+            Err(MapRenderError::CoordinateOverflow)
+        ));
     }
 
     #[test]
