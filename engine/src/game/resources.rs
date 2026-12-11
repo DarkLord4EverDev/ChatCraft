@@ -4,9 +4,13 @@
 //! items and owns mutable depletion state for the lifetime of the loaded chunk.
 //! Persistence and chunk-cache policy remain application concerns.
 
-use super::gathering::{GatherError, GatherOutcome, ResourceNode, ResourceNodeError, ResourceNodeId};
+use super::gathering::{
+    GatherError, GatherOutcome, ResourceNode, ResourceNodeError, ResourceNodeId,
+};
 use super::inventory::{ItemCatalog, ItemId};
-use crate::world::{ChunkCoord, ResourceKindId, ResourcePlacementError, ResourcePlacementGenerator, TileCoord};
+use crate::world::{
+    ChunkCoord, ResourceKindId, ResourcePlacementError, ResourcePlacementGenerator, TileCoord,
+};
 use std::collections::{BTreeMap, HashSet};
 use std::error::Error;
 use std::fmt;
@@ -24,7 +28,11 @@ impl ResourceItemMap {
     }
 
     /// Registers the item yielded by a resource kind.
-    pub fn register(&mut self, kind: ResourceKindId, item: ItemId) -> Result<(), ResourceItemMapError> {
+    pub fn register(
+        &mut self,
+        kind: ResourceKindId,
+        item: ItemId,
+    ) -> Result<(), ResourceItemMapError> {
         if self.items.contains_key(&kind) {
             return Err(ResourceItemMapError::DuplicateKind(kind));
         }
@@ -78,7 +86,11 @@ impl fmt::Display for ResourceChunkBuildError {
             ),
             Self::InvalidGeneratedNode(error) => fmt::Display::fmt(error, formatter),
             Self::DuplicateNodeId(id) => {
-                write!(formatter, "generated resource node ID {} is duplicated", id.value())
+                write!(
+                    formatter,
+                    "generated resource node ID {} is duplicated",
+                    id.value()
+                )
             }
         }
     }
@@ -109,7 +121,10 @@ impl From<ResourceNodeError> for ResourceChunkBuildError {
 /// Errors returned by resource lookup and gathering in a loaded chunk.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ResourceChunkError {
-    ResourceNotFound { position: TileCoord, kind: ResourceKindId },
+    ResourceNotFound {
+        position: TileCoord,
+        kind: ResourceKindId,
+    },
     Gather(GatherError),
 }
 
@@ -209,13 +224,18 @@ impl ResourceChunk {
 
     /// Returns the current node state at a tile for a particular resource kind.
     #[must_use]
-    pub fn resource_at(&self, position: TileCoord, kind: ResourceKindId) -> Option<&ResourceNode> {
-        self.find_index(position, kind).map(|index| &self.nodes[index].node)
+    pub fn resource_at(
+        &self,
+        position: TileCoord,
+        kind: ResourceKindId,
+    ) -> Option<&ResourceNode> {
+        self.find_index(position, kind)
+            .map(|index| &self.nodes[index].node)
     }
 
     /// Gathers from a deposit at an absolute world tile coordinate.
     ///
-    /// Character::gather owns the all-or-nothing inventory/depletion transition.
+    /// The character gather operation owns the all-or-nothing inventory/depletion transition.
     /// Reach, tools, ownership, permissions, and cooldowns remain caller rules.
     pub fn gather_at(
         &mut self,
@@ -288,42 +308,63 @@ mod tests {
 
     #[test]
     fn generated_chunk_resolves_resource_kinds_to_gatherable_items() {
-        let chunk = ResourceChunk::generate(&generator(), ChunkCoord::new(-1, 2), &item_map()).unwrap();
+        let chunk =
+            ResourceChunk::generate(&generator(), ChunkCoord::new(-1, 2), &item_map()).unwrap();
         assert_eq!(chunk.coord(), ChunkCoord::new(-1, 2));
         assert_eq!(chunk.len(), (CHUNK_SIZE * CHUNK_SIZE * 2) as usize);
 
         let position = TileCoord::new(-64, 128);
-        assert_eq!(chunk.resource_at(position, ORE_KIND).unwrap().item(), ORE_ITEM);
-        assert_eq!(chunk.resource_at(position, WOOD_KIND).unwrap().item(), WOOD_ITEM);
+        assert_eq!(
+            chunk.resource_at(position, ORE_KIND).unwrap().item(),
+            ORE_ITEM
+        );
+        assert_eq!(
+            chunk.resource_at(position, WOOD_KIND).unwrap().item(),
+            WOOD_ITEM
+        );
     }
 
     #[test]
     fn gathering_by_world_position_depletes_the_actual_chunk_node() {
-        let mut chunk = ResourceChunk::generate(&generator(), ChunkCoord::new(0, 0), &item_map()).unwrap();
+        let mut chunk =
+            ResourceChunk::generate(&generator(), ChunkCoord::new(0, 0), &item_map()).unwrap();
         let position = TileCoord::new(12, 19);
         let mut character = character();
 
-        let outcome = chunk.gather_at(&mut character, &catalog(), position, ORE_KIND, 2).unwrap();
+        let outcome = chunk
+            .gather_at(&mut character, &catalog(), position, ORE_KIND, 2)
+            .unwrap();
         assert_eq!(outcome.items_received(), 4);
         assert_eq!(outcome.remaining_units(), 1);
-        assert_eq!(chunk.resource_at(position, ORE_KIND).unwrap().remaining_units(), 1);
+        assert_eq!(
+            chunk
+                .resource_at(position, ORE_KIND)
+                .unwrap()
+                .remaining_units(),
+            1
+        );
         assert_eq!(character.inventory().count(ORE_ITEM), 4);
     }
 
     #[test]
     fn depleted_nodes_remain_depleted_in_the_loaded_chunk() {
-        let mut chunk = ResourceChunk::generate(&generator(), ChunkCoord::new(0, 0), &item_map()).unwrap();
+        let mut chunk =
+            ResourceChunk::generate(&generator(), ChunkCoord::new(0, 0), &item_map()).unwrap();
         let position = TileCoord::new(0, 0);
         let mut character = character();
 
-        chunk.gather_at(&mut character, &catalog(), position, ORE_KIND, 3).unwrap();
+        chunk
+            .gather_at(&mut character, &catalog(), position, ORE_KIND, 3)
+            .unwrap();
         assert!(chunk.resource_at(position, ORE_KIND).unwrap().is_depleted());
         assert!(matches!(
             chunk.gather_at(&mut character, &catalog(), position, ORE_KIND, 1),
-            Err(ResourceChunkError::Gather(GatherError::InsufficientResource {
-                requested: 1,
-                available: 0
-            }))
+            Err(ResourceChunkError::Gather(
+                GatherError::InsufficientResource {
+                    requested: 1,
+                    available: 0
+                }
+            ))
         ));
     }
 
@@ -339,7 +380,8 @@ mod tests {
 
     #[test]
     fn lookup_rejects_positions_outside_the_chunk() {
-        let chunk = ResourceChunk::generate(&generator(), ChunkCoord::new(0, 0), &item_map()).unwrap();
+        let chunk =
+            ResourceChunk::generate(&generator(), ChunkCoord::new(0, 0), &item_map()).unwrap();
         assert!(chunk.resource_at(TileCoord::new(-1, 0), ORE_KIND).is_none());
     }
 
@@ -358,12 +400,21 @@ mod tests {
         let mut chunk = ResourceChunk::generate(&generator(), ChunkCoord::new(0, 0), &item_map()).unwrap();
         let position = TileCoord::new(0, 0);
         let mut character = Character::new(CharacterId::new(2), Inventory::new(0));
-        let before = chunk.resource_at(position, ORE_KIND).unwrap().remaining_units();
+        let before = chunk
+            .resource_at(position, ORE_KIND)
+            .unwrap()
+            .remaining_units();
 
         assert!(matches!(
             chunk.gather_at(&mut character, &catalog(), position, ORE_KIND, 1),
             Err(ResourceChunkError::Gather(GatherError::Inventory(_)))
         ));
-        assert_eq!(chunk.resource_at(position, ORE_KIND).unwrap().remaining_units(), before);
+        assert_eq!(
+            chunk
+                .resource_at(position, ORE_KIND)
+                .unwrap()
+                .remaining_units(),
+            before
+        );
     }
 }
