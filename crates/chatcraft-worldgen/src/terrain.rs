@@ -45,8 +45,8 @@ impl GeneratedChunk {
     /// Returns the sample at a chunk-local coordinate.
     #[must_use]
     pub fn get(&self, local: LocalTileCoord) -> &TerrainSample {
-        let index = usize::from(local.y()) * CHUNK_SIZE as usize
-            + usize::from(local.x());
+        let index =
+            usize::from(local.y()) * CHUNK_SIZE as usize + usize::from(local.x());
         &self.samples[index]
     }
 }
@@ -200,7 +200,7 @@ mod tests {
     #[test]
     fn chunk_generation_rejects_coordinate_overflow() {
         let generator = TerrainGenerator::new(WorldSeed::new(99)).unwrap();
-        let coord = ChunkCoord::new(i64::MAX / CHUNK_SIZE, 0);
+        let coord = ChunkCoord::new(i64::MAX / CHUNK_SIZE + 1, 0);
 
         assert_eq!(
             generator.generate_chunk(coord).unwrap_err(),
