@@ -3,7 +3,25 @@ name: CI
 on:
   push:
     branches: [main]
+    paths:
+      - "engine/**"
+      - "playground/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - "rustfmt.toml"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/playground.yml"
   pull_request:
+    paths:
+      - "engine/**"
+      - "playground/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - "rustfmt.toml"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/playground.yml"
   workflow_dispatch:
 
 permissions:
