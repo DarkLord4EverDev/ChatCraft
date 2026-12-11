@@ -30,7 +30,9 @@ fn main() {
 
     let started = Instant::now();
     for x in 0..INITIAL_CHUNKS {
-        let report = cache.insert(make_chunk(x)).expect("unique chunk coordinate");
+        let report = cache
+            .insert(make_chunk(x))
+            .expect("unique chunk coordinate");
         assert!(!report.over_budget);
     }
     report("initial fill", INITIAL_CHUNKS as usize, started.elapsed());
@@ -48,7 +50,11 @@ fn main() {
         assert!(!report.over_budget);
         black_box(report.evicted);
     }
-    report("insert with LRU eviction", CHURN_CHUNKS as usize, started.elapsed());
+    report(
+        "insert with LRU eviction",
+        CHURN_CHUNKS as usize,
+        started.elapsed(),
+    );
 
     println!(
         "retained {} chunks; estimated chunk bytes: {} / {}",
