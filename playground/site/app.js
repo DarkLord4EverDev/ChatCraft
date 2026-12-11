@@ -3,9 +3,10 @@ const canvas = $("world-map");
 const ctx = canvas.getContext("2d", { alpha: false });
 const viewport = $("map-viewport");
 const CHUNK = 64;
-const MAX_CACHE = 256;
-const MIN_ZOOM = 1;
+const MAX_CACHE = 512;
+const MIN_ZOOM = 1 / 256;
 const MAX_ZOOM = 8;
+const MAX_LOD_SCALE = 256;
 const MAX_SEED = 18_446_744_073_709_551_615n;
 let seed = "42";
 let centerX = 0;
@@ -17,6 +18,9 @@ let requestId = 0;
 let queue = [];
 let pending = new Map();
 const cache = new Map();
+const sitesByChunk = new Map();
+const activePointers = new Map();
+let pinch = null;
 let dirty = true;
 let dragging = null;
 let cursor = { x: 0, y: 0 };
@@ -35,33 +39,45 @@ function resize() {
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w; canvas.height = h; dirty = true;
   }
+  zoom = Math.max(minimumZoom(), zoom);
   draw();
 }
 function worldAt(px, py) {
   return { x: centerX + (px - canvas.width / 2) / zoom, y: centerY + (py - canvas.height / 2) / zoom };
 }
-function chunkOrigin(cx, cy) { return { x: cx * CHUNK, y: cy * CHUNK }; }
-function keyFor(x, y) { return seed + ":" + x + ":" + y; }
+function lodScale() {
+  if (zoom >= 1) return 1;
+  return Math.min(MAX_LOD_SCALE, 2 ** Math.ceil(Math.log2(1 / zoom)));
+}
+function worldChunkSize(scale = lodScale()) { return CHUNK * scale; }
+function chunkOrigin(cx, cy, scale) {
+  const size = worldChunkSize(scale);
+  return { x: cx * size, y: cy * size };
+}
+function keyFor(x, y, scale) { return seed + ":" + scale + ":" + x + ":" + y; }
 function visibleChunks() {
+  const scale = lodScale(), size = worldChunkSize(scale);
   const halfW = canvas.width / zoom / 2, halfH = canvas.height / zoom / 2;
-  const minX = Math.floor((centerX - halfW) / CHUNK) - 1;
-  const maxX = Math.floor((centerX + halfW) / CHUNK) + 1;
-  const minY = Math.floor((centerY - halfH) / CHUNK) - 1;
-  const maxY = Math.floor((centerY + halfH) / CHUNK) + 1;
+  const minX = Math.floor((centerX - halfW) / size) - 1;
+  const maxX = Math.floor((centerX + halfW) / size) + 1;
+  const minY = Math.floor((centerY - halfH) / size) - 1;
+  const maxY = Math.floor((centerY + halfH) / size) + 1;
   const chunks = [];
   for (let cy = minY; cy <= maxY; cy++) for (let cx = minX; cx <= maxX; cx++) {
-    if (!Number.isSafeInteger(cx * CHUNK) || !Number.isSafeInteger(cy * CHUNK)) continue;
-    const origin = chunkOrigin(cx, cy);
-    chunks.push({ cx, cy, x: origin.x, y: origin.y, key: keyFor(origin.x, origin.y),
-      distance: (cx * CHUNK + CHUNK / 2 - centerX) ** 2 + (cy * CHUNK + CHUNK / 2 - centerY) ** 2 });
+    const origin = chunkOrigin(cx, cy, scale);
+    if (!Number.isSafeInteger(origin.x) || !Number.isSafeInteger(origin.y)) continue;
+    chunks.push({ cx, cy, x: origin.x, y: origin.y, scale,
+      key: keyFor(origin.x, origin.y, scale),
+      distance: (origin.x + size / 2 - centerX) ** 2 + (origin.y + size / 2 - centerY) ** 2 });
   }
-  return chunks.sort((a, b) => a.distance - b.distance).slice(0, 256);
+  return chunks.sort((a, b) => a.distance - b.distance).slice(0, MAX_CACHE);
 }
 function enqueueVisible() {
   if (!workerReady) return;
   const visible = visibleChunks();
   const wanted = new Set(visible.map((item) => item.key));
   queue = queue.filter((item) => wanted.has(item.key));
+  worker.postMessage({ type: "cancel-pending", seed });
   for (const item of visible) {
     if (cache.has(item.key) || pending.has(item.key) || queue.some((queued) => queued.key === item.key)) continue;
     queue.push({ ...item, id: ++requestId });
@@ -76,7 +92,7 @@ function dispatch() {
   while (workerReady && pending.size < 2 && queue.length) {
     const item = queue.shift();
     pending.set(item.key, item.id);
-    worker.postMessage({ type: "chunk", id: item.id, key: item.key, seed, x: item.x, y: item.y });
+    worker.postMessage({ type: "chunk", id: item.id, key: item.key, seed, x: item.x, y: item.y, scale: item.scale });
   }
   $("map-loading").hidden = pending.size === 0 && queue.length === 0;
 }
@@ -89,14 +105,15 @@ function draw() {
   dirty = false;
   const w = canvas.width, h = canvas.height;
   ctx.fillStyle = "#0b130e"; ctx.fillRect(0, 0, w, h);
+  const scale = lodScale(), chunkWorld = worldChunkSize(scale);
   const halfW = w / zoom / 2, halfH = h / zoom / 2;
   const left = centerX - halfW, top = centerY - halfH;
-  const minX = Math.floor(left / CHUNK) - 1, maxX = Math.floor((centerX + halfW) / CHUNK) + 1;
-  const minY = Math.floor(top / CHUNK) - 1, maxY = Math.floor((centerY + halfH) / CHUNK) + 1;
+  const minX = Math.floor(left / chunkWorld) - 1, maxX = Math.floor((centerX + halfW) / chunkWorld) + 1;
+  const minY = Math.floor(top / chunkWorld) - 1, maxY = Math.floor((centerY + halfH) / chunkWorld) + 1;
   for (let cy = minY; cy <= maxY; cy++) for (let cx = minX; cx <= maxX; cx++) {
-    const x = cx * CHUNK, y = cy * CHUNK;
-    const key = keyFor(x, y), bitmap = cache.get(key);
-    const sx = (x - left) * zoom, sy = (y - top) * zoom, size = CHUNK * zoom;
+    const x = cx * chunkWorld, y = cy * chunkWorld;
+    const key = keyFor(x, y, scale), bitmap = cache.get(key);
+    const sx = (x - left) * zoom, sy = (y - top) * zoom, size = chunkWorld * zoom;
     if (bitmap) {
       cache.delete(key); cache.set(key, bitmap);
       ctx.imageSmoothingEnabled = false;
@@ -104,9 +121,17 @@ function draw() {
     } else {
       ctx.fillStyle = "#18241b"; ctx.fillRect(sx, sy, size + .5, size + .5);
     }
-    if ($("layer-chunks").checked && zoom >= 1.25) {
+    if ($("layer-chunks").checked && scale === 1 && zoom >= 1.25) {
       ctx.strokeStyle = "rgba(218,235,211,.23)"; ctx.lineWidth = 1;
       ctx.strokeRect(Math.round(sx) + .5, Math.round(sy) + .5, size, size);
+    }
+  }
+  if ($("layer-sites").checked) {
+    for (const sites of sitesByChunk.values()) for (const site of sites) {
+      const markerX = (site.x - left) * zoom, markerY = (site.y - top) * zoom;
+      ctx.fillStyle = "#f5e7a1"; ctx.strokeStyle = "#263326"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(markerX, markerY, Math.max(3, Math.min(7, 5 * zoom)), 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
     }
   }
   const center = worldAt(cursor.x, cursor.y);
@@ -117,7 +142,7 @@ function draw() {
 function invalidateSeed() {
   seed = validSeed();
   for (const bitmap of cache.values()) bitmap.close();
-  cache.clear(); pending.clear(); queue = [];
+  cache.clear(); sitesByChunk.clear(); pending.clear(); queue = [];
   markDirty();
 }
 function updateUrl() {
@@ -132,8 +157,8 @@ function panTo(x, y) {
   updateUrl(); markDirty();
 }
 function minimumZoom() {
-  const safeChunkBudget = 160;
-  return Math.max(MIN_ZOOM, Math.sqrt((canvas.width * canvas.height) / (safeChunkBudget * CHUNK * CHUNK)));
+  const targetChunkPixels = Math.sqrt((canvas.width * canvas.height) / (MAX_CACHE * 0.7));
+  return Math.max(MIN_ZOOM, targetChunkPixels / (CHUNK * MAX_LOD_SCALE));
 }
 function setZoom(next, anchorX = canvas.width / 2, anchorY = canvas.height / 2) {
   const before = worldAt(anchorX, anchorY);
@@ -149,6 +174,26 @@ function handleWorker({ data }) {
   }
   if (data.type === "init-error") {
     $("map-error").textContent = data.message; $("map-error").hidden = false; return;
+  }
+  if (data.type === "inspection" || data.type === "inspection-error") {
+    if (!data.key.startsWith(seed + ":inspect:")) return;
+    if (data.type === "inspection-error") { $("inspect-description").textContent = data.message; return; }
+    try {
+      const overview = JSON.parse(data.overview);
+      sitesByChunk.delete(overview.chunk.join(":"));
+      sitesByChunk.set(overview.chunk.join(":"), overview.sites);
+      while (sitesByChunk.size > 64) sitesByChunk.delete(sitesByChunk.keys().next().value);
+      $("inspect-title").textContent = "Chunk (" + overview.chunk.join(", ") + ")";
+      const biomeSummary = Object.entries(overview.biomes)
+        .map(([biome, count]) => biome + " " + count)
+        .join(" · ");
+      const siteSummary = overview.sites.length === 0
+        ? "No generated sites"
+        : overview.sites.map(site => site.kind + " · (" + site.x + ", " + site.y + ") · " + site.activities.join(", ")).join(" | ");
+      $("inspect-description").textContent = "Biomes: " + biomeSummary + ". Sites: " + siteSummary + ".";
+      markDirty();
+    } catch (error) { $("inspect-description").textContent = "Could not read chunk overview: " + error.message; }
+    return;
   }
   if (data.type !== "chunk" && data.type !== "chunk-error") return;
   if (pending.get(data.key) === data.id) pending.delete(data.key);
@@ -173,12 +218,40 @@ function handleWorker({ data }) {
 }
 function pointerDown(event) {
   viewport.setPointerCapture(event.pointerId);
-  dragging = { id: event.pointerId, x: event.clientX, y: event.clientY, centerX, centerY };
-  viewport.classList.add("dragging");
+  activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (activePointers.size === 2) {
+    const points = [...activePointers.values()];
+    const rect = canvas.getBoundingClientRect(), dpr = canvas.width / rect.width;
+    const midX = ((points[0].x + points[1].x) / 2 - rect.left) * dpr;
+    const midY = ((points[0].y + points[1].y) / 2 - rect.top) * dpr;
+    pinch = { distance: Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y),
+      zoom, world: worldAt(midX, midY) };
+    dragging = null;
+    viewport.classList.remove("dragging");
+    return;
+  }
+  if (activePointers.size === 1) {
+    dragging = { id: event.pointerId, x: event.clientX, y: event.clientY, centerX, centerY };
+    viewport.classList.add("dragging");
+  }
 }
 function pointerMove(event) {
   const rect = canvas.getBoundingClientRect();
   cursor = { x: (event.clientX - rect.left) * canvas.width / rect.width, y: (event.clientY - rect.top) * canvas.height / rect.height };
+  if (activePointers.has(event.pointerId)) activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (pinch && activePointers.size >= 2) {
+    const points = [...activePointers.values()].slice(0, 2);
+    const distance = Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y);
+    const dpr = canvas.width / rect.width;
+    const midX = ((points[0].x + points[1].x) / 2 - rect.left) * dpr;
+    const midY = ((points[0].y + points[1].y) / 2 - rect.top) * dpr;
+    zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, pinch.zoom * distance / Math.max(1, pinch.distance)));
+    centerX = pinch.world.x - (midX - canvas.width / 2) / zoom;
+    centerY = pinch.world.y - (midY - canvas.height / 2) / zoom;
+    updateUrl();
+    markDirty();
+    return;
+  }
   if (dragging && dragging.id === event.pointerId) {
     const dpr = canvas.width / rect.width;
     centerX = dragging.centerX - (event.clientX - dragging.x) * dpr / zoom;
@@ -189,6 +262,20 @@ function pointerMove(event) {
   markDirty();
 }
 function pointerUp(event) {
+  activePointers.delete(event.pointerId);
+  if (pinch) {
+    pinch = null;
+    if (activePointers.size === 1) {
+      const [id, point] = activePointers.entries().next().value;
+      dragging = { id, x: point.x, y: point.y, centerX, centerY };
+      viewport.classList.add("dragging");
+    } else {
+      dragging = null;
+      viewport.classList.remove("dragging");
+    }
+    markDirty();
+    return;
+  }
   if (!dragging || dragging.id !== event.pointerId) return;
   const rect = canvas.getBoundingClientRect();
   cursor = { x: (event.clientX - rect.left) * canvas.width / rect.width, y: (event.clientY - rect.top) * canvas.height / rect.height };
@@ -198,7 +285,8 @@ function pointerUp(event) {
     const point = worldAt(cursor.x, cursor.y);
     const cx = Math.floor(point.x / CHUNK), cy = Math.floor(point.y / CHUNK);
     $("inspect-title").textContent = "Chunk (" + cx + ", " + cy + ")";
-    $("inspect-description").textContent = "World tiles " + (cx * CHUNK) + "…" + (cx * CHUNK + 63) + " X, " + (cy * CHUNK) + "…" + (cy * CHUNK + 63) + " Y. Biome detail is visible on the map; resources and structures will be added through the engine inspection API.";
+    $("inspect-description").textContent = "Generating deterministic biome, hydrology, and site overview…";
+    worker.postMessage({ type: "inspect", id: ++requestId, key: seed + ":inspect:" + cx + ":" + cy, seed, cx, cy });
   }
   markDirty();
 }
@@ -226,6 +314,7 @@ $("zoom-in").addEventListener("click", () => setZoom(zoom * 1.5));
 $("zoom-out").addEventListener("click", () => setZoom(zoom / 1.5));
 $("recenter").addEventListener("click", () => panTo(0, 0));
 $("layer-chunks").addEventListener("change", markDirty);
+$("layer-sites").addEventListener("change", markDirty);
 $("copy-link").addEventListener("click", async () => {
   updateUrl();
   try { await navigator.clipboard.writeText(location.href); $("copy-link").textContent = "Copied"; setTimeout(() => $("copy-link").textContent = "Share view", 1400); }
