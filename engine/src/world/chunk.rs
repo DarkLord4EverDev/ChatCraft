@@ -125,7 +125,7 @@ impl Chunk {
         let packed_words = packed_word_count(bits_per_index);
         let palette_bytes = palette.len() * std::mem::size_of::<TileId>();
         let packed_bytes = packed_words * std::mem::size_of::<u64>();
-        let direct_bytes = tiles.len() * std::mem::size_of::<TileId>();
+        let direct_bytes = std::mem::size_of_val(tiles);
 
         let base_tiles = if palette_bytes + packed_bytes < direct_bytes {
             let mut packed_indices = vec![0; packed_words];
