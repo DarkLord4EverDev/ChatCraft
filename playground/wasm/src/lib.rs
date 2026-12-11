@@ -47,17 +47,26 @@ impl WorldRenderer {
         if contours {
             let halo = i64::from(scale);
             let origin = TileCoord::new(
-                origin_x.checked_sub(halo).ok_or_else(|| JsValue::from_str("contour halo exceeds world coordinates"))?,
-                origin_y.checked_sub(halo).ok_or_else(|| JsValue::from_str("contour halo exceeds world coordinates"))?,
+                origin_x
+                    .checked_sub(halo)
+                    .ok_or_else(|| JsValue::from_str("contour halo exceeds world coordinates"))?,
+                origin_y
+                    .checked_sub(halo)
+                    .ok_or_else(|| JsValue::from_str("contour halo exceeds world coordinates"))?,
             );
-            let map = self.renderer.generate(origin, 66, 66, scale)
+            let map = self
+                .renderer
+                .generate(origin, 66, 66, scale)
                 .map_err(|error| JsValue::from_str(&error.to_string()))?;
             map.encode_png_region_with_contours(1, 1, 64, 64)
                 .map_err(|error| JsValue::from_str(&error.to_string()))
         } else {
-            let map = self.renderer.generate(TileCoord::new(origin_x, origin_y), 64, 64, scale)
+            let map = self
+                .renderer
+                .generate(TileCoord::new(origin_x, origin_y), 64, 64, scale)
                 .map_err(|error| JsValue::from_str(&error.to_string()))?;
-            map.encode_png().map_err(|error| JsValue::from_str(&error.to_string()))
+            map.encode_png()
+                .map_err(|error| JsValue::from_str(&error.to_string()))
         }
     }
 
