@@ -1,55 +1,59 @@
-# Consolidated world-content overview
+# Consolidated chunk content
 
-## Purpose
+**Status: Implemented foundation.** A chunk content overview combines generated destinations and structures into one canonical, immutable summary. Clients should consume this summary instead of independently reproducing placement rules or assembling separate per-kind queries.
 
-`WorldContentOverview` is the engine-owned, immutable projection of generated content in one chunk. It combines generated sites and structures that were evaluated against the same environment candidates. Consumers should request one overview rather than independently rebuilding catalog rules or interpreting raw per-tile output.
+## What belongs in the overview
 
-## Current API
+| Content | Included information |
+|---|---|
+| Chunk identity | World area represented by the summary |
+| Sites | Stable identity, kind, category, position, environment and activities |
+| Structures | Stable identity, kind, category, anchor, footprint and environment |
+| Activities | Deduplicated activity categories available at sites |
 
-The engine accepts a generated `WorldOverview` and the structure descriptors for the same chunk:
+The overview contains generated descriptors. It does not contain every tile, nor does it imply that every listed activity is fully playable.
 
-- `chunk()` identifies the owning chunk.
-- `sites()` returns meaningful destinations with stable identities, categories, environments, and activities.
-- `structures()` returns structure descriptors with stable identities, categories, anchors, biome/water context, and rectangular footprints.
-- `activities()` returns the deduplicated activities available at sites in the chunk.
+## How the summary is assembled
 
-The constructor rejects structures whose anchor belongs to another chunk and canonicalizes structure ordering by row, column, and stable kind code.
+    world identity
+         |
+    terrain + climate + drainage context
+         |
+    shared environment-qualified candidates
+         +-----------------------+
+         |                       |
+    site selection          structure selection
+         |                       |
+    site descriptors        structure descriptors
+         +-----------+-----------+
+                     |
+             chunk content summary
+                     |
+              client adapters
 
-## Generation flow
+The shared candidate set ensures site and structure selection use the same environmental context. A catalog must not invent a river, lake, cave or ocean condition that the world model has not actually established.
 
-    world seed
-       |
-    terrain + climate + drainage
-       |
-    SiteCandidateGenerator
-       |
-    shared environment candidates
-       +--------------------------+
-       |                          |
-    SiteGenerator            StructureGenerator
-       |                          |
-    WorldOverview            structure descriptors
-       +------------+-------------+
-                    |
-           WorldContentOverview
-                    |
-            WASM / future adapters
+## Ownership and ordering
 
-The candidate generator is the source of biome and water context. Structure and site catalogs do not invent river, lake, cave, or ocean conditions.
+Every descriptor belongs to the chunk containing its anchor. The summary rejects records whose anchor belongs elsewhere and returns records in a canonical order. This makes repeated inspection stable and prevents duplicate ownership in adjacent chunk summaries.
 
-## Mutable state boundary
+This ownership rule does not solve overlapping footprints anchored in neighboring chunks. Cross-chunk collision resolution remains a separate placement requirement.
 
-This projection contains generated descriptors only. Resource depletion, site-owned deposits, ownership, construction damage, discoveries, NPC state, and player-specific availability remain in gameplay state. A later application-level response can join those loaded states with this projection while preserving the distinction between unknown/unloaded and known-empty state.
+## Generated facts versus mutable state
 
-## Playground contract
+The overview contains reproducible descriptors only. Resource depletion, site-owned deposits, ownership, construction, damage, discoveries, NPC state and player-specific availability belong to mutable gameplay state.
 
-The WASM adapter emits schema version 1 with chunk coordinates, full-resolution biome counts, site records, structure records, and deduplicated activities. Structure records include kind, category, anchor, footprint, biome, and water feature.
+A higher-level response may join loaded mutable state with this summary. It must preserve the difference between unknown/unloaded and known-empty state.
 
-The browser should render these records generically. Unknown kinds should remain displayable through category and fallback labels. Adding a new catalog kind should not require a content-specific JavaScript branch.
+## Client behavior
+
+Clients should render the summary generically. Unknown kinds should remain visible through category and fallback labels. Adding a new catalog kind should not require a content-specific client branch when it fits the existing metadata contract.
+
+The current Playground receives versioned chunk summaries through a browser adapter. That transport is replaceable; the logical summary is the stable concept.
 
 ## Current limitations
 
-- Resource spawn summaries are not yet included in this generated projection; tile resources and mutable site deposits have different lifecycle semantics.
-- Structure collision suppression remains local to each generated chunk. This overview validates ownership but does not solve cross-chunk footprint collisions.
+- Resource spawn summaries are not yet included; generated resource placement and mutable site deposits have different lifecycle semantics.
+- Structure collision suppression is still local to each generated chunk.
 - Structure footprints are descriptors, not tile-by-tile blueprints.
-- The WASM JSON is a versioned adapter contract, not a persistence format.
+- The client response is not a persistence format.

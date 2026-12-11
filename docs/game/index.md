@@ -1,20 +1,77 @@
-# ChatCraft Game Wiki
+<div class="hero" markdown>
+  <div>
+    <div class="hero__eyebrow">ChatCraft · Game guide</div>
+    # A world worth exploring
 
-Welcome to the player guide for **ChatCraft**, a persistent sandbox RPG built around chat-first interaction.
+    Discover the places, environments and activities that shape the world of ChatCraft. This guide explains the game from a player's point of view.
 
-This wiki explains the world and the game from a player's point of view: places to discover, activities to take part in, items and resources, and the rules that shape play.
+    <div class="hero__actions">
+      [Explore the world](world/biomes.md)
+      [Gameplay guide](gameplay/overview.md){ .secondary }
+    </div>
+  </div>
+  <img class="hero__art" src="../assets/images/game-world.svg" alt="Stylized landscape with mountains, water and a small settlement">
+</div>
+
+<div class="feature-strip">
+  <div><strong>9</strong><span>Biome categories</span></div>
+  <div><strong>18</strong><span>World site types</span></div>
+  <div><strong>26</strong><span>Structure types</span></div>
+</div>
 
 ## Explore the world
-- [Biomes](world/biomes.md) — environments found across the world.
-- [World sites](world/sites.md) — destinations and their activities.
-- [Structures](world/structures.md) — settlements, landmarks, ruins and other places.
-- [Resources](world/resources.md) — deposits, gathering and what is available.
 
-## Gameplay
-- [Gameplay overview](gameplay/overview.md) — characters, locations, inventory and current activities.
+<div class="grid cards" markdown>
 
-## Development status
+-   :material-terrain: **Biomes**
 
-ChatCraft is actively being built. Pages distinguish available gameplay from foundations that are not yet playable and features that are still planned. A generated place or listed activity does not automatically mean it already has complete interactions, characters, rewards or quests.
+    ---
 
-This wiki focuses on what players need to know. It does not require knowledge of the software or technology used to build the game.
+    From open grasslands and forests to cold tundra, mountains and ocean.
+
+    [Discover the environments](world/biomes.md)
+
+-   :material-map-marker-radius: **World sites**
+
+    ---
+
+    Settlements, ruins, harbors and natural destinations with their own identity.
+
+    [Browse destinations](world/sites.md)
+
+-   :material-home-city-outline: **Structures**
+
+    ---
+
+    The settlements, landmarks, camps and ruins found across the map.
+
+    [Browse structures](world/structures.md)
+
+-   :material-pickaxe: **Resources**
+
+    ---
+
+    Learn how deposits and gathering work, and what is still being developed.
+
+    [Explore resources](world/resources.md)
+
+</div>
+
+## Getting started with gameplay
+
+<div class="grid cards" markdown>
+
+-   **Characters, locations and inventory**
+
+    ---
+
+    Understand the current character and inventory foundations.
+
+    [Read the gameplay overview](gameplay/overview.md)
+
+</div>
+
+!!! info "A world in active development"
+    The catalogue describes the world content currently defined by the project. Not every listed place or activity is a complete playable feature yet. Each page calls out what is available and what is still being built.
+
+<div class="subtle-note">Want to understand how the world is generated and how its systems fit together? Visit the <a href="../">Technical Wiki</a>.</div>
