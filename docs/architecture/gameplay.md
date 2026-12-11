@@ -27,8 +27,8 @@ used to design new player-facing gameplay.
 WorldOverview provides the generated sites and deduplicated activities in a
 chunk. ChunkGameplayOverview joins that generated view with loaded
 SiteResources, returning every site, its activities, and current resource
-deposit summaries in one response. Missing resource state is represented as
-an empty resource list; orphaned or duplicate state is rejected.
+deposit summaries in one response. Missing resource state remains distinct from a known empty deposit list;
+orphaned or duplicate state is rejected.
 
 ## Item definitions and inventory
 
