@@ -39,7 +39,7 @@ Install a current stable Rust toolchain with rustfmt and clippy, then run:
 
 Run the local procedural-generation benchmarks with:
 
-    cargo bench -p chatcraft-worldgen --bench noise_sampling
+    cargo run --release -p chatcraft-worldgen --example noise_sampling
 
 Benchmark results depend on the machine and toolchain. Record both when comparing implementations; do not treat one machine's results as universal.
 
