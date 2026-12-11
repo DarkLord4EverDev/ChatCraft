@@ -54,4 +54,4 @@ nav:
   - Development:
       - Getting started: development/getting-started.md
       - Documentation rules: development/documentation.md
-  - Decisions: decisions/
+  - Decisions: decisions/index.md
