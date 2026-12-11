@@ -2,6 +2,24 @@
 
 <div class="page-intro">ChatCraft separates reproducible world facts, mutable game state, player actions and derived views. These boundaries keep game rules portable across languages, databases and deployment styles.</div>
 
+## The system at a glance
+
+<div class="system-map" markdown>
+
+<div class="system-map__row"><span class="system-map__label">World identity</span><strong>Seed · coordinates · rule versions</strong><span class="system-map__note">Inputs that make generated facts reproducible</span></div>
+<div class="system-map__connector">↓</div>
+<div class="system-map__row"><span class="system-map__label">Generated facts</span><strong>Terrain · climate · sites · structures · resources</strong><span class="system-map__note">Reconstructed when needed; not saved tile by tile</span></div>
+<div class="system-map__connector">↓</div>
+<div class="system-map__row system-map__row--accent"><span class="system-map__label">Game rules</span><strong>Intent → validation → atomic state transition</strong><span class="system-map__note">The authoritative host decides what actually happens</span></div>
+<div class="system-map__connector">↓</div>
+<div class="system-map__row"><span class="system-map__label">Persistent state</span><strong>Characters · inventory · edits · depletion · ownership</strong><span class="system-map__note">Only facts that cannot safely be regenerated</span></div>
+<div class="system-map__connector">↓</div>
+<div class="system-map__row"><span class="system-map__label">Derived views</span><strong>Maps · summaries · chat responses</strong><span class="system-map__note">Replaceable presentation; never the source of authority</span></div>
+
+</div>
+
+## The main boundaries
+
 | System | Responsibility | Main contract |
 |---|---|---|
 | World model | Shared spatial identity and relationships | Coordinates and ownership |
@@ -12,7 +30,7 @@
 | Persistence | Facts that cannot safely be regenerated | Durable, versioned state |
 | Presentation | Maps, summaries and chat responses | Derived views, never authority |
 
-## The three information layers
+## Three kinds of information
 
 <div class="grid cards" markdown>
 
@@ -40,13 +58,17 @@ A generated descriptor is not the same thing as a saved player change. A map or 
 
 ## How an action becomes game state
 
-1. **Receive intent** — identify the actor and requested action.
-2. **Resolve context** — find the current location, target and relevant state.
-3. **Validate** — check permissions, prerequisites, quantities and limits.
-4. **Calculate** — prepare the complete proposed result without partial mutation.
-5. **Commit** — apply the transition atomically.
-6. **Persist** — save durable success before acknowledging it.
-7. **Respond** — return a structured outcome any client can present.
+<div class="process-flow action-flow" markdown>
+
+<div class="process-step"><span class="step-index">01</span><strong>Receive intent</strong><p>Identify the actor and requested action.</p></div>
+<div class="process-step"><span class="step-index">02</span><strong>Resolve context</strong><p>Find the location, target and relevant state.</p></div>
+<div class="process-step"><span class="step-index">03</span><strong>Validate</strong><p>Check permissions, prerequisites, quantities and limits.</p></div>
+<div class="process-step"><span class="step-index">04</span><strong>Calculate</strong><p>Prepare the complete proposed result without mutation.</p></div>
+<div class="process-step"><span class="step-index">05</span><strong>Commit</strong><p>Apply the transition atomically.</p></div>
+<div class="process-step"><span class="step-index">06</span><strong>Persist</strong><p>Save durable success before acknowledging it.</p></div>
+<div class="process-step"><span class="step-index">07</span><strong>Respond</strong><p>Return a structured outcome any client can present.</p></div>
+
+</div>
 
 !!! success "Core invariant"
     A failed action must leave no partial changes. Retrying a successful critical request must not apply it a second time.

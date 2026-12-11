@@ -96,4 +96,5 @@ nav:
       - Developer reference:
           - Getting started: development/getting-started.md
           - Documentation rules: development/documentation.md
+          - Design review: development/design-review.md
       - Decisions: decisions/index.md

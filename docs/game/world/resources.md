@@ -4,25 +4,25 @@
 
 <div class="status status--partial">Partial gathering foundation</div>
 
-## How gathering works
+## The gathering transaction
 
-| Step | What happens |
-|---|---|
-| 1. Find | A resource deposit exists at a world location or site. |
-| 2. Gather | The character requests a quantity from that deposit. |
-| 3. Check | The system checks the available reserve and inventory capacity. |
-| 4. Reward | The matching item is added to the inventory. |
-| 5. Deplete | The deposit's remaining quantity is reduced. |
+<div class="process-flow resource-flow" markdown>
+<div class="process-step"><span class="step-index">01</span><strong>Find a deposit</strong><p>Locate a resource at a world position or supported site.</p></div>
+<div class="process-step"><span class="step-index">02</span><strong>Request a quantity</strong><p>The character asks to gather a specific amount.</p></div>
+<div class="process-step"><span class="step-index">03</span><strong>Check both limits</strong><p>Validate the available reserve and inventory capacity.</p></div>
+<div class="process-step"><span class="step-index">04</span><strong>Apply the reward</strong><p>Add the matching item to the character's inventory.</p></div>
+<div class="process-step"><span class="step-index">05</span><strong>Reduce the deposit</strong><p>Consume the same quantity from the finite reserve.</p></div>
+</div>
+
+!!! success "One complete result"
+    The reward and deposit reduction succeed together. If the character cannot carry the reward, the deposit is not consumed. A failed attempt must not leave a partial result.
+
+Some deposits belong to particular world sites. A character must be at the appropriate site to gather from those deposits.
 
 <figure markdown="span">
   ![Stylized ChatCraft landscape](../../assets/images/game-world.svg){ width="520" height="300" }
   <figcaption>Illustrative world artwork placeholder; resource locations and distributions are not shown.</figcaption>
 </figure>
-
-!!! success "No partial gathering"
-    A successful action adds the reward and reduces the deposit together. If the character cannot carry the reward, the deposit is not consumed.
-
-Some deposits belong to particular world sites. A character must be at the appropriate site to gather from those deposits.
 
 ## What is not finalized
 
