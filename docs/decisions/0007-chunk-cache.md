@@ -17,10 +17,16 @@ least-recently-used eviction, shared per-chunk handles, and explicit dirty
 tracking. Outstanding handles pin entries. Dirty entries cannot be evicted
 until the application confirms persistence and marks them clean.
 
-If protected entries prevent the budget from being met, the cache reports the
+Newly inserted entries are protected during their insertion pass. If older
+protected entries prevent the budget from being met, the cache reports the
 over-budget condition instead of discarding data. The cache does not perform
 persistence, asynchronous loading, or duplicate-load suppression. Callers
 refresh byte accounting after edits that change vector capacities.
+
+The initial LRU implementation scans the map for an eligible victim. Keep
+this simple until workload benchmarks demonstrate that eviction lookup is a
+bottleneck. A repeatable cache workload example provides fill, hit, and
+eviction measurements.
 
 ## Consequences
 

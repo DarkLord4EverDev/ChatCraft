@@ -41,6 +41,7 @@ Install a current stable Rust toolchain with rustfmt and clippy, then run:
 Run the local procedural-generation benchmarks with:
 
     cargo run --release -p engine --example noise_sampling
+    cargo run --release -p engine --example cache_workload
 
 Benchmark results depend on the machine and toolchain. Record both when comparing implementations; do not treat one machine's results as universal.
 
