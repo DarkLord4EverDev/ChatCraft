@@ -460,7 +460,9 @@ mod tests {
     #[test]
     fn biome_contours_are_cropped_from_a_halo_and_have_stable_dimensions() {
         let renderer = BiomeRenderer::new(WorldSeed::new(42)).unwrap();
-        let map = renderer.generate(TileCoord::new(-1, -1), 66, 66, 1).unwrap();
+        let map = renderer
+            .generate(TileCoord::new(-1, -1), 66, 66, 1)
+            .unwrap();
         let first = map.encode_png_region_with_contours(1, 1, 64, 64).unwrap();
         let second = map.encode_png_region_with_contours(1, 1, 64, 64).unwrap();
         assert_eq!(first, second);
