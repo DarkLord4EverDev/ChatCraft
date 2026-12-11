@@ -167,8 +167,8 @@ impl Chunk {
                 self.overrides.remove(position);
             }
             Ok(position) => self.overrides[position].tile = tile,
-            Err(_) if tile != base_tile => {
-                self.overrides.insert(position_for(index, &self.overrides), TileOverride { index, tile });
+            Err(position) if tile != base_tile => {
+                self.overrides.insert(position, TileOverride { index, tile });
             }
             Err(_) => {}
         }
@@ -195,12 +195,6 @@ impl Chunk {
     pub fn packed_word_count(&self) -> usize {
         self.packed_indices.len()
     }
-}
-
-fn position_for(index: u16, overrides: &[TileOverride]) -> usize {
-    overrides
-        .binary_search_by_key(&index, |entry| entry.index)
-        .unwrap_or_else(|position| position)
 }
 
 fn bits_required(palette_len: usize) -> u8 {
