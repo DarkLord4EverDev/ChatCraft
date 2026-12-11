@@ -12,6 +12,21 @@ use std::fmt;
 const SITE_RESOURCE_STREAM: u64 = 0x5349_5445_5253_4F55;
 const DEPOSIT_COUNT_DOMAIN: u64 = 0x4445_504F_5349_5443;
 const DEPOSIT_UNITS_DOMAIN: u64 = 0x4445_504F_5349_5455;
+const MAX_DEPOSITS_PER_RULE: u32 = 4_096;
+
+/// Stable resource-kind identifiers used by the standard site resource catalog.
+pub mod resource_kinds {
+    use crate::world::ResourceKindId;
+
+    pub const FISH: ResourceKindId = ResourceKindId::new(1);
+    pub const IRON_ORE: ResourceKindId = ResourceKindId::new(2);
+    pub const COAL: ResourceKindId = ResourceKindId::new(3);
+    pub const COPPER_ORE: ResourceKindId = ResourceKindId::new(4);
+    pub const GAME_MEAT: ResourceKindId = ResourceKindId::new(5);
+    pub const HERB: ResourceKindId = ResourceKindId::new(6);
+    pub const SALVAGE: ResourceKindId = ResourceKindId::new(7);
+    pub const RELIC: ResourceKindId = ResourceKindId::new(8);
+}
 
 /// Rule for one resource kind available at a particular site kind.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -37,6 +52,7 @@ impl SiteResourceRule {
     ) -> Result<Self, SiteResourceCatalogError> {
         if min_deposits == 0
             || min_deposits > max_deposits
+            || max_deposits > MAX_DEPOSITS_PER_RULE
             || min_units == 0
             || min_units > max_units
             || yield_per_unit == 0
@@ -109,20 +125,21 @@ impl SiteResourceCatalog {
     /// Starting site/resource associations. Item IDs remain application-owned.
     #[must_use]
     pub fn standard() -> Self {
+        use resource_kinds::{COAL, COPPER_ORE, FISH, GAME_MEAT, HERB, IRON_ORE, RELIC, SALVAGE};
         use SiteKind::{
             AncientGrove, FishingGround, HuntingGround, Mineshaft, Oasis, OceanMonument, Shipwreck,
         };
 
         let rules = vec![
-            resource_rule(FishingGround, ResourceKindId::new(1), 3, 6, 3, 8, 1),
-            resource_rule(Mineshaft, ResourceKindId::new(2), 2, 5, 4, 12, 1),
-            resource_rule(Mineshaft, ResourceKindId::new(3), 1, 3, 4, 10, 1),
-            resource_rule(Mineshaft, ResourceKindId::new(4), 1, 2, 2, 8, 1),
-            resource_rule(HuntingGround, ResourceKindId::new(5), 1, 3, 1, 4, 1),
-            resource_rule(AncientGrove, ResourceKindId::new(6), 1, 3, 2, 5, 1),
-            resource_rule(Oasis, ResourceKindId::new(6), 1, 2, 1, 3, 1),
-            resource_rule(Shipwreck, ResourceKindId::new(7), 1, 4, 1, 5, 1),
-            resource_rule(OceanMonument, ResourceKindId::new(8), 1, 2, 1, 2, 1),
+            resource_rule(FishingGround, FISH, 3, 6, 3, 8, 1),
+            resource_rule(Mineshaft, IRON_ORE, 2, 5, 4, 12, 1),
+            resource_rule(Mineshaft, COAL, 1, 3, 4, 10, 1),
+            resource_rule(Mineshaft, COPPER_ORE, 1, 2, 2, 8, 1),
+            resource_rule(HuntingGround, GAME_MEAT, 1, 3, 1, 4, 1),
+            resource_rule(AncientGrove, HERB, 1, 3, 2, 5, 1),
+            resource_rule(Oasis, HERB, 1, 2, 1, 3, 1),
+            resource_rule(Shipwreck, SALVAGE, 1, 4, 1, 5, 1),
+            resource_rule(OceanMonument, RELIC, 1, 2, 1, 2, 1),
         ];
         Self::new(rules).expect("built-in site resource catalog is valid")
     }
