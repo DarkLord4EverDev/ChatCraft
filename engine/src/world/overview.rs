@@ -96,14 +96,15 @@ impl Error for WorldContentOverviewError {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::world::generator::Biome;
     use crate::world::{
-        SiteCatalog, SiteCandidate, SiteEnvironment, SiteGenerator, TileCoord, WaterFeature,
+        SiteCandidate, SiteCatalog, SiteEnvironment, SiteGenerator, TileCoord, WaterFeature,
         WorldSeed,
     };
-    use crate::world::generator::Biome;
 
     fn world() -> WorldOverview {
-        let generator = SiteGenerator::new(WorldSeed::new(42), SiteCatalog::new(Vec::new()).unwrap());
+        let generator =
+            SiteGenerator::new(WorldSeed::new(42), SiteCatalog::new(Vec::new()).unwrap());
         generator
             .generate_overview(
                 ChunkCoord::new(-1, 2),
@@ -154,7 +155,10 @@ mod tests {
             overview.structures()[0].kind(),
             super::super::StructureKind::Watchtower
         );
-        assert_eq!(overview.structures()[0].position(), TileCoord::new(-64, 128));
+        assert_eq!(
+            overview.structures()[0].position(),
+            TileCoord::new(-64, 128)
+        );
     }
 
     #[test]
