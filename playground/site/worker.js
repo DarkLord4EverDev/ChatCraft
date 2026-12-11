@@ -25,6 +25,8 @@ self.addEventListener("message", (event) => {
       seed: request.seed,
       x: request.x,
       y: request.y,
+      width: request.width,
+      height: request.height,
       elapsedMs: performance.now() - startedAt,
       png: buffer,
     }, [buffer]);
