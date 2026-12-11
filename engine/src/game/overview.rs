@@ -221,6 +221,33 @@ mod tests {
             .unwrap()
     }
 
+    fn unrelated_site_id() -> WorldSiteId {
+        let rule = SiteRule::new(
+            SiteKind::FishingGround,
+            SiteCategory::Natural,
+            vec![Biome::Forest],
+            WaterFeature::River,
+            1_000_000,
+            1,
+            vec![SiteActivity::Fish],
+        )
+        .unwrap();
+        let generator = SiteGenerator::new(
+            WorldSeed::new(56),
+            SiteCatalog::new(vec![rule]).unwrap(),
+        );
+        generator
+            .generate_chunk(
+                ChunkCoord::new(0, 0),
+                &[SiteCandidate::new(
+                    TileCoord::new(4, 7),
+                    SiteEnvironment::new(Biome::Forest, WaterFeature::River),
+                )],
+            )
+            .unwrap()[0]
+            .id()
+    }
+
     fn resources(site: WorldSiteId, id: u64, item: ItemId, units: u32) -> SiteResources {
         SiteResources::new(
             site,
@@ -265,7 +292,7 @@ mod tests {
     fn rejects_resource_state_for_a_site_outside_the_chunk_overview() {
         let world = world_overview();
         let outside = resources(
-            WorldSiteId::new_for_test_placeholder(),
+            unrelated_site_id(),
             3,
             FISH,
             4,
