@@ -1,10 +1,8 @@
 //! Multi-scale terrain fields and chunk generation.
 
-use crate::noise::{
-    FastNoiseField, Noise2D, NoiseAlgorithm, NoiseConfig, NoiseConfigError,
-};
+use crate::noise::{FastNoiseField, Noise2D, NoiseAlgorithm, NoiseConfig, NoiseConfigError};
 use crate::random::mix64;
-use chatcraft_core::{ChunkCoord, LocalTileCoord, TileCoord, WorldSeed, CHUNK_SIZE};
+use chatcraft_core::{CHUNK_SIZE, ChunkCoord, LocalTileCoord, TileCoord, WorldSeed};
 use std::error::Error;
 use std::fmt;
 
@@ -45,8 +43,7 @@ impl GeneratedChunk {
     /// Returns the sample at a chunk-local coordinate.
     #[must_use]
     pub fn get(&self, local: LocalTileCoord) -> &TerrainSample {
-        let index =
-            usize::from(local.y()) * CHUNK_SIZE as usize + usize::from(local.x());
+        let index = usize::from(local.y()) * CHUNK_SIZE as usize + usize::from(local.x());
         &self.samples[index]
     }
 }
@@ -112,9 +109,7 @@ impl TerrainGenerator {
     /// must be considered when defining world-size limits.
     #[must_use]
     pub fn sample(&self, coord: TileCoord) -> TerrainSample {
-        let continentalness = self
-            .continentalness
-            .sample(coord.x as f64, coord.y as f64);
+        let continentalness = self.continentalness.sample(coord.x as f64, coord.y as f64);
         let detail = self.detail.sample(coord.x as f64, coord.y as f64);
         let elevation = (continentalness * 0.78 + detail * 0.22).clamp(-1.0, 1.0);
 
