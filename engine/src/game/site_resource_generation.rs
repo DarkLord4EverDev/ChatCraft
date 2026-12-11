@@ -9,7 +9,10 @@ use crate::world::{ResourceKindId, SiteKind, WorldSite};
 use std::error::Error;
 use std::fmt;
 
-/// Changes when deterministic site resource generation rules or hashing change.\npub const SITE_RESOURCE_GENERATOR_VERSION: u32 = 1;\n\nconst SITE_RESOURCE_STREAM: u64 = 0x5349_5445_5253_4F55;
+/// Changes when deterministic site resource generation rules or hashing change.
+pub const SITE_RESOURCE_GENERATOR_VERSION: u32 = 1;
+
+const SITE_RESOURCE_STREAM: u64 = 0x5349_5445_5253_4F55;
 const DEPOSIT_COUNT_DOMAIN: u64 = 0x4445_504F_5349_5443;
 const DEPOSIT_UNITS_DOMAIN: u64 = 0x4445_504F_5349_5455;
 const MAX_DEPOSITS_PER_RULE: u32 = 4_096;
