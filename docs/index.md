@@ -4,6 +4,8 @@ The technical reference for **ChatCraft**, a persistent multiplayer sandbox RPG 
 
 This wiki documents what exists, why it is designed that way, what remains incomplete, and how planned systems fit together. It is version-controlled in this repository and reviewed with code.
 
+For player-facing information, see the [Game Wiki](game/index.md).
+
 ## Start here
 
 - [Current status](status.md) — implemented foundations and known limitations.
