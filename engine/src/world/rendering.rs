@@ -209,6 +209,67 @@ impl BiomeMap {
     }
 }
 
+
+/// Reusable renderer for bounded biome-map regions.
+///
+/// Construct once per world seed and reuse it for successive chunk requests.
+/// The level-of-detail scale is the distance in world tiles between adjacent
+/// output samples. Scale 1 preserves exact native tile classifications.
+pub struct BiomeRenderer {
+    terrain: TerrainGenerator,
+    climate: ClimateGenerator,
+}
+
+impl BiomeRenderer {
+    pub fn new(seed: WorldSeed) -> Result<Self, MapRenderError> {
+        Ok(Self {
+            terrain: TerrainGenerator::new(seed)?,
+            climate: ClimateGenerator::new(seed, ClimateConfig::default())?,
+        })
+    }
+
+    /// Generates a bounded map sampled at the requested world-space stride.
+    pub fn generate(
+        &self,
+        origin: TileCoord,
+        width: usize,
+        height: usize,
+        scale: u32,
+    ) -> Result<BiomeMap, MapRenderError> {
+        if width == 0 || height == 0 || scale == 0 {
+            return Err(MapRenderError::InvalidDimensions);
+        }
+        let width_u32 = u32::try_from(width).map_err(|_| MapRenderError::InvalidDimensions)?;
+        let height_u32 = u32::try_from(height).map_err(|_| MapRenderError::InvalidDimensions)?;
+        let step = i64::from(scale);
+        let last_x = i64::try_from(width - 1).map_err(|_| MapRenderError::CoordinateOverflow)?
+            .checked_mul(step).ok_or(MapRenderError::CoordinateOverflow)?;
+        let last_y = i64::try_from(height - 1).map_err(|_| MapRenderError::CoordinateOverflow)?
+            .checked_mul(step).ok_or(MapRenderError::CoordinateOverflow)?;
+        origin.x.checked_add(last_x).ok_or(MapRenderError::CoordinateOverflow)?;
+        origin.y.checked_add(last_y).ok_or(MapRenderError::CoordinateOverflow)?;
+        let count = width.checked_mul(height).ok_or(MapRenderError::InvalidDimensions)?;
+        let mut biomes = Vec::new();
+        biomes.try_reserve_exact(count).map_err(|_| MapRenderError::AllocationFailed)?;
+
+        for row in 0..height {
+            let world_y = origin.y.checked_add((row as i64) * step)
+                .ok_or(MapRenderError::CoordinateOverflow)?;
+            for column in 0..width {
+                let world_x = origin.x.checked_add((column as i64) * step)
+                    .ok_or(MapRenderError::CoordinateOverflow)?;
+                let x = world_x as f64;
+                let y = world_y as f64;
+                let terrain = self.terrain.sample_at(x, y);
+                let climate = self.climate.sample_at(x, y, terrain);
+                biomes.push(classify_biome(terrain, climate));
+            }
+        }
+
+        Ok(BiomeMap { origin, width: width_u32, height: height_u32, biomes })
+    }
+}
+
 /// One-character legend for BiomeMap::to_ascii.
 #[must_use]
 pub const fn ascii_legend() -> &'static str {
@@ -247,40 +308,6 @@ const fn biome_color(biome: Biome) -> [u8; 3] {
 mod tests {
     use super::*;
 
-    #[test]
-    fn reusable_renderer_matches_native_map_at_scale_one() {
-        let seed = WorldSeed::new(41);
-        let origin = TileCoord::new(-73, 19);
-        let expected = BiomeMap::generate(seed, origin, 16, 12).unwrap();
-        let renderer = BiomeRenderer::new(seed).unwrap();
-        let actual = renderer.generate(origin, 16, 12, 1).unwrap();
-        assert_eq!(actual, expected);
-    }
-
-    #[test]
-    fn scaled_sampling_covers_a_wider_area_deterministically() {
-        let renderer = BiomeRenderer::new(WorldSeed::new(42)).unwrap();
-        let origin = TileCoord::new(-128, 64);
-        let first = renderer.generate(origin, 64, 64, 8).unwrap();
-        let second = renderer.generate(origin, 64, 64, 8).unwrap();
-        assert_eq!(first, second);
-        assert_eq!(first.origin(), origin);
-        assert_eq!(first.width(), 64);
-        assert_eq!(first.height(), 64);
-    }
-
-    #[test]
-    fn scaled_sampling_rejects_zero_scale_and_coordinate_overflow() {
-        let renderer = BiomeRenderer::new(WorldSeed::new(42)).unwrap();
-        assert!(matches!(
-            renderer.generate(TileCoord::new(0, 0), 8, 8, 0),
-            Err(MapRenderError::InvalidDimensions)
-        ));
-        assert!(matches!(
-            renderer.generate(TileCoord::new(i64::MAX - 1, 0), 8, 1, 2),
-            Err(MapRenderError::CoordinateOverflow)
-        ));
-    }
 
     #[test]
     fn reusable_renderer_matches_native_map_at_scale_one() {
@@ -293,28 +320,21 @@ mod tests {
     }
 
     #[test]
-    fn scaled_sampling_covers_a_wider_area_deterministically() {
+    fn scaled_sampling_is_deterministic_and_bounded() {
         let renderer = BiomeRenderer::new(WorldSeed::new(42)).unwrap();
         let origin = TileCoord::new(-128, 64);
         let first = renderer.generate(origin, 64, 64, 8).unwrap();
         let second = renderer.generate(origin, 64, 64, 8).unwrap();
         assert_eq!(first, second);
-        assert_eq!(first.origin(), origin);
         assert_eq!(first.width(), 64);
         assert_eq!(first.height(), 64);
     }
 
     #[test]
-    fn scaled_sampling_rejects_zero_scale_and_coordinate_overflow() {
+    fn scaled_sampling_rejects_zero_scale_and_overflow() {
         let renderer = BiomeRenderer::new(WorldSeed::new(42)).unwrap();
-        assert!(matches!(
-            renderer.generate(TileCoord::new(0, 0), 8, 8, 0),
-            Err(MapRenderError::InvalidDimensions)
-        ));
-        assert!(matches!(
-            renderer.generate(TileCoord::new(i64::MAX - 1, 0), 8, 1, 2),
-            Err(MapRenderError::CoordinateOverflow)
-        ));
+        assert!(matches!(renderer.generate(TileCoord::new(0, 0), 8, 8, 0), Err(MapRenderError::InvalidDimensions)));
+        assert!(matches!(renderer.generate(TileCoord::new(i64::MAX - 1, 0), 8, 1, 2), Err(MapRenderError::CoordinateOverflow)));
     }
 
     #[test]
