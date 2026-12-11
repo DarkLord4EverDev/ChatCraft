@@ -17,6 +17,7 @@ The initial implementation includes:
 - Independent climate fields for temperature and moisture.
 - A first-pass biome classifier for ocean, beach, desert, grassland, forest,
   taiga, tundra, swamp, and mountain.
+- A grid-based D8 drainage solver with deterministic flow accumulation.
 - A local benchmark executable for 64x64 and 256x256 sampling workloads.
 
 ## Climate and biome model (initial)
@@ -38,6 +39,22 @@ field has not been calibrated to a global sea level, so ocean and beach
 thresholds are placeholders rather than a finalized coastline model. The
 classifier is kept separate from sampling so thresholds can be tuned without
 changing terrain or climate fields.
+
+## Drainage model (initial)
+
+The drainage solver accepts a row-major rectangular elevation grid and routes
+each cell to its steepest strictly lower neighbor among the eight surrounding
+cells (D8). Equal-height neighbors are not connected, so the graph is acyclic.
+Flow accumulation counts upstream cells, including the receiving cell, and is
+computed in descending elevation order. A river mask is derived from an
+inclusive flow-accumulation threshold.
+
+This is a local grid primitive, not yet a complete world hydrology system.
+Local depressions remain sinks; depression filling/breaching, lakes, rainfall,
+infiltration, river width, and cross-region continuity are not implemented.
+Callers must choose a grid resolution and provide adequate neighboring context
+(typically a halo) before stitching drainage across chunk or region boundaries.
+River thresholds must be calibrated to the selected grid scale.
 
 ## Determinism contract
 
@@ -74,7 +91,6 @@ thresholds to ordinary pull-request CI.
 
 ## Not implemented yet
 
-- Hydrology, drainage, flow accumulation, and rivers.
 - Calibrated coast shaping, erosion, and caves.
 - Resource and structure placement.
 - Chunk caching, region persistence, or rendering.
