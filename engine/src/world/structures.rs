@@ -216,8 +216,7 @@ impl StructureCatalog {
                 Dry,
                 1_500,
                 10,
-                24,
-                24,
+                footprint(24, 24),
             ),
             rule(
                 Hamlet,
@@ -226,8 +225,7 @@ impl StructureCatalog {
                 Dry,
                 3_500,
                 8,
-                16,
-                16,
+                footprint(16, 16),
             ),
             rule(
                 Farmstead,
@@ -236,8 +234,7 @@ impl StructureCatalog {
                 Dry,
                 12_000,
                 5,
-                12,
-                12,
+                footprint(12, 12),
             ),
             rule(
                 Ranch,
@@ -246,8 +243,7 @@ impl StructureCatalog {
                 Dry,
                 8_000,
                 5,
-                16,
-                16,
+                footprint(16, 16),
             ),
             rule(
                 LumberCamp,
@@ -256,8 +252,7 @@ impl StructureCatalog {
                 Dry,
                 5_000,
                 12,
-                16,
-                16,
+                footprint(16, 16),
             ),
             rule(
                 RangerOutpost,
@@ -266,8 +261,7 @@ impl StructureCatalog {
                 Dry,
                 3_000,
                 12,
-                12,
-                12,
+                footprint(12, 12),
             ),
             rule(MiningCamp, Industry, vec![Mountain], Dry, 7_000, 12, 18, 18),
             rule(Quarry, Industry, vec![Mountain], Dry, 5_000, 10, 20, 16),
@@ -278,8 +272,7 @@ impl StructureCatalog {
                 Dry,
                 500,
                 40,
-                28,
-                28,
+                footprint(28, 28),
             ),
             rule(
                 Watchtower,
@@ -288,8 +281,7 @@ impl StructureCatalog {
                 Dry,
                 2_000,
                 15,
-                8,
-                8,
+                footprint(8, 8),
             ),
             rule(DesertTemple, Landmark, vec![Desert], Dry, 1_200, 35, 20, 20),
             rule(
@@ -299,8 +291,7 @@ impl StructureCatalog {
                 Lake,
                 5_000,
                 20,
-                18,
-                18,
+                footprint(18, 18),
             ),
             rule(SwampHut, Wilderness, vec![Swamp], Dry, 3_000, 20, 8, 8),
             rule(
@@ -310,8 +301,7 @@ impl StructureCatalog {
                 Dry,
                 2_500,
                 24,
-                16,
-                16,
+                footprint(16, 16),
             ),
             rule(
                 DungeonEntrance,
@@ -320,8 +310,7 @@ impl StructureCatalog {
                 Dry,
                 900,
                 45,
-                10,
-                10,
+                footprint(10, 10),
             ),
             rule(
                 CaveEntrance,
@@ -330,8 +319,7 @@ impl StructureCatalog {
                 Dry,
                 9_000,
                 14,
-                6,
-                6,
+                footprint(6, 6),
             ),
             rule(
                 AncientGroveShrine,
@@ -340,8 +328,7 @@ impl StructureCatalog {
                 Dry,
                 900,
                 30,
-                12,
-                12,
+                footprint(12, 12),
             ),
             rule(
                 OceanMonument,
@@ -350,8 +337,7 @@ impl StructureCatalog {
                 DeepOcean,
                 350,
                 50,
-                28,
-                28,
+                footprint(28, 28),
             ),
             rule(
                 Shipwreck,
@@ -360,8 +346,7 @@ impl StructureCatalog {
                 DeepOcean,
                 2_000,
                 35,
-                12,
-                18,
+                footprint(12, 18),
             ),
             rule(
                 UnderwaterRuins,
@@ -370,8 +355,7 @@ impl StructureCatalog {
                 ShallowOcean,
                 1_500,
                 30,
-                12,
-                12,
+                footprint(12, 12),
             ),
             rule(
                 Harbor,
@@ -380,8 +364,7 @@ impl StructureCatalog {
                 ShallowOcean,
                 6_000,
                 25,
-                24,
-                16,
+                footprint(24, 16),
             ),
             rule(
                 Lighthouse,
@@ -390,8 +373,7 @@ impl StructureCatalog {
                 ShallowOcean,
                 1_500,
                 30,
-                8,
-                8,
+                footprint(8, 8),
             ),
             rule(
                 FishingVillage,
@@ -400,8 +382,7 @@ impl StructureCatalog {
                 River,
                 4_000,
                 22,
-                18,
-                18,
+                footprint(18, 18),
             ),
             rule(
                 RiverFishingCamp,
@@ -410,8 +391,7 @@ impl StructureCatalog {
                 River,
                 18_000,
                 12,
-                10,
-                10,
+                footprint(10, 10),
             ),
             rule(
                 RiverDock,
@@ -420,8 +400,7 @@ impl StructureCatalog {
                 River,
                 8_000,
                 15,
-                8,
-                12,
+                footprint(8, 12),
             ),
             rule(
                 Bridge,
@@ -430,8 +409,7 @@ impl StructureCatalog {
                 River,
                 5_000,
                 18,
-                12,
-                6,
+                footprint(12, 6),
             ),
         ];
         Self::new(rules).expect("built-in structure catalogue is valid")
@@ -450,19 +428,14 @@ fn rule(
     water: WaterFeature,
     density: u32,
     priority: u8,
-    width: u8,
-    height: u8,
+    footprint: StructureFootprint,
 ) -> StructureRule {
-    StructureRule::new(
-        kind,
-        category,
-        biomes,
-        water,
-        density,
-        priority,
-        StructureFootprint::new(width, height).expect("built-in footprint is valid"),
-    )
-    .expect("built-in structure rule is valid")
+    StructureRule::new(kind, category, biomes, water, density, priority, footprint)
+        .expect("built-in structure rule is valid")
+}
+
+fn footprint(width: u8, height: u8) -> StructureFootprint {
+    StructureFootprint::new(width, height).expect("built-in footprint is valid")
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
