@@ -2,10 +2,10 @@
 //!
 //! World fields and content generators are retained per seed across worker jobs.
 
+use engine::world::generator::Biome;
+use engine::world::{
     BiomeRenderer, ChunkCoord, SiteCandidateGenerator, SiteCatalog, SiteGenerator,
     StructureCatalog, StructureGenerator, TileCoord, WorldContentOverview, WorldSeed,
-    BiomeRenderer, ChunkCoord, SiteCandidateGenerator, SiteCatalog, SiteGenerator, StructureCatalog,
-    StructureGenerator, TileCoord, WorldContentOverview, WorldSeed,
 };
 use wasm_bindgen::prelude::*;
 
