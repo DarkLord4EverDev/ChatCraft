@@ -2,8 +2,8 @@
 
 ## Current implementation
 
-The `engine::world::generator` module owns procedural algorithms. Shared world
-identity and coordinates live in `engine::world`.
+The engine::world::generator module owns procedural algorithms. Shared world
+identity and coordinates live in engine::world.
 
 The initial implementation includes:
 
@@ -19,28 +19,33 @@ The initial implementation includes:
   taiga, tundra, swamp, and mountain.
 - A grid-based D8 drainage solver with deterministic flow accumulation.
 - Deterministic, chunk-local resource placement with stable spawn descriptors.
+- A gameplay-side resource chunk that resolves spawn descriptors into mutable
+  gatherable nodes without modifying generated terrain.
 
-## Resource placement (initial)
+## Resource placement and runtime state
 
-`engine::world::resources` generates immutable resource-spawn descriptors
-from the world seed, absolute tile coordinates, resource kind, placement
-configuration, and `RESOURCE_PLACEMENT_VERSION`. Each tile/resource pair is
+engine::world::resources generates immutable resource-spawn descriptors from
+the world seed, absolute tile coordinates, resource kind, placement
+configuration, and RESOURCE_PLACEMENT_VERSION. Each tile/resource pair is
 hashed independently, so placement is independent of chunk request order and
 does not consume or perturb the random streams used by terrain or climate.
 
-A `ResourceKindId` is deliberately separate from gameplay `ItemId`. The
-application/content layer maps resource kinds to item definitions and creates
-mutable gameplay `ResourceNode` values from spawn descriptors. Spawn IDs are
-stable for a fixed seed, position, kind, and placement version; depletion or
-other player changes must be stored separately and must not mutate generated
-chunk data.
+ResourceKindId is deliberately separate from gameplay ItemId. The gameplay
+ResourceItemMap explicitly maps kinds to item identifiers. game::ResourceChunk
+turns generated descriptors into runtime ResourceNode values and supports
+tile-and-kind lookup and gathering. Depletion belongs to this loaded runtime
+chunk, not the procedural generator or base terrain data.
+
+The application owns chunk-state caching and must keep a loaded ResourceChunk
+alive while it is interactive. Reconstructing it from the generator resets
+depletion, so a future persistence layer must restore saved depletion state
+before exposing a reloaded chunk. The current implementation does not provide
+persistence, regeneration, or cross-version migration.
 
 Rules currently provide a per-million placement density, inclusive deposit
-unit bounds, and a fixed yield per gathered unit. This first pass does not
-condition placement on elevation, biome, cave topology, or structures. It also
-does not implement depletion persistence, regeneration, resource clustering,
-or cross-version migration. Density and quantities are configuration inputs,
-not balanced game content.
+unit bounds, and a fixed yield per gathered unit. Placement is not yet
+conditioned on elevation, biome, cave topology, or structures. Density and
+quantities are configuration inputs, not balanced game content.
 
 ## Climate and biome model (initial)
 
