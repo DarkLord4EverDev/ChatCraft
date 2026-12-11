@@ -386,6 +386,7 @@ mod tests {
             ResourceChunk::generate(&generator(), ChunkCoord::new(0, 0), &item_map()).unwrap();
         let position = TileCoord::new(0, 0);
         let mut character = character();
+        character.set_position(position);
 
         chunk
             .gather_at(&mut character, &catalog(), position, ORE_KIND, 3, InteractionRange::new(0))

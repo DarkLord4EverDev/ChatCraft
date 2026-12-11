@@ -9,14 +9,10 @@ pub struct CharacterId(u64);
 
 impl CharacterId {
     #[must_use]
-    pub const fn new(value: u64) -> Self {
-        Self(value)
-    }
+    pub const fn new(value: u64) -> Self { Self(value) }
 
     #[must_use]
-    pub const fn value(self) -> u64 {
-        self.0
-    }
+    pub const fn value(self) -> u64 { self.0 }
 }
 
 /// Maximum tile distance allowed for a world interaction.
@@ -25,14 +21,10 @@ pub struct InteractionRange(u32);
 
 impl InteractionRange {
     #[must_use]
-    pub const fn new(radius_tiles: u32) -> Self {
-        Self(radius_tiles)
-    }
+    pub const fn new(radius_tiles: u32) -> Self { Self(radius_tiles) }
 
     #[must_use]
-    pub const fn radius_tiles(self) -> u32 {
-        self.0
-    }
+    pub const fn radius_tiles(self) -> u32 { self.0 }
 }
 
 /// A player character and the inventory and world position owned by that character.
@@ -50,27 +42,17 @@ pub struct Character {
 impl Character {
     #[must_use]
     pub const fn new(id: CharacterId, inventory: Inventory) -> Self {
-        Self {
-            id,
-            inventory,
-            position: None,
-        }
+        Self { id, inventory, position: None }
     }
 
     #[must_use]
-    pub const fn id(&self) -> CharacterId {
-        self.id
-    }
+    pub const fn id(&self) -> CharacterId { self.id }
 
     #[must_use]
-    pub const fn inventory(&self) -> &Inventory {
-        &self.inventory
-    }
+    pub const fn inventory(&self) -> &Inventory { &self.inventory }
 
     #[must_use]
-    pub const fn position(&self) -> Option<TileCoord> {
-        self.position
-    }
+    pub const fn position(&self) -> Option<TileCoord> { self.position }
 
     /// Places or moves the character to an absolute world tile coordinate.
     pub fn set_position(&mut self, position: TileCoord) {
@@ -88,21 +70,15 @@ impl Character {
     /// for any pair of representable world coordinates.
     #[must_use]
     pub fn can_reach(&self, target: TileCoord, range: InteractionRange) -> bool {
-        let Some(position) = self.position else {
-            return false;
-        };
+        let Some(position) = self.position else { return false; };
         let dx = (i128::from(position.x) - i128::from(target.x)).unsigned_abs();
         let dy = (i128::from(position.y) - i128::from(target.y)).unsigned_abs();
         let radius = u128::from(range.0);
-        if dx > radius || dy > radius {
-            return false;
-        }
+        if dx > radius || dy > radius { return false; }
         dx * dx + dy * dy <= radius * radius
     }
 
-    pub(crate) fn inventory_mut(&mut self) -> &mut Inventory {
-        &mut self.inventory
-    }
+    pub(crate) fn inventory_mut(&mut self) -> &mut Inventory { &mut self.inventory }
 }
 
 #[cfg(test)]
