@@ -184,9 +184,13 @@ function handleWorker({ data }) {
       sitesByChunk.set(overview.chunk.join(":"), overview.sites);
       while (sitesByChunk.size > 64) sitesByChunk.delete(sitesByChunk.keys().next().value);
       $("inspect-title").textContent = "Chunk (" + overview.chunk.join(", ") + ")";
-      $("inspect-description").textContent = overview.sites.length === 0
-        ? "No generated sites in this chunk. This is a deterministic result, not missing map data."
-        : overview.sites.map(site => site.kind + " · " + site.category + " · (" + site.x + ", " + site.y + ") · " + site.activities.join(", ")).join(" | ");
+      const biomeSummary = Object.entries(overview.biomes)
+        .map(([biome, count]) => biome + " " + count)
+        .join(" · ");
+      const siteSummary = overview.sites.length === 0
+        ? "No generated sites"
+        : overview.sites.map(site => site.kind + " · (" + site.x + ", " + site.y + ") · " + site.activities.join(", ")).join(" | ");
+      $("inspect-description").textContent = "Biomes: " + biomeSummary + ". Sites: " + siteSummary + ".";
       markDirty();
     } catch (error) { $("inspect-description").textContent = "Could not read chunk overview: " + error.message; }
     return;

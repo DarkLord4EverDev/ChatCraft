@@ -2,6 +2,7 @@
 //!
 //! World fields and site generators are retained per seed across worker jobs.
 
+use engine::world::generator::Biome;
 use engine::world::{
     BiomeRenderer, ChunkCoord, SiteCandidateGenerator, SiteCatalog, SiteGenerator, TileCoord,
     WorldSeed,
@@ -50,6 +51,31 @@ impl WorldRenderer {
     /// Return the deterministic site list for one native world chunk.
     pub fn inspect_chunk(&self, chunk_x: i64, chunk_y: i64) -> Result<String, JsValue> {
         let coord = ChunkCoord::new(chunk_x, chunk_y);
+        let origin = coord
+            .origin()
+            .ok_or_else(|| JsValue::from_str("chunk coordinate exceeds the world bounds"))?;
+        let biome_map = self
+            .renderer
+            .generate(origin, 64, 64, 1)
+            .map_err(|error| JsValue::from_str(&error.to_string()))?;
+        let biome_types = [
+            Biome::Ocean,
+            Biome::Beach,
+            Biome::Desert,
+            Biome::Grassland,
+            Biome::Forest,
+            Biome::Taiga,
+            Biome::Tundra,
+            Biome::Swamp,
+            Biome::Mountain,
+        ];
+        let mut biome_counts = Vec::new();
+        for biome in biome_types {
+            let count = biome_map.biomes().iter().filter(|value| **value == biome).count();
+            if count > 0 {
+                biome_counts.push((format!("{biome:?}"), count));
+            }
+        }
         let candidates = self
             .site_candidates
             .generate_chunk(coord)
@@ -58,7 +84,14 @@ impl WorldRenderer {
             .site_generator
             .generate_chunk(coord, &candidates)
             .map_err(|error| JsValue::from_str(&error.to_string()))?;
-        let mut output = format!("{{\"chunk\":[{},{}],\"sites\":[", chunk_x, chunk_y);
+        let mut output = format!("{{\"chunk\":[{},{}],\"biomes\":{{", chunk_x, chunk_y);
+        for (index, (biome, count)) in biome_counts.iter().enumerate() {
+            if index > 0 {
+                output.push(',');
+            }
+            output.push_str(&format!("\"{biome}\":{count}"));
+        }
+        output.push_str("},\"sites\":[");
         for (index, site) in sites.iter().enumerate() {
             if index > 0 {
                 output.push(',');
@@ -101,6 +134,7 @@ mod tests {
         let renderer = WorldRenderer::new(42).unwrap();
         let first = renderer.inspect_chunk(0, 0).unwrap();
         assert_eq!(first, renderer.inspect_chunk(0, 0).unwrap());
-        assert!(first.starts_with("{\"chunk\":[0,0],\"sites\":["));
+        assert!(first.starts_with("{\"chunk\":[0,0],\"biomes\":{"));
+        assert!(first.contains("\"sites\":["));
     }
 }
