@@ -56,7 +56,7 @@ jobs:
         run: cargo test --manifest-path playground/wasm/Cargo.toml --all-targets
 
       - name: Check browser module syntax
-        run: node --check playground/site/app.js
+        run: node --input-type=module --check < playground/site/app.js
 
       - name: Install matching wasm-bindgen CLI
         run: cargo install wasm-bindgen-cli --version 0.2.100 --locked
