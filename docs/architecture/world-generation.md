@@ -18,7 +18,29 @@ The initial implementation includes:
 - A first-pass biome classifier for ocean, beach, desert, grassland, forest,
   taiga, tundra, swamp, and mountain.
 - A grid-based D8 drainage solver with deterministic flow accumulation.
-- A local benchmark executable for 64x64 and 256x256 sampling workloads.
+- Deterministic, chunk-local resource placement with stable spawn descriptors.
+
+## Resource placement (initial)
+
+`engine::world::resources` generates immutable resource-spawn descriptors
+from the world seed, absolute tile coordinates, resource kind, placement
+configuration, and `RESOURCE_PLACEMENT_VERSION`. Each tile/resource pair is
+hashed independently, so placement is independent of chunk request order and
+does not consume or perturb the random streams used by terrain or climate.
+
+A `ResourceKindId` is deliberately separate from gameplay `ItemId`. The
+application/content layer maps resource kinds to item definitions and creates
+mutable gameplay `ResourceNode` values from spawn descriptors. Spawn IDs are
+stable for a fixed seed, position, kind, and placement version; depletion or
+other player changes must be stored separately and must not mutate generated
+chunk data.
+
+Rules currently provide a per-million placement density, inclusive deposit
+unit bounds, and a fixed yield per gathered unit. This first pass does not
+condition placement on elevation, biome, cave topology, or structures. It also
+does not implement depletion persistence, regeneration, resource clustering,
+or cross-version migration. Density and quantities are configuration inputs,
+not balanced game content.
 
 ## Climate and biome model (initial)
 
@@ -68,7 +90,7 @@ Do not use generated floating-point output as a durable compatibility contract
 until CI has tested the supported architectures and a versioning policy exists.
 
 Random stream IDs are stable constants owned by their subsystem. Adding random
-draws in one subsystem must not perturb another subsystem.
+draws in one subsystem must not perturb another subsystem's output.
 
 ## Coordinate precision
 
@@ -91,7 +113,7 @@ thresholds to ordinary pull-request CI.
 
 ## Not implemented yet
 
-- Calibrated coast shaping, erosion, and caves.
-- Resource and structure placement.
-- Chunk caching, region persistence, or rendering.
+- Terrain-conditioned resource placement, caves, and structures.
+- Calibrated coast shaping and erosion.
+- Durable region persistence or depletion overlays.
 - Cross-platform bitwise deterministic floating-point guarantees.
