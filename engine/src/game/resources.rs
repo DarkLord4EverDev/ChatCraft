@@ -163,9 +163,9 @@ impl Error for ResourceChunkError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Gather(error) => Some(error),
-            Self::ResourceNotFound { .. }
-            | Self::CharacterNotPlaced
-            | Self::OutOfRange { .. } => None,
+            Self::ResourceNotFound { .. } | Self::CharacterNotPlaced | Self::OutOfRange { .. } => {
+                None
+            }
         }
     }
 }
@@ -366,7 +366,14 @@ mod tests {
         let mut character = character();
 
         let outcome = chunk
-            .gather_at(&mut character, &catalog(), position, ORE_KIND, 2, InteractionRange::new(0))
+            .gather_at(
+                &mut character,
+                &catalog(),
+                position,
+                ORE_KIND,
+                2,
+                InteractionRange::new(0),
+            )
             .unwrap();
         assert_eq!(outcome.items_received(), 4);
         assert_eq!(outcome.remaining_units(), 1);
@@ -389,11 +396,25 @@ mod tests {
         character.set_position(position);
 
         chunk
-            .gather_at(&mut character, &catalog(), position, ORE_KIND, 3, InteractionRange::new(0))
+            .gather_at(
+                &mut character,
+                &catalog(),
+                position,
+                ORE_KIND,
+                3,
+                InteractionRange::new(0),
+            )
             .unwrap();
         assert!(chunk.resource_at(position, ORE_KIND).unwrap().is_depleted());
         assert!(matches!(
-            chunk.gather_at(&mut character, &catalog(), position, ORE_KIND, 1, InteractionRange::new(0)),
+            chunk.gather_at(
+                &mut character,
+                &catalog(),
+                position,
+                ORE_KIND,
+                1,
+                InteractionRange::new(0)
+            ),
             Err(ResourceChunkError::Gather(
                 GatherError::InsufficientResource {
                     requested: 1,
@@ -449,7 +470,10 @@ mod tests {
             Err(ResourceChunkError::CharacterNotPlaced)
         );
         assert_eq!(
-            chunk.resource_at(position, ORE_KIND).unwrap().remaining_units(),
+            chunk
+                .resource_at(position, ORE_KIND)
+                .unwrap()
+                .remaining_units(),
             3
         );
     }
