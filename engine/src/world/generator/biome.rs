@@ -1,7 +1,7 @@
 //! Initial biome classification from continuous terrain and climate signals.
 
-use crate::climate::ClimateSample;
-use crate::terrain::TerrainSample;
+use super::climate::ClimateSample;
+use super::terrain::TerrainSample;
 
 /// Broad biome categories used by the first terrain classification pass.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

@@ -16,14 +16,15 @@ The project is being built from the engine outward. Its first milestones establi
 
 ## Development status
 
-The foundation is in place, and the first procedural-generation slice is under development. It introduces deterministic random streams, a noise abstraction, a portable initial noise backend, and a two-layer terrain prototype. Biomes, rivers, resources, persistence, rendering, and gameplay are intentionally separate follow-up milestones.
+The engine foundation includes deterministic random streams, a noise abstraction, a portable initial noise backend, multi-layer terrain sampling, climate fields, biome classification, and a grid-based drainage solver. Persistence, rendering, and gameplay remain separate follow-up milestones.
 
 ## Repository layout
 
-The Rust workspace starts intentionally small. Code is split into crates when a boundary has a real reason to exist, not merely to create a directory for every planned feature.
+The Rust workspace starts with one platform-independent `engine` crate. Its code is organized into domain modules; separate crates will be introduced only when a boundary has a concrete reason to exist.
 
-- crates/chatcraft-core/ — platform-independent domain types and foundational world concepts.
-- crates/chatcraft-worldgen/ — deterministic noise sampling and procedural terrain generation.
+- engine/ — game-domain types, world systems, and deterministic procedural generation.
+  - engine/src/world/ — world identity and integer coordinates.
+  - engine/src/world/generator/ — noise, terrain, climate, biomes, and hydrology.
 - .github/ — automation, contribution templates, and repository guidance.
 - docs/ — architecture decisions, development workflow, and design notes.
 
@@ -39,7 +40,7 @@ Install a current stable Rust toolchain with rustfmt and clippy, then run:
 
 Run the local procedural-generation benchmarks with:
 
-    cargo run --release -p chatcraft-worldgen --example noise_sampling
+    cargo run --release -p engine --example noise_sampling
 
 Benchmark results depend on the machine and toolchain. Record both when comparing implementations; do not treat one machine's results as universal.
 

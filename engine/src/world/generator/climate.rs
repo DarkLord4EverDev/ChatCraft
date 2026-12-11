@@ -1,9 +1,9 @@
 //! Deterministic climate fields derived from world coordinates and terrain.
 
-use crate::noise::{FastNoiseField, Noise2D, NoiseAlgorithm, NoiseConfig, NoiseConfigError};
-use crate::random::mix64;
-use crate::terrain::TerrainSample;
-use chatcraft_core::{TileCoord, WorldSeed};
+use super::noise::{FastNoiseField, Noise2D, NoiseAlgorithm, NoiseConfig, NoiseConfigError};
+use super::random::mix64;
+use super::terrain::TerrainSample;
+use crate::world::{TileCoord, WorldSeed};
 use std::error::Error;
 use std::fmt;
 

@@ -1,5 +1,5 @@
-use chatcraft_core::{ChunkCoord, WorldSeed};
-use chatcraft_worldgen::{FastNoiseField, Noise2D, NoiseAlgorithm, NoiseConfig, TerrainGenerator};
+use engine::world::{ChunkCoord, WorldSeed};
+use engine::world::generator::{FastNoiseField, Noise2D, NoiseAlgorithm, NoiseConfig, TerrainGenerator};
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 

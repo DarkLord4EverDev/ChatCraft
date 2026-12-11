@@ -25,11 +25,12 @@ this repository; it does not replace the design documents or contributor review.
 - Keep caches and background work bounded; make resource limits observable.
 - The server is authoritative. Treat incoming commands as requests to validate,
   not as trusted state changes.
-- Prefer a small number of cohesive crates. Do not create placeholder crates,
-  speculative interfaces, or dependencies without a concrete use case.
+- Keep the initial engine in one crate with cohesive domain modules. Add another
+  workspace crate only when independent compilation, reuse, ownership, or a
+  dependency boundary provides a concrete benefit.
 - Avoid dependencies for functionality that is straightforward to implement and
   test in the standard library.
-- Do not introduce platform-specific assumptions into chatcraft-core.
+- Do not introduce platform-specific assumptions into the engine domain.
 
 ## Implementation standards
 

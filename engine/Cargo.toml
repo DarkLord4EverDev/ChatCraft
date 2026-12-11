@@ -1,11 +1,9 @@
 [package]
-name = "chatcraft-worldgen"
+name = "engine"
 version = "0.1.0"
-description = "Deterministic procedural world generation for ChatCraft."
+description = "Platform-independent game engine and procedural world systems."
 edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-chatcraft-core = { path = "../chatcraft-core" }
 fastnoise-lite = { version = "1.1.1", features = ["f64", "std"] }
-
