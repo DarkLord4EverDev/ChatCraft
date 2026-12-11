@@ -29,9 +29,10 @@ depend on a particular database, chat provider, web framework, or renderer.
 
 ## World model
 
-The world is an integer tile grid grouped into chunks and, later, regions. The
-initial chunk edge is 64 tiles. This is a working convention to benchmark, not
-a permanent storage-format guarantee.
+The world is an integer tile grid grouped into chunks and regions. A chunk
+currently contains 64×64 tiles, and a region groups 32×32 chunks. These are
+working conventions to benchmark, not permanent storage-format guarantees.
+See chunks-and-regions.md for the data model and coordinate rules.
 
 Generated content should be a pure function of explicit inputs:
 
@@ -83,8 +84,8 @@ boundaries, idempotency, and version checks when persistence is introduced.
 
 ## Current implementation
 
-The `engine` crate contains foundational world identity and coordinate types
-alongside deterministic random streams, an engine-owned noise interface, a
-FastNoise Lite adapter, terrain and climate fields, biome classification, and
-a grid-based drainage solver. See world-generation.md for the
-implementation contract and known limitations.
+The `engine` crate contains deterministic random streams, a noise abstraction,
+a FastNoise Lite adapter, terrain and climate fields, biome classification,
+D8 drainage, compact chunk tile data, sparse player overrides, and negative-safe
+region coordinate mapping. See world-generation.md and chunks-and-regions.md
+for implementation details and known limitations.
