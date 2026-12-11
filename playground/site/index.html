@@ -14,20 +14,13 @@
     <nav><a href="https://darklord4everdev.github.io/ChatCraft/docs/game/">Game Wiki</a><a href="https://darklord4everdev.github.io/ChatCraft/docs/">Technical Wiki</a><a href="https://github.com/DarkLord4EverDev/ChatCraft" target="_blank" rel="noopener noreferrer">Repository ↗</a><a href="https://github.com/DarkLord4EverDev/ChatCraft/blob/main/docs/architecture/playground.md" target="_blank" rel="noopener noreferrer">Engine ↗</a></nav>
   </header>
   <main class="viewer">
-    <section class="toolbar" aria-label="World controls">
-      <div class="seed-control"><label for="seed">SEED</label><input id="seed" name="seed" value="42" inputmode="numeric" autocomplete="off"><button id="random-seed" title="Random seed" aria-label="Random seed">↻</button></div>
-      <div class="coord-control"><label for="goto-x">GO TO</label><input id="goto-x" name="x" type="number" value="0" aria-label="X coordinate"><span>,</span><input id="goto-y" name="y" type="number" value="0" aria-label="Y coordinate"><button id="go-to">Go</button></div>
-      <button id="copy-link" class="tool-button">Share view</button>
-      <span class="toolbar-spacer"></span>
-      <span id="engine-status" class="status" role="status" aria-live="polite"><i aria-hidden="true"></i> Starting engine…</span>
-    </section>
     <section class="map-layout">
       <aside class="layers">
         <div class="panel-title"><span>MAP LAYERS</span><span class="live-dot" aria-hidden="true"></span></div>
         <label class="layer-option"><input id="layer-biomes" type="checkbox" checked disabled><span class="layer-swatch biomes" aria-hidden="true"></span><span>Biomes</span><small>ON</small></label>
         <label class="layer-option"><input id="layer-chunks" type="checkbox" checked><span class="layer-swatch chunks" aria-hidden="true"></span><span>Chunk grid</span><small>ON</small></label>
         <label class="layer-option"><input id="layer-sites" type="checkbox" checked><span class="layer-swatch sites" aria-hidden="true"></span><span>World sites</span><small>ON</small></label>
-          <label class="layer-option"><input id="layer-structures" type="checkbox" checked><span class="layer-swatch structures" aria-hidden="true"></span><span>Structures</span><small>ON</small></label>
+        <label class="layer-option"><input id="layer-structures" type="checkbox" checked><span class="layer-swatch structures" aria-hidden="true"></span><span>Structures</span><small>ON</small></label>
         <div class="layer-divider"></div>
         <div class="panel-title">LEGEND</div>
         <div class="legend">
@@ -51,6 +44,13 @@
         <footer class="map-footer"><span id="center-readout">Center: 0, 0</span><span id="render-readout">0 chunks cached</span></footer>
         <section class="inspect" id="inspect-panel"><div><span class="eyebrow">INSPECTOR</span><strong id="inspect-title">No chunk selected</strong></div><p id="inspect-description" aria-live="polite">Click a chunk to inspect its coordinates. World data is generated on demand from the seed.</p></section>
       </section>
+    </section>
+    <section class="toolbar" aria-label="World controls">
+      <div class="seed-control"><label for="seed">SEED</label><input id="seed" name="seed" value="42" inputmode="numeric" autocomplete="off"><button id="random-seed" title="Random seed" aria-label="Random seed">↻</button></div>
+      <div class="coord-control"><label for="goto-x">GO TO</label><input id="goto-x" name="x" type="number" value="0" aria-label="X coordinate"><span>,</span><input id="goto-y" name="y" type="number" value="0" aria-label="Y coordinate"><button id="go-to">Go</button></div>
+      <button id="copy-link" class="tool-button">Share view</button>
+      <span class="toolbar-spacer"></span>
+      <span id="engine-status" class="status" role="status" aria-live="polite"><i aria-hidden="true"></i> Starting engine…</span>
     </section>
   </main>
   <script type="module" src="./app.js"></script>
