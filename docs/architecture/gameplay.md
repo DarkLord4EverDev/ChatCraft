@@ -14,7 +14,9 @@ assume a database or wire format.
 ## Characters
 
 CharacterId is an application-assigned stable identifier. Character owns its
-inventory but does not contain account credentials, chat-platform identity,
+inventory and an optional world-tile position. A character starts unplaced;
+the application sets or clears its position as it enters or leaves the world.
+It does not contain account credentials, chat-platform identity,
 sessions, or persistence metadata. The application layer is responsible for
 mapping an authenticated player/account to a character and serializing
 concurrent mutations.
@@ -65,8 +67,11 @@ remains independent of gameplay item definitions.
 A loaded ResourceChunk owns depletion state for its lifetime. Keep it in the
 application's chunk-state cache while it is active; reconstructing it from
 procedural generation resets depletion. A future persistence layer must
-restore saved node state before exposing a reloaded chunk. Reach, tools,
-ownership, permissions, and cooldowns remain caller responsibilities.
+restore saved node state before exposing a reloaded chunk. ResourceChunk::gather_at requires an explicit InteractionRange and checks
+the character's current position before invoking the atomic gather operation.
+Range is an inclusive Euclidean radius in tiles, evaluated with widened
+integer arithmetic. An unplaced character cannot gather through this API.
+Tools, ownership, permissions, and cooldowns remain caller responsibilities.
 
 ## Current limitations
 
@@ -75,7 +80,7 @@ ownership, permissions, and cooldowns remain caller responsibilities.
 - Item definitions are runtime data and are not yet versioned or persisted.
 - Character names, attributes, health, progression, equipment, and lifecycle
   transitions are not modeled.
-- Gathering has no tool requirements, skills, range checks, cooldowns,
+- Gathering has no tool requirements, skills, permissions, cooldowns,
   regeneration, or durable world-state persistence.
 - Inventory and gathering methods are in-memory domain operations, not durable
   transactions. A later persistence layer must preserve atomicity and
@@ -83,5 +88,6 @@ ownership, permissions, and cooldowns remain caller responsibilities.
 
 ## Next gameplay work
 
-Add resource-aware action validation (reach, tools, permissions, and cooldowns),
-then build crafting on the existing all-or-nothing inventory primitives.
+Add tool requirements and action permissions/cooldowns on top of the position-
+aware gathering boundary, then build crafting on the existing all-or-nothing
+inventory primitives.
