@@ -125,7 +125,7 @@ impl SiteResourceCatalog {
     /// Starting site/resource associations. Item IDs remain application-owned.
     #[must_use]
     pub fn standard() -> Self {
-        use resource_kinds::{COAL, COPPER_ORE, FISH, GAME_MEAT, HERB, IRON_ORE, RELIC, SALVAGE};
+        use self::resource_kinds::{COAL, COPPER_ORE, FISH, GAME_MEAT, HERB, IRON_ORE, RELIC, SALVAGE};
         use SiteKind::{
             AncientGrove, FishingGround, HuntingGround, Mineshaft, Oasis, OceanMonument, Shipwreck,
         };
@@ -412,6 +412,18 @@ mod tests {
                 ResourceKindId::new(1),
                 0,
                 2,
+                1,
+                2,
+                1
+            ),
+            Err(SiteResourceCatalogError::InvalidRule { .. })
+        ));
+        assert!(matches!(
+            SiteResourceRule::new(
+                SiteKind::FishingGround,
+                ResourceKindId::new(1),
+                1,
+                MAX_DEPOSITS_PER_RULE + 1,
                 1,
                 2,
                 1
