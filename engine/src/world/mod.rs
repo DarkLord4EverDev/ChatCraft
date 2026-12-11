@@ -16,8 +16,8 @@ pub mod structures;
 pub use cache::{CacheConfig, ChunkCache, ChunkHandle, InsertReport, RemoveError};
 pub use chunk::{Chunk, ChunkError, TileId, TileOverride, TileStorageKind};
 pub use coordinates::{CHUNK_SIZE, ChunkCoord, LocalTileCoord, TileCoord};
-pub use region::{LocalChunkCoord, REGION_SIZE_CHUNKS, RegionCoord};
 pub use overview::{WorldContentOverview, WorldContentOverviewError};
+pub use region::{LocalChunkCoord, REGION_SIZE_CHUNKS, RegionCoord};
 pub use rendering::{BiomeMap, BiomeRenderer, MapRenderError, ascii_legend};
 pub use resources::{
     RESOURCE_PLACEMENT_VERSION, ResourceKindId, ResourcePlacementError, ResourcePlacementGenerator,
