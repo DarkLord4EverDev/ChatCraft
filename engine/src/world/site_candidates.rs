@@ -138,9 +138,7 @@ impl SiteCandidateGenerator {
 
         let drainage = DrainageGrid::new(GRID_SIZE, GRID_SIZE, &elevations)?;
         let rivers = drainage.river_mask(RIVER_MINIMUM_FLOW);
-        let mut candidates = Vec::with_capacity(
-            (CHUNK_SIZE as usize / CANDIDATE_SPACING).pow(2),
-        );
+        let mut candidates = Vec::with_capacity((CHUNK_SIZE as usize / CANDIDATE_SPACING).pow(2));
 
         for local_y in (CANDIDATE_OFFSET..CHUNK_SIZE as usize).step_by(CANDIDATE_SPACING) {
             for local_x in (CANDIDATE_OFFSET..CHUNK_SIZE as usize).step_by(CANDIDATE_SPACING) {
@@ -183,9 +181,7 @@ impl SiteCandidateGenerator {
         match biome {
             Biome::Ocean if elevation <= DEEP_OCEAN_ELEVATION => WaterFeature::DeepOcean,
             Biome::Ocean => WaterFeature::ShallowOcean,
-            Biome::Beach if nearby_biome(biomes, x, y, Biome::Ocean) => {
-                WaterFeature::ShallowOcean
-            }
+            Biome::Beach if nearby_biome(biomes, x, y, Biome::Ocean) => WaterFeature::ShallowOcean,
             _ if nearby_river(rivers, x, y) => WaterFeature::River,
             _ => WaterFeature::None,
         }
@@ -198,9 +194,8 @@ fn nearby_biome(biomes: &[Biome], x: usize, y: usize, target: Biome) -> bool {
     let min_y = y.saturating_sub(FEATURE_SEARCH_RADIUS);
     let max_y = (y + FEATURE_SEARCH_RADIUS).min(GRID_SIZE - 1);
 
-    (min_y..=max_y).any(|row| {
-        (min_x..=max_x).any(|column| biomes[row * GRID_SIZE + column] == target)
-    })
+    (min_y..=max_y)
+        .any(|row| (min_x..=max_x).any(|column| biomes[row * GRID_SIZE + column] == target))
 }
 
 fn nearby_river(rivers: &[bool], x: usize, y: usize) -> bool {
@@ -229,7 +224,11 @@ mod tests {
 
         assert_eq!(first, second);
         assert_eq!(first.len(), 64);
-        assert!(first.iter().all(|candidate| candidate.position().to_chunk().0 == chunk));
+        assert!(
+            first
+                .iter()
+                .all(|candidate| candidate.position().to_chunk().0 == chunk)
+        );
     }
 
     #[test]
