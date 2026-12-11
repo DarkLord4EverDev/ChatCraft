@@ -1,28 +1,85 @@
-# ChatCraft Technical Wiki
+<div class="hero" markdown>
+  <div>
+    <div class="hero__eyebrow">ChatCraft · Technical reference</div>
+    # Inside the world
 
-This is the language- and stack-independent reference for how ChatCraft works internally. It explains system logic, conceptual models, algorithms, data flow, guarantees and trade-offs. It is not a Rust guide or a tour of the repository. A reader should be able to reproduce compatible behavior using another language, database, runtime or hosting stack.
+    A clear, reproducible explanation of the systems that make ChatCraft work — independent of programming language, framework or hosting stack.
 
-For player-facing explanations, see the [Game Wiki](game/index.md).
+    <div class="hero__actions">
+      [Explore the architecture](architecture/README.md)
+      [View project status](status.md){ .secondary }
+    </div>
+  </div>
+  <img class="hero__art" src="assets/images/technical-systems.svg" alt="Diagram showing world facts, game rules, saved state, validation and player views">
+</div>
 
-## Start here
-- [System overview](architecture/README.md)
-- [World generation](architecture/world-generation.md)
-- [Hydrology](architecture/hydrology.md)
-- [World sites](architecture/world-sites.md)
-- [Structures](architecture/structures.md)
-- [Chunks and regions](architecture/chunks-and-regions.md)
-- [Resources](architecture/resources.md)
-- [Gameplay](architecture/gameplay.md)
-- [Rendering](architecture/world-rendering.md)
-- [Status](status.md) and [roadmap](roadmap.md)
+<div class="feature-strip">
+  <div><strong>Language-neutral</strong><span>Rules, not implementation details</span></div>
+  <div><strong>Reproducible</strong><span>Inputs, outputs and invariants</span></div>
+  <div><strong>Honest status</strong><span>Implemented, partial and planned</span></div>
+</div>
 
-## What belongs here
+## Find your way
 
-Document conceptual models, inputs and outputs, state transitions, language-neutral algorithms, invariants, identity, determinism, compatibility, failure behavior, concurrency, versioning and trade-offs. Language-specific types, modules, source paths, dependencies and build commands belong in the developer reference.
+<div class="grid cards" markdown>
 
-## Status language
-- **Implemented:** behavior exists and is tested in the current project.
-- **Partial:** a foundation exists, but important rules, integration or guarantees are missing.
-- **Planned:** design intent only; do not assume it exists.
+-   :material-compass-outline: **System overview**
 
-The technical model describes system contracts. Implementation and tests establish current behavior. If they differ, document the gap.
+    ---
+
+    Understand how world generation, mutable state, gameplay and presentation fit together.
+
+    [Explore the system](architecture/README.md)
+
+-   :material-earth: **World generation**
+
+    ---
+
+    Terrain, climate, biomes, drainage and deterministic content placement.
+
+    [Understand the world](architecture/world-generation.md)
+
+-   :material-map-marker-radius: **World content**
+
+    ---
+
+    Sites, structures, resources and the rules that make destinations meaningful.
+
+    [Explore world content](architecture/world-sites.md)
+
+-   :material-database: **State and storage**
+
+    ---
+
+    Chunks, regions, caching, persistence boundaries and safe state changes.
+
+    [Explore data and state](architecture/chunks-and-regions.md)
+
+-   :material-map: **Rendering and Playground**
+
+    ---
+
+    How world facts become map layers, summaries and interactive views.
+
+    [Explore presentation](architecture/world-rendering.md)
+
+-   :material-clipboard-check-outline: **Project status**
+
+    ---
+
+    See what exists today, what is incomplete and what remains planned.
+
+    [Read current status](status.md)
+
+</div>
+
+## Documentation map
+
+| Section | What it answers |
+|---|---|
+| **Architecture** | How each game system behaves and how its rules can be reproduced |
+| **Project** | Current implementation status, roadmap and shared terminology |
+| **Decisions** | Why durable system choices were made and what alternatives were considered |
+| **Developer reference** | How to work with this particular repository |
+
+<div class="subtle-note">Looking for player guidance? Open the <a href="game/">Game Wiki</a>. This section is for understanding internal system behavior, not for learning how to play.</div>

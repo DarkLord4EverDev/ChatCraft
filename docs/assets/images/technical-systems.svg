@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 300" fill="none">
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#1b3c49"/><stop offset="1" stop-color="#285d60"/></linearGradient></defs>
+<rect width="520" height="300" rx="22" fill="url(#bg)"/>
+<g stroke="#8ce1cb" stroke-width="2" stroke-opacity=".7" fill="#17343e"><rect x="35" y="44" width="122" height="60" rx="10"/><rect x="199" y="44" width="122" height="60" rx="10"/><rect x="363" y="44" width="122" height="60" rx="10"/><rect x="117" y="194" width="122" height="60" rx="10"/><rect x="281" y="194" width="122" height="60" rx="10"/></g>
+<g fill="#e7faf3" font-family="sans-serif" font-size="14" font-weight="700" text-anchor="middle"><text x="96" y="79">World facts</text><text x="260" y="79">Game rules</text><text x="424" y="79">Saved state</text><text x="178" y="229">Validation</text><text x="342" y="229">Player view</text></g>
+<g stroke="#8ce1cb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M157 74h42m122 0h42M96 104v43h82v47m246-90v43h-82v47m-164-27h164"/></g>
+<g fill="#f1d99a"><circle cx="178" cy="194" r="5"/><circle cx="342" cy="194" r="5"/></g>
+<g fill="#a7c6c8" opacity=".35"><circle cx="43" cy="244" r="3"/><circle cx="470" cy="154" r="4"/><circle cx="57" cy="157" r="2"/><circle cx="458" cy="257" r="2"/></g>
+</svg>

@@ -1,5 +1,5 @@
 site_name: ChatCraft Wiki
-site_description: Player guide and language-independent technical reference for ChatCraft.
+site_description: The world and systems of ChatCraft, explained clearly.
 site_url: https://darklord4everdev.github.io/ChatCraft/docs/
 repo_url: https://github.com/DarkLord4EverDev/ChatCraft
 repo_name: DarkLord4EverDev/ChatCraft
@@ -7,30 +7,61 @@ edit_uri: edit/main/docs/
 docs_dir: docs
 theme:
   name: material
+  custom_dir: overrides
+  logo: assets/images/logo.svg
+  favicon: assets/images/favicon.svg
   features:
+    - navigation.tabs
+    - navigation.tabs.sticky
     - navigation.sections
+    - navigation.indexes
     - navigation.top
+    - navigation.footer
+    - navigation.tracking
+    - toc.follow
     - search.suggest
     - search.highlight
+    - search.share
     - content.code.copy
+    - content.tabs.link
+    - content.tooltips
+    - announce.dismiss
   palette:
-    - scheme: default
-      primary: indigo
-      accent: indigo
     - scheme: slate
-      primary: indigo
-      accent: indigo
+      primary: custom
+      accent: teal
+      toggle:
+        icon: material/brightness-7
+        name: Switch to light mode
+    - scheme: default
+      primary: custom
+      accent: teal
       toggle:
         icon: material/brightness-4
-        name: Switch to light mode
+        name: Switch to dark mode
+  font:
+    text: Inter
+    code: JetBrains Mono
+extra_css:
+  - stylesheets/extra.css
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/DarkLord4EverDev/ChatCraft
+      name: ChatCraft on GitHub
 markdown_extensions:
   - admonition
   - attr_list
   - def_list
   - footnotes
+  - md_in_html
   - pymdownx.details
   - pymdownx.highlight
   - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
   - tables
 nav:
   - Game Wiki:
