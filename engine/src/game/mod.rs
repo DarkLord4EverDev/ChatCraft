@@ -7,9 +7,7 @@ pub mod gathering;
 pub mod inventory;
 
 pub use character::{Character, CharacterId};
-pub use gathering::{
-    GatherError, GatherOutcome, ResourceNode, ResourceNodeError, ResourceNodeId,
-};
+pub use gathering::{GatherError, GatherOutcome, ResourceNode, ResourceNodeError, ResourceNodeId};
 pub use inventory::{
     Inventory, InventoryError, ItemCatalog, ItemCatalogError, ItemDefinition, ItemDefinitionError,
     ItemId, ItemStack,
