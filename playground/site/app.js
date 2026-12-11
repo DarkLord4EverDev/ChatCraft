@@ -13,6 +13,9 @@ let wasmReady = false;
 let currentPng = null;
 let displayMode = "png";
 let objectUrl = null;
+let zoomLevel = 0;
+const CHUNK_SIZE = 64;
+const MAX_MAP_PIXELS = 1_048_576;
 
 function readSettings() {
   const seedText = controls.seed.value.trim();
@@ -39,10 +42,37 @@ function readSettings() {
   return { seed, x, y, width, height };
 }
 
+function mapDimensions(level = zoomLevel) {
+  const factor = 2 ** level;
+  const width = Math.max(CHUNK_SIZE, Math.ceil((Number(controls.width.value) * factor) / CHUNK_SIZE) * CHUNK_SIZE);
+  const height = Math.max(CHUNK_SIZE, Math.ceil((Number(controls.height.value) * factor) / CHUNK_SIZE) * CHUNK_SIZE);
+  return { width, height };
+}
+
+function maxZoomOutLevel() {
+  let level = 0;
+  for (let candidate = 1; candidate <= 8; candidate += 1) {
+    const dimensions = mapDimensions(candidate);
+    if (dimensions.width * dimensions.height > MAX_MAP_PIXELS) break;
+    level = candidate;
+  }
+  return level;
+}
+
+function updateZoomControls() {
+  const dimensions = mapDimensions();
+  const factor = 2 ** zoomLevel;
+  byId("zoom-level").textContent = factor + "× · " + (dimensions.width / CHUNK_SIZE) + " × " + (dimensions.height / CHUNK_SIZE) + " chunks";
+  byId("zoom-in").disabled = zoomLevel <= -1;
+  byId("zoom-out").disabled = zoomLevel >= maxZoomOutLevel();
+}
+
 function updateLabels() {
   byId("width-value").value = controls.width.value;
   byId("height-value").value = controls.height.value;
   byId("size-value").textContent = `${controls.width.value} × ${controls.height.value}`;
+  zoomLevel = Math.min(zoomLevel, maxZoomOutLevel());
+  updateZoomControls();
 }
 
 function showMode(mode) {
@@ -66,7 +96,8 @@ async function generate() {
   status.textContent = "Generating with the Rust engine…";
 
   try {
-    const { seed, x, y, width, height } = readSettings();
+    const { seed, x, y } = readSettings();
+    const { width, height } = mapDimensions();
     const pngBytes = render_png(seed, BigInt(x), BigInt(y), width, height);
     const ascii = render_ascii(seed, BigInt(x), BigInt(y), width, height);
     currentPng = pngBytes;
@@ -75,7 +106,7 @@ async function generate() {
     objectUrl = URL.createObjectURL(new Blob([pngBytes], { type: "image/png" }));
     byId("map-image").src = objectUrl;
     byId("ascii-map").textContent = ascii;
-    byId("dimensions").textContent = `${width} × ${height} tiles`;
+    byId("dimensions").textContent = `${width} × ${height} tiles · ${width / CHUNK_SIZE} × ${height / CHUNK_SIZE} chunks`;
     status.textContent = `Seed ${seed.toString()} · Origin (${x}, ${y}) · generated locally`;
     showMode(displayMode);
   } catch (error) {
@@ -95,6 +126,8 @@ for (const input of [controls.width, controls.height]) {
 }
 
 byId("generate").addEventListener("click", generate);
+byId("zoom-in").addEventListener("click", () => { zoomLevel = Math.max(-1, zoomLevel - 1); updateZoomControls(); generate(); });
+byId("zoom-out").addEventListener("click", () => { zoomLevel = Math.min(maxZoomOutLevel(), zoomLevel + 1); updateZoomControls(); generate(); });
 
 byId("random-seed").addEventListener("click", () => {
   const bytes = new Uint32Array(2);
