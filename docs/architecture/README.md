@@ -22,6 +22,8 @@ depend on a particular database, chat provider, web framework, or renderer.
 
 - engine owns platform-independent game rules, world identity, coordinates,
   and procedural systems.
+- Player-facing domain rules live in engine::game; world generation and map
+  rendering remain in engine::world.
 - Keep related functionality in nested modules such as
   engine::world::generator; do not create a crate for every subsystem.
 - Future crates should be introduced when ownership, compilation, reuse, or
