@@ -224,11 +224,7 @@ impl ResourceChunk {
 
     /// Returns the current node state at a tile for a particular resource kind.
     #[must_use]
-    pub fn resource_at(
-        &self,
-        position: TileCoord,
-        kind: ResourceKindId,
-    ) -> Option<&ResourceNode> {
+    pub fn resource_at(&self, position: TileCoord, kind: ResourceKindId) -> Option<&ResourceNode> {
         self.find_index(position, kind)
             .map(|index| &self.nodes[index].node)
     }
@@ -270,7 +266,7 @@ impl ResourceChunk {
 mod tests {
     use super::*;
     use crate::game::{Character, CharacterId, Inventory, ItemDefinition};
-    use crate::world::{ResourceRule, WorldSeed, CHUNK_SIZE};
+    use crate::world::{CHUNK_SIZE, ResourceRule, WorldSeed};
 
     const ORE_KIND: ResourceKindId = ResourceKindId::new(4);
     const WOOD_KIND: ResourceKindId = ResourceKindId::new(8);
@@ -297,8 +293,12 @@ mod tests {
 
     fn catalog() -> ItemCatalog {
         let mut catalog = ItemCatalog::new();
-        catalog.register(ItemDefinition::new(ORE_ITEM, 20).unwrap()).unwrap();
-        catalog.register(ItemDefinition::new(WOOD_ITEM, 20).unwrap()).unwrap();
+        catalog
+            .register(ItemDefinition::new(ORE_ITEM, 20).unwrap())
+            .unwrap();
+        catalog
+            .register(ItemDefinition::new(WOOD_ITEM, 20).unwrap())
+            .unwrap();
         catalog
     }
 
@@ -397,7 +397,8 @@ mod tests {
 
     #[test]
     fn failed_inventory_insert_does_not_deplete_world_resource() {
-        let mut chunk = ResourceChunk::generate(&generator(), ChunkCoord::new(0, 0), &item_map()).unwrap();
+        let mut chunk =
+            ResourceChunk::generate(&generator(), ChunkCoord::new(0, 0), &item_map()).unwrap();
         let position = TileCoord::new(0, 0);
         let mut character = Character::new(CharacterId::new(2), Inventory::new(0));
         let before = chunk
