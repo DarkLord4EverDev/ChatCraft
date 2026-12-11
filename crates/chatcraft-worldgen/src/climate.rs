@@ -2,8 +2,8 @@
 
 use crate::noise::{FastNoiseField, Noise2D, NoiseAlgorithm, NoiseConfig, NoiseConfigError};
 use crate::random::mix64;
-use chatcraft_core::{TileCoord, WorldSeed};
 use crate::terrain::TerrainSample;
+use chatcraft_core::{TileCoord, WorldSeed};
 use std::error::Error;
 use std::fmt;
 
@@ -42,7 +42,9 @@ pub enum ClimateConfigError {
 impl fmt::Display for ClimateConfigError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidLatitudeSpan => formatter.write_str("latitude span must be finite and greater than zero"),
+            Self::InvalidLatitudeSpan => {
+                formatter.write_str("latitude span must be finite and greater than zero")
+            }
             Self::InvalidNoiseConfiguration(error) => error.fmt(formatter),
         }
     }
@@ -101,10 +103,11 @@ impl ClimateGenerator {
     pub fn sample(&self, coord: TileCoord, terrain: TerrainSample) -> ClimateSample {
         let latitude = (coord.y as f64 / self.config.latitude_span).clamp(-1.0, 1.0);
         let equatorial_temperature = 1.0 - latitude.abs() * 0.85;
-        let temperature_variation = self.temperature.sample(coord.x as f64, coord.y as f64) * 0.18;
+        let temperature_variation =
+            self.temperature.sample(coord.x as f64, coord.y as f64) * 0.18;
         let elevation_cooling = terrain.elevation.max(0.0) * 0.35;
-        let temperature = (equatorial_temperature + temperature_variation - elevation_cooling)
-            .clamp(-1.0, 1.0);
+        let temperature =
+            (equatorial_temperature + temperature_variation - elevation_cooling).clamp(-1.0, 1.0);
 
         let moisture_noise = self.moisture.sample(coord.x as f64, coord.y as f64);
         let humidity = (0.5 + moisture_noise * 0.5).clamp(0.0, 1.0);
@@ -125,7 +128,10 @@ mod tests {
     use super::*;
 
     fn terrain(elevation: f64) -> TerrainSample {
-        TerrainSample { continentalness: 0.0, elevation }
+        TerrainSample {
+            continentalness: 0.0,
+            elevation,
+        }
     }
 
     #[test]
@@ -135,7 +141,10 @@ mod tests {
         let second = ClimateGenerator::new(seed, ClimateConfig::default()).unwrap();
         let coord = TileCoord::new(12_345, -6_789);
 
-        assert_eq!(first.sample(coord, terrain(0.2)), second.sample(coord, terrain(0.2)));
+        assert_eq!(
+            first.sample(coord, terrain(0.2)),
+            second.sample(coord, terrain(0.2))
+        );
     }
 
     #[test]
@@ -144,7 +153,10 @@ mod tests {
         let second = ClimateGenerator::new(WorldSeed::new(2), ClimateConfig::default()).unwrap();
         let coord = TileCoord::new(1_234, 5_678);
 
-        assert_ne!(first.sample(coord, terrain(0.0)), second.sample(coord, terrain(0.0)));
+        assert_ne!(
+            first.sample(coord, terrain(0.0)),
+            second.sample(coord, terrain(0.0))
+        );
     }
 
     #[test]
@@ -171,7 +183,8 @@ mod tests {
 
     #[test]
     fn climate_values_stay_in_documented_ranges() {
-        let generator = ClimateGenerator::new(WorldSeed::new(99), ClimateConfig::default()).unwrap();
+        let generator =
+            ClimateGenerator::new(WorldSeed::new(99), ClimateConfig::default()).unwrap();
 
         for y in [-200_000, -100_000, -1, 0, 1, 100_000, 200_000] {
             for x in [-10_000, 0, 10_000] {
@@ -185,7 +198,10 @@ mod tests {
     #[test]
     fn rejects_invalid_latitude_span() {
         for latitude_span in [0.0, -1.0, f64::NAN, f64::INFINITY] {
-            let config = ClimateConfig { latitude_span, ..ClimateConfig::default() };
+            let config = ClimateConfig {
+                latitude_span,
+                ..ClimateConfig::default()
+            };
             assert_eq!(
                 ClimateGenerator::new(WorldSeed::new(1), config).err(),
                 Some(ClimateConfigError::InvalidLatitudeSpan)
