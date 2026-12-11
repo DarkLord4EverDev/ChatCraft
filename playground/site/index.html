@@ -10,45 +10,46 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="./"><span class="brand-mark">C</span><span>ChatCraft <span class="muted">/ World Map</span></span></a>
-    <nav><a href="https://github.com/DarkLord4EverDev/ChatCraft" target="_blank" rel="noreferrer">Repository ↗</a><a href="https://github.com/DarkLord4EverDev/ChatCraft/blob/main/docs/architecture/playground.md" target="_blank" rel="noreferrer">Engine ↗</a></nav>
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">C</span><span>ChatCraft <span class="muted">/ World Map</span></span></a>
+    <nav><a href="https://github.com/DarkLord4EverDev/ChatCraft" target="_blank" rel="noopener noreferrer">Repository ↗</a><a href="https://github.com/DarkLord4EverDev/ChatCraft/blob/main/docs/architecture/playground.md" target="_blank" rel="noopener noreferrer">Engine ↗</a></nav>
   </header>
   <main class="viewer">
     <section class="toolbar" aria-label="World controls">
-      <div class="seed-control"><label for="seed">SEED</label><input id="seed" value="42" inputmode="numeric" autocomplete="off"><button id="random-seed" title="Random seed" aria-label="Random seed">↻</button></div>
-      <div class="coord-control"><label for="goto-x">GO TO</label><input id="goto-x" type="number" value="0" aria-label="X coordinate"><span>,</span><input id="goto-y" type="number" value="0" aria-label="Y coordinate"><button id="go-to">Go</button></div>
+      <div class="seed-control"><label for="seed">SEED</label><input id="seed" name="seed" value="42" inputmode="numeric" autocomplete="off"><button id="random-seed" title="Random seed" aria-label="Random seed">↻</button></div>
+      <div class="coord-control"><label for="goto-x">GO TO</label><input id="goto-x" name="x" type="number" value="0" aria-label="X coordinate"><span>,</span><input id="goto-y" name="y" type="number" value="0" aria-label="Y coordinate"><button id="go-to">Go</button></div>
       <button id="copy-link" class="tool-button">Share view</button>
       <span class="toolbar-spacer"></span>
-      <span id="engine-status" class="status"><i></i> Starting engine</span>
+      <span id="engine-status" class="status" role="status" aria-live="polite"><i aria-hidden="true"></i> Starting engine…</span>
     </section>
     <section class="map-layout">
       <aside class="layers">
-        <div class="panel-title"><span>MAP LAYERS</span><span class="live-dot"></span></div>
-        <label class="layer-option"><input id="layer-biomes" type="checkbox" checked disabled><span class="layer-swatch biomes"></span><span>Biomes</span><small>ON</small></label>
-        <label class="layer-option"><input id="layer-chunks" type="checkbox" checked><span class="layer-swatch chunks"></span><span>Chunk grid</span><small>ON</small></label>
-        <label class="layer-option"><input id="layer-sites" type="checkbox" checked><span class="layer-swatch sites"></span><span>World sites</span><small>ON</small></label>
-          <label class="layer-option"><input id="layer-structures" type="checkbox" checked><span class="layer-swatch structures"></span><span>Structures</span><small>ON</small></label>
+        <div class="panel-title"><span>MAP LAYERS</span><span class="live-dot" aria-hidden="true"></span></div>
+        <label class="layer-option"><input id="layer-biomes" type="checkbox" checked disabled><span class="layer-swatch biomes" aria-hidden="true"></span><span>Biomes</span><small>ON</small></label>
+        <label class="layer-option"><input id="layer-chunks" type="checkbox" checked><span class="layer-swatch chunks" aria-hidden="true"></span><span>Chunk grid</span><small>ON</small></label>
+        <label class="layer-option"><input id="layer-sites" type="checkbox" checked><span class="layer-swatch sites" aria-hidden="true"></span><span>World sites</span><small>ON</small></label>
+          <label class="layer-option"><input id="layer-structures" type="checkbox" checked><span class="layer-swatch structures" aria-hidden="true"></span><span>Structures</span><small>ON</small></label>
         <div class="layer-divider"></div>
         <div class="panel-title">LEGEND</div>
         <div class="legend">
-          <span><i class="ocean"></i>Ocean</span><span><i class="beach"></i>Beach</span><span><i class="desert"></i>Desert</span>
-          <span><i class="grass"></i>Grassland</span><span><i class="forest"></i>Forest</span><span><i class="taiga"></i>Taiga</span>
-          <span><i class="tundra"></i>Tundra</span><span><i class="swamp"></i>Swamp</span><span><i class="mountain"></i>Mountain</span>
+          <span><i class="ocean" aria-hidden="true"></i>Ocean</span><span><i class="beach" aria-hidden="true"></i>Beach</span><span><i class="desert" aria-hidden="true"></i>Desert</span>
+          <span><i class="grass" aria-hidden="true"></i>Grassland</span><span><i class="forest" aria-hidden="true"></i>Forest</span><span><i class="taiga" aria-hidden="true"></i>Taiga</span>
+          <span><i class="tundra" aria-hidden="true"></i>Tundra</span><span><i class="swamp" aria-hidden="true"></i>Swamp</span><span><i class="mountain" aria-hidden="true"></i>Mountain</span>
         </div>
         <div class="panel-note">More layers will appear as gameplay systems expose their world data.</div>
       </aside>
       <section class="map-column">
-        <div class="map-heading"><div><span class="eyebrow">PROCEDURAL WORLD</span><h1>World explorer</h1></div><div class="map-tools"><button id="zoom-out" aria-label="Zoom out">−</button><span id="zoom-label">1×</span><button id="zoom-in" aria-label="Zoom in">+</button><button id="recenter" title="Recenter">◎</button></div></div>
-        <div id="map-viewport" class="map-viewport" tabindex="0" aria-label="Interactive world map. Drag to pan and use the mouse wheel to zoom.">
-          <canvas id="world-map"></canvas>
+        <div class="map-heading"><div><span class="eyebrow">PROCEDURAL WORLD</span><h1>World explorer</h1></div><div class="map-tools"><button id="zoom-out" aria-label="Zoom out">−</button><span id="zoom-label">1×</span><button id="zoom-in" aria-label="Zoom in">+</button><button id="recenter" title="Recenter" aria-label="Recenter map">◎</button></div></div>
+        <div id="map-viewport" class="map-viewport" tabindex="0" role="region" aria-label="Interactive world map" aria-describedby="map-help">
+          <canvas id="world-map" aria-hidden="true"></canvas>
+          <span id="map-help" class="sr-only">Use the arrow keys to pan, plus and minus to zoom, Enter or Space to inspect the center chunk. You can also drag to pan, use the mouse wheel or pinch to zoom, and select a chunk with a pointer.</span>
           <div class="map-overlay top-left"><span id="chunk-count">Loading visible chunks…</span></div>
           <div class="map-overlay bottom-left" id="cursor-readout">X 0 · Y 0</div>
           <div class="map-overlay bottom-right">Drag to pan · Wheel to zoom</div>
-          <div id="map-loading" class="map-loading" hidden><span class="spinner"></span><span>Generating nearby chunks…</span></div>
-          <div id="map-error" class="map-error" hidden></div>
+          <div id="map-loading" class="map-loading" role="status" aria-live="polite" hidden><span class="spinner"></span><span>Generating nearby chunks…</span></div>
+          <div id="map-error" class="map-error" role="alert" hidden></div>
         </div>
         <footer class="map-footer"><span id="center-readout">Center: 0, 0</span><span id="render-readout">0 chunks cached</span></footer>
-        <section class="inspect" id="inspect-panel"><div><span class="eyebrow">INSPECTOR</span><strong id="inspect-title">No chunk selected</strong></div><p id="inspect-description">Click a chunk to inspect its coordinates. World data is generated on demand from the seed.</p></section>
+        <section class="inspect" id="inspect-panel"><div><span class="eyebrow">INSPECTOR</span><strong id="inspect-title">No chunk selected</strong></div><p id="inspect-description" aria-live="polite">Click a chunk to inspect its coordinates. World data is generated on demand from the seed.</p></section>
       </section>
     </section>
   </main>
