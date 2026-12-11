@@ -86,6 +86,6 @@ boundaries, idempotency, and version checks when persistence is introduced.
 
 The `engine` crate contains deterministic random streams, a noise abstraction,
 a FastNoise Lite adapter, terrain and climate fields, biome classification,
-D8 drainage, compact chunk tile data, sparse player overrides, and negative-safe
-region coordinate mapping. See world-generation.md and chunks-and-regions.md
+D8 drainage, compact chunk tile data, sparse player overrides, negative-safe
+region coordinate mapping, and a bounded in-memory chunk cache. See world-generation.md and chunks-and-regions.md
 for implementation details and known limitations.

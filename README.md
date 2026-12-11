@@ -16,7 +16,7 @@ The project is being built from the engine outward. Its first milestones establi
 
 ## Development status
 
-The engine now has deterministic procedural terrain, climate, biome, and drainage foundations, plus a compact chunk tile model, sparse player overrides, and negative-safe region coordinate mapping. Durable persistence, caching, rendering, and gameplay remain separate follow-up milestones.
+The engine now has deterministic procedural terrain, climate, biome, and drainage foundations, plus compact chunk data, negative-safe region mapping, and a bounded in-memory chunk cache with LRU eviction and dirty/pin protection. Durable persistence, rendering, and gameplay remain follow-up milestones.
 
 ## Repository layout
 
