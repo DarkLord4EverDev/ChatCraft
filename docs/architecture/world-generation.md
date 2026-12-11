@@ -41,7 +41,7 @@ precision across the entire i64 coordinate space.
 
 Run:
 
-    cargo bench -p chatcraft-worldgen --bench noise_sampling
+    cargo run --release -p chatcraft-worldgen --example noise_sampling
 
 The harness reports samples per second for 64x64 and 256x256 grids and chunk
 throughput for the two-layer terrain prototype. Results depend on the CPU,
