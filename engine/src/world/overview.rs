@@ -125,6 +125,39 @@ mod tests {
     }
 
     #[test]
+    fn includes_structure_descriptors_for_the_same_chunk() {
+        let world = world();
+        let rule = super::super::StructureRule::new(
+            super::super::StructureKind::Watchtower,
+            super::super::StructureCategory::Wilderness,
+            vec![Biome::Forest],
+            WaterFeature::None,
+            1_000_000,
+            1,
+            super::super::StructureFootprint::new(4, 4).unwrap(),
+        )
+        .unwrap();
+        let generator = super::super::StructureGenerator::new(
+            WorldSeed::new(42),
+            super::super::StructureCatalog::new(vec![rule]).unwrap(),
+        );
+        let candidate = SiteCandidate::new(
+            TileCoord::new(-64, 128),
+            SiteEnvironment::new(Biome::Forest, WaterFeature::None),
+        );
+        let structures = generator
+            .generate_chunk(ChunkCoord::new(-1, 2), &[candidate])
+            .unwrap();
+        let overview = WorldContentOverview::new(world, structures).unwrap();
+        assert_eq!(overview.structures().len(), 1);
+        assert_eq!(
+            overview.structures()[0].kind(),
+            super::super::StructureKind::Watchtower
+        );
+        assert_eq!(overview.structures()[0].position(), TileCoord::new(-64, 128));
+    }
+
+    #[test]
     fn rejects_structures_owned_by_another_chunk() {
         let overview = world();
         let rule = super::super::StructureRule::new(
