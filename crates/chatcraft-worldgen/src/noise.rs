@@ -98,12 +98,8 @@ mod tests {
     fn rejects_non_finite_and_non_positive_frequencies() {
         for frequency in [0.0, -1.0, f64::NAN, f64::INFINITY] {
             assert_eq!(
-                FastNoiseField::new(NoiseConfig::new(
-                    1,
-                    frequency,
-                    NoiseAlgorithm::OpenSimplex2
-                ))
-                .err(),
+                FastNoiseField::new(NoiseConfig::new(1, frequency, NoiseAlgorithm::OpenSimplex2))
+                    .err(),
                 Some(NoiseConfigError::InvalidFrequency)
             );
         }
@@ -127,8 +123,7 @@ mod tests {
             NoiseAlgorithm::Value,
             NoiseAlgorithm::Cellular,
         ] {
-            let field =
-                FastNoiseField::new(NoiseConfig::new(7, 0.01, algorithm)).unwrap();
+            let field = FastNoiseField::new(NoiseConfig::new(7, 0.01, algorithm)).unwrap();
             assert!(field.sample(123.0, -456.0).is_finite());
         }
     }
