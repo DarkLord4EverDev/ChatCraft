@@ -46,6 +46,14 @@ this repository; it does not replace the design documents or contributor review.
 - Never claim a command, test, benchmark, or CI job passed unless its result was
   observed.
 
+## UI and design work
+
+Before changing the Playground or either Wiki, read
+[Design and interface review](docs/development/design-review.md). Treat it as
+the project-specific synthesis of the design references: use their methods
+selectively, preserve the identity of each surface, and do not install or copy
+whole skill collections into the repository.
+
 ## Validation
 
 Run the relevant checks before proposing a change:
