@@ -51,7 +51,14 @@ Each rule declares eligible biomes, required water context, placement density,
 overlap priority, category, and activity kinds. The catalog is intentionally
 small and not yet a complete content/balance specification.
 
-## Player interaction
+## Consolidated player interaction
+
+WorldOverview represents the generated sites in one chunk and exposes both
+the complete site list and a deduplicated set of activities available there.
+Each site's own activity list remains available for choosing a destination.
+A future application response can add site-owned resource summaries, NPCs,
+quests, services, events, and player-specific availability without requiring
+the player to issue separate discovery commands for every object.
 
 Player-facing APIs should address a site or current location by stable identity
 and return a consolidated overview of activities and relevant state. Travel is

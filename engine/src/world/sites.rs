@@ -1,6 +1,7 @@
 //! Biome-aware, deterministic gameplay-site placement.
 use super::generator::{Biome, random::mix64};
 use super::{ChunkCoord, TileCoord, WorldSeed};
+use std::collections::BTreeSet;
 use std::{error::Error, fmt};
 
 pub const SITE_PLACEMENT_VERSION: u32 = 1;
@@ -475,6 +476,38 @@ impl WorldSite {
     }
 }
 
+/// Consolidated, deterministic view of the generated sites in one chunk.
+///
+/// This is the natural starting overview for a player at a chunk location.
+/// Individual sites retain their own activity lists; activities() provides
+/// the deduplicated set available somewhere in this chunk.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WorldOverview {
+    chunk: ChunkCoord,
+    sites: Vec<WorldSite>,
+}
+
+impl WorldOverview {
+    #[must_use]
+    pub const fn chunk(&self) -> ChunkCoord {
+        self.chunk
+    }
+
+    #[must_use]
+    pub fn sites(&self) -> &[WorldSite] {
+        &self.sites
+    }
+
+    #[must_use]
+    pub fn activities(&self) -> Vec<SiteActivity> {
+        let mut activities = BTreeSet::new();
+        for site in &self.sites {
+            activities.extend(site.activities().iter().copied());
+        }
+        activities.into_iter().collect()
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SiteCatalogError {
     InvalidRule(SiteKind),
@@ -562,6 +595,18 @@ impl SiteGenerator {
             }
         }
         Ok(sites)
+    }
+
+    /// Generates the consolidated chunk-level view used by location overviews.
+    pub fn generate_overview(
+        &self,
+        coord: ChunkCoord,
+        candidates: &[SiteCandidate],
+    ) -> Result<WorldOverview, SiteCatalogError> {
+        Ok(WorldOverview {
+            chunk: coord,
+            sites: self.generate_chunk(coord, candidates)?,
+        })
     }
 }
 fn hash_site(seed: WorldSeed, p: TileCoord, kind: SiteKind) -> u64 {
@@ -702,6 +747,50 @@ mod tests {
         assert_eq!(
             SiteCatalog::new(vec![rule.clone(), rule]),
             Err(SiteCatalogError::DuplicateKind(SiteKind::Village))
+        );
+    }
+
+    #[test]
+    fn overview_lists_all_sites_and_deduplicates_available_activities() {
+        let village = SiteRule::new(
+            SiteKind::Village,
+            SiteCategory::Built,
+            vec![Biome::Forest],
+            WaterFeature::None,
+            SCALE,
+            1,
+            vec![SiteActivity::Trade, SiteActivity::Quest],
+        )
+        .unwrap();
+        let fishing = SiteRule::new(
+            SiteKind::FishingGround,
+            SiteCategory::Natural,
+            vec![Biome::Forest],
+            WaterFeature::River,
+            SCALE,
+            1,
+            vec![SiteActivity::Fish, SiteActivity::Trade],
+        )
+        .unwrap();
+        let generator = SiteGenerator::new(
+            WorldSeed::new(77),
+            SiteCatalog::new(vec![village, fishing]).unwrap(),
+        );
+        let overview = generator
+            .generate_overview(
+                ChunkCoord::new(0, 0),
+                &[
+                    candidate(2, 3, Biome::Forest, WaterFeature::None),
+                    candidate(8, 9, Biome::Forest, WaterFeature::River),
+                ],
+            )
+            .unwrap();
+
+        assert_eq!(overview.chunk(), ChunkCoord::new(0, 0));
+        assert_eq!(overview.sites().len(), 2);
+        assert_eq!(
+            overview.activities(),
+            vec![SiteActivity::Fish, SiteActivity::Quest, SiteActivity::Trade]
         );
     }
 
