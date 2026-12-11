@@ -1,301 +1,248 @@
-const byId = (id) => document.getElementById(id);
-const controls = {
-  seed: byId("seed"),
-  x: byId("origin-x"),
-  y: byId("origin-y"),
-};
-
-const CHUNK_SIZE = 64;
-const BASE_VIEWPORT_SIZE = 128;
-const MAX_DIMENSION = 0xffff_ffff;
-let zoomLevel = 0;
+const $ = (id) => document.getElementById(id);
+const canvas = $("world-map");
+const ctx = canvas.getContext("2d", { alpha: false });
+const viewport = $("map-viewport");
+const CHUNK = 64;
+const MAX_CACHE = 256;
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 8;
 const MAX_SEED = 18_446_744_073_709_551_615n;
-
+let seed = "42";
+let centerX = 0;
+let centerY = 0;
+let zoom = 2;
 let worker;
 let workerReady = false;
-let workerBusy = false;
-let pendingRequest = null;
-let requestSequence = 0;
-let latestRequestId = 0;
-let loadingTimer = null;
-let objectUrl = null;
-let renderedPng = null;
+let requestId = 0;
+let queue = [];
+let pending = new Map();
+const cache = new Map();
+let dirty = true;
+let dragging = null;
+let cursor = { x: 0, y: 0 };
+let raf = 0;
 
-function dimensionsAt(level = zoomLevel) {
-  const side = BASE_VIEWPORT_SIZE * (2 ** level);
-  if (!Number.isSafeInteger(side) || side < 64 || side > MAX_DIMENSION) {
-    throw new Error("The requested zoom level exceeds the WebAssembly image dimension range.");
+function validSeed() {
+  const value = $("seed").value.trim();
+  if (!/^\d+$/.test(value) || BigInt(value) > MAX_SEED) throw new Error("Seed must be an unsigned 64-bit integer.");
+  return value;
+}
+function resize() {
+  const rect = viewport.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(1, Math.round(rect.width * dpr));
+  const h = Math.max(1, Math.round(rect.height * dpr));
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w; canvas.height = h; dirty = true;
   }
-  const tiles = Math.ceil(side / 64) * 64;
-  if (tiles > MAX_DIMENSION) throw new Error("The requested zoom level exceeds the WebAssembly image dimension range.");
-  return { width: tiles, height: tiles };
+  draw();
 }
-
-function maximumZoomOut() {
-  return Math.floor(Math.log2(MAX_DIMENSION / BASE_VIEWPORT_SIZE));
+function worldAt(px, py) {
+  return { x: centerX + (px - canvas.width / 2) / zoom, y: centerY + (py - canvas.height / 2) / zoom };
 }
-
-function updateZoomControls() {
-  byId("zoom-in").disabled = zoomLevel <= -1;
-  byId("zoom-out").disabled = zoomLevel >= maximumZoomOut();
-}
-
-function readSettings() {
-  const seedText = controls.seed.value.trim();
-  if (!/^[0-9]+$/.test(seedText)) {
-    throw new Error("World seed must contain unsigned whole-number digits only.");
+function chunkOrigin(cx, cy) { return { x: cx * CHUNK, y: cy * CHUNK }; }
+function keyFor(x, y) { return seed + ":" + x + ":" + y; }
+function visibleChunks() {
+  const halfW = canvas.width / zoom / 2, halfH = canvas.height / zoom / 2;
+  const minX = Math.floor((centerX - halfW) / CHUNK) - 1;
+  const maxX = Math.floor((centerX + halfW) / CHUNK) + 1;
+  const minY = Math.floor((centerY - halfH) / CHUNK) - 1;
+  const maxY = Math.floor((centerY + halfH) / CHUNK) + 1;
+  const chunks = [];
+  for (let cy = minY; cy <= maxY; cy++) for (let cx = minX; cx <= maxX; cx++) {
+    if (!Number.isSafeInteger(cx * CHUNK) || !Number.isSafeInteger(cy * CHUNK)) continue;
+    const origin = chunkOrigin(cx, cy);
+    chunks.push({ cx, cy, x: origin.x, y: origin.y, key: keyFor(origin.x, origin.y),
+      distance: (cx * CHUNK + CHUNK / 2 - centerX) ** 2 + (cy * CHUNK + CHUNK / 2 - centerY) ** 2 });
   }
-
-  const seed = BigInt(seedText);
-  const x = Number(controls.x.value);
-  const y = Number(controls.y.value);
-
-  if (seed > MAX_SEED) throw new Error("World seed exceeds the unsigned 64-bit range.");
-  if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) {
-    throw new Error("World coordinates must be safe whole numbers.");
-  }
-
-  return { seed: seed.toString(), x, y };
+  return chunks.sort((a, b) => a.distance - b.distance).slice(0, 256);
 }
-
-function clearLoadingTimer() {
-  if (loadingTimer !== null) {
-    window.clearTimeout(loadingTimer);
-    loadingTimer = null;
-  }
-}
-
-function showError(message) {
-  clearLoadingTimer();
-  byId("error-panel").textContent = message;
-  byId("error-panel").hidden = false;
-  byId("loading").hidden = true;
-  if (!objectUrl) byId("map-image").hidden = true;
-  byId("status").textContent = "Generation failed";
-  byId("download").disabled = !renderedPng;
-}
-
-function updateUrl(settings) {
-  const url = new URL(window.location.href);
-  url.searchParams.set("seed", settings.seed);
-  url.searchParams.set("x", String(settings.x));
-  url.searchParams.set("y", String(settings.y));
-  url.searchParams.set("zoom", String(zoomLevel));
-  window.history.replaceState(null, "", url);
-}
-
-function loadUrlSettings() {
-  const params = new URLSearchParams(window.location.search);
-  const seed = params.get("seed");
-  const x = params.get("x");
-  const y = params.get("y");
-
-  if (seed !== null) controls.seed.value = seed;
-  if (x !== null) controls.x.value = x;
-  if (y !== null) controls.y.value = y;
-  const zoom = Number(params.get("zoom"));
-  if (Number.isInteger(zoom) && zoom >= -1 && zoom <= maximumZoomOut()) zoomLevel = zoom;
-  updateZoomControls();
-}
-
-function dispatchPendingRequest() {
-  if (!workerReady || workerBusy || !pendingRequest) return;
-
-  const request = pendingRequest;
-  pendingRequest = null;
-  workerBusy = true;
-  worker.postMessage({
-    id: request.id,
-    seed: request.settings.seed,
-    x: request.settings.x,
-    y: request.settings.y,
-    width: request.size.width,
-    height: request.size.height,
-  });
-}
-
-function generate() {
+function enqueueVisible() {
   if (!workerReady) return;
-
-  let settings;
-  try {
-    settings = readSettings();
-  } catch (error) {
-    latestRequestId = ++requestSequence;
-    pendingRequest = null;
-    showError(error instanceof Error ? error.message : String(error));
-    return;
+  const visible = visibleChunks();
+  const wanted = new Set(visible.map((item) => item.key));
+  queue = queue.filter((item) => wanted.has(item.key));
+  for (const item of visible) {
+    if (cache.has(item.key) || pending.has(item.key) || queue.some((queued) => queued.key === item.key)) continue;
+    queue.push({ ...item, id: ++requestId });
   }
-
-  const id = ++requestSequence;
-  latestRequestId = id;
-  let size;
-  try {
-    size = dimensionsAt();
-  } catch (error) {
-    showError(error instanceof Error ? error.message : String(error));
-    return;
-  }
-  pendingRequest = { id, settings, size };
-  byId("error-panel").hidden = true;
-  byId("status").textContent = "Preparing map…";
-  updateUrl(settings);
-
-  clearLoadingTimer();
-  byId("loading").hidden = true;
-  loadingTimer = window.setTimeout(() => {
-    if (latestRequestId === id) {
-      byId("loading").hidden = false;
-      byId("map-image").hidden = true;
-      byId("status").textContent = "Generating map…";
-    }
-  }, 500);
-
-  dispatchPendingRequest();
+  queue.sort((a, b) => a.distance - b.distance);
+  dispatch();
+  $("chunk-count").textContent = visible.length + " chunks in view";
+  $("render-readout").textContent = cache.size + " chunks cached";
+  $("map-loading").hidden = pending.size === 0 && queue.length === 0;
 }
-
-async function displayMap(message) {
-  if (message.id !== latestRequestId) return;
-
-  const bytes = new Uint8Array(message.png);
-  const nextUrl = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
-  const image = byId("map-image");
-
-  try {
-    image.src = nextUrl;
-    await image.decode();
-    if (message.id !== latestRequestId) {
-      URL.revokeObjectURL(nextUrl);
-      return;
-    }
-
-    if (objectUrl) URL.revokeObjectURL(objectUrl);
-    objectUrl = nextUrl;
-    renderedPng = bytes;
-    image.hidden = false;
-    byId("loading").hidden = true;
-    byId("error-panel").hidden = true;
-    byId("download").disabled = false;
-    byId("dimensions").textContent = message.width + " × " + message.height +
-      " tiles · " + (message.width / CHUNK_SIZE) + " × " +
-      (message.height / CHUNK_SIZE) + " chunks";
-    byId("status").textContent = "Seed " + message.seed + " · Origin (" +
-      message.x + ", " + message.y + ") · " + message.elapsedMs.toFixed(1) + " ms";
-  } catch {
-    URL.revokeObjectURL(nextUrl);
-    if (message.id === latestRequestId) {
-      showError("The engine returned image data that the browser could not decode. Try another seed or refresh the page.");
-    }
+function dispatch() {
+  while (workerReady && pending.size < 2 && queue.length) {
+    const item = queue.shift();
+    pending.set(item.key, item.id);
+    worker.postMessage({ type: "chunk", id: item.id, key: item.key, seed, x: item.x, y: item.y });
   }
+  $("map-loading").hidden = pending.size === 0 && queue.length === 0;
 }
-
-function handleWorkerMessage({ data }) {
-  if (data.type === "ready") {
-    workerReady = true;
-    byId("loading").hidden = true;
-    byId("status").textContent = "Rust engine ready";
-    generate();
-    return;
-  }
-
-  if (data.type === "init-error") {
-    showError(data.message);
-    byId("generate").disabled = true;
-    return;
-  }
-
-  if (data.type !== "result" && data.type !== "error") return;
-
-  workerBusy = false;
-  if (data.id === latestRequestId) {
-    clearLoadingTimer();
-    if (data.type === "error") {
-      showError(data.message);
+function markDirty() {
+  dirty = true;
+  if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); enqueueVisible(); });
+}
+function draw() {
+  if (!dirty) return;
+  dirty = false;
+  const w = canvas.width, h = canvas.height;
+  ctx.fillStyle = "#0b130e"; ctx.fillRect(0, 0, w, h);
+  const halfW = w / zoom / 2, halfH = h / zoom / 2;
+  const left = centerX - halfW, top = centerY - halfH;
+  const minX = Math.floor(left / CHUNK) - 1, maxX = Math.floor((centerX + halfW) / CHUNK) + 1;
+  const minY = Math.floor(top / CHUNK) - 1, maxY = Math.floor((centerY + halfH) / CHUNK) + 1;
+  for (let cy = minY; cy <= maxY; cy++) for (let cx = minX; cx <= maxX; cx++) {
+    const x = cx * CHUNK, y = cy * CHUNK;
+    const key = keyFor(x, y), bitmap = cache.get(key);
+    const sx = (x - left) * zoom, sy = (y - top) * zoom, size = CHUNK * zoom;
+    if (bitmap) {
+      cache.delete(key); cache.set(key, bitmap);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(bitmap, sx, sy, size + .5, size + .5);
     } else {
-      void displayMap(data);
+      ctx.fillStyle = "#18241b"; ctx.fillRect(sx, sy, size + .5, size + .5);
+    }
+    if ($("layer-chunks").checked && zoom >= 1.25) {
+      ctx.strokeStyle = "rgba(218,235,211,.23)"; ctx.lineWidth = 1;
+      ctx.strokeRect(Math.round(sx) + .5, Math.round(sy) + .5, size, size);
     }
   }
-
-  if (pendingRequest) {
-    dispatchPendingRequest();
-  }
+  const center = worldAt(cursor.x, cursor.y);
+  $("cursor-readout").textContent = "X " + Math.floor(center.x) + " · Y " + Math.floor(center.y);
+  $("center-readout").textContent = "Center: " + Math.round(centerX) + ", " + Math.round(centerY);
+  $("zoom-label").textContent = zoom.toFixed(zoom % 1 ? 1 : 0) + "×";
 }
-
-function downloadPng() {
-  if (!renderedPng) return;
-  const url = URL.createObjectURL(new Blob([renderedPng], { type: "image/png" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "chatcraft-" + controls.seed.value + "-biomes.png";
-  document.body.append(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+function invalidateSeed() {
+  seed = validSeed();
+  for (const bitmap of cache.values()) bitmap.close();
+  cache.clear(); pending.clear(); queue = [];
+  markDirty();
 }
-
-function copyViewLink() {
-  let settings;
-  try {
-    settings = readSettings();
-  } catch (error) {
-    showError(error instanceof Error ? error.message : String(error));
-    return;
+function updateUrl() {
+  const url = new URL(location.href);
+  url.searchParams.set("seed", seed); url.searchParams.set("x", Math.round(centerX));
+  url.searchParams.set("y", Math.round(centerY)); url.searchParams.set("zoom", zoom);
+  history.replaceState(null, "", url);
+}
+function panTo(x, y) {
+  centerX = x; centerY = y;
+  $("goto-x").value = Math.round(x); $("goto-y").value = Math.round(y);
+  updateUrl(); markDirty();
+}
+function minimumZoom() {
+  const safeChunkBudget = 160;
+  return Math.max(MIN_ZOOM, Math.sqrt((canvas.width * canvas.height) / (safeChunkBudget * CHUNK * CHUNK)));
+}
+function setZoom(next, anchorX = canvas.width / 2, anchorY = canvas.height / 2) {
+  const before = worldAt(anchorX, anchorY);
+  zoom = Math.max(minimumZoom(), Math.min(MAX_ZOOM, next));
+  centerX = before.x - (anchorX - canvas.width / 2) / zoom;
+  centerY = before.y - (anchorY - canvas.height / 2) / zoom;
+  updateUrl(); markDirty();
+}
+function handleWorker({ data }) {
+  if (data.type === "ready") {
+    workerReady = true; $("engine-status").innerHTML = "<i></i> Rust engine ready";
+    markDirty(); return;
   }
-
-  updateUrl(settings);
-  const url = window.location.href;
-  if (navigator.clipboard && window.isSecureContext) {
-    navigator.clipboard.writeText(url).then(() => {
-      byId("copy-link").textContent = "Link copied";
-      window.setTimeout(() => { byId("copy-link").textContent = "Copy view link"; }, 1600);
-    }).catch(() => {
-      byId("status").textContent = "Copy failed. Copy the URL from your browser address bar.";
-    });
+  if (data.type === "init-error") {
+    $("map-error").textContent = data.message; $("map-error").hidden = false; return;
+  }
+  if (data.type !== "chunk" && data.type !== "chunk-error") return;
+  if (pending.get(data.key) === data.id) pending.delete(data.key);
+  if (data.type === "chunk") {
+    const current = new URLSearchParams(location.search).get("seed") || $("seed").value;
+    if (data.key.startsWith(current + ":")) {
+      const blob = new Blob([data.png], { type: "image/png" });
+      createImageBitmap(blob).then((bitmap) => {
+        if (data.key.startsWith(seed + ":")) {
+          const old = cache.get(data.key); if (old) old.close();
+          cache.set(data.key, bitmap);
+          while (cache.size > MAX_CACHE) { const [oldKey, oldBitmap] = cache.entries().next().value; cache.delete(oldKey); oldBitmap.close(); }
+          markDirty();
+        } else bitmap.close();
+      }).catch(() => {});
+    }
   } else {
-    byId("status").textContent = "Clipboard access unavailable. Copy the URL from your browser address bar.";
+    $("map-error").textContent = data.message; $("map-error").hidden = false;
   }
+  dispatch();
+  $("render-readout").textContent = cache.size + " chunks cached";
 }
-
-for (const input of [controls.seed, controls.x, controls.y]) {
-  input.addEventListener("change", generate);
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") generate();
-  });
+function pointerDown(event) {
+  viewport.setPointerCapture(event.pointerId);
+  dragging = { id: event.pointerId, x: event.clientX, y: event.clientY, centerX, centerY };
+  viewport.classList.add("dragging");
 }
-
-byId("generate").addEventListener("click", generate);
-byId("zoom-in").addEventListener("click", () => {
-  zoomLevel = Math.max(-1, zoomLevel - 1);
-  updateZoomControls();
-  generate();
+function pointerMove(event) {
+  const rect = canvas.getBoundingClientRect();
+  cursor = { x: (event.clientX - rect.left) * canvas.width / rect.width, y: (event.clientY - rect.top) * canvas.height / rect.height };
+  if (dragging && dragging.id === event.pointerId) {
+    const dpr = canvas.width / rect.width;
+    centerX = dragging.centerX - (event.clientX - dragging.x) * dpr / zoom;
+    centerY = dragging.centerY - (event.clientY - dragging.y) * dpr / zoom;
+    $("goto-x").value = Math.round(centerX); $("goto-y").value = Math.round(centerY);
+    updateUrl();
+  }
+  markDirty();
+}
+function pointerUp(event) {
+  if (!dragging || dragging.id !== event.pointerId) return;
+  const rect = canvas.getBoundingClientRect();
+  cursor = { x: (event.clientX - rect.left) * canvas.width / rect.width, y: (event.clientY - rect.top) * canvas.height / rect.height };
+  const moved = Math.abs(event.clientX - dragging.x) + Math.abs(event.clientY - dragging.y);
+  dragging = null; viewport.classList.remove("dragging");
+  if (moved < 5) {
+    const point = worldAt(cursor.x, cursor.y);
+    const cx = Math.floor(point.x / CHUNK), cy = Math.floor(point.y / CHUNK);
+    $("inspect-title").textContent = "Chunk (" + cx + ", " + cy + ")";
+    $("inspect-description").textContent = "World tiles " + (cx * CHUNK) + "…" + (cx * CHUNK + 63) + " X, " + (cy * CHUNK) + "…" + (cy * CHUNK + 63) + " Y. Biome detail is visible on the map; resources and structures will be added through the engine inspection API.";
+  }
+  markDirty();
+}
+function loadUrl() {
+  const params = new URLSearchParams(location.search);
+  if (params.has("seed")) $("seed").value = params.get("seed");
+  if (params.has("x")) centerX = Number(params.get("x")) || 0;
+  if (params.has("y")) centerY = Number(params.get("y")) || 0;
+  if (params.has("zoom")) zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(params.get("zoom")) || 2));
+  seed = validSeed();
+  $("goto-x").value = Math.round(centerX); $("goto-y").value = Math.round(centerY);
+}
+$("go-to").addEventListener("click", () => {
+  const x = Number($("goto-x").value), y = Number($("goto-y").value);
+  if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) { $("map-error").textContent = "Coordinates must be safe whole numbers."; $("map-error").hidden = false; return; }
+  panTo(x, y);
 });
-byId("zoom-out").addEventListener("click", () => {
-  zoomLevel = Math.min(maximumZoomOut(), zoomLevel + 1);
-  updateZoomControls();
-  generate();
+$("seed").addEventListener("change", () => { try { invalidateSeed(); updateUrl(); $("map-error").hidden = true; } catch (error) { $("map-error").textContent = error.message; $("map-error").hidden = false; } });
+$("random-seed").addEventListener("click", () => {
+  const words = new Uint32Array(2); crypto.getRandomValues(words);
+  $("seed").value = ((BigInt(words[0]) << 32n) | BigInt(words[1])).toString();
+  try { invalidateSeed(); updateUrl(); } catch (error) { $("map-error").textContent = error.message; $("map-error").hidden = false; }
 });
-byId("random-seed").addEventListener("click", () => {
-  const bytes = new Uint32Array(2);
-  crypto.getRandomValues(bytes);
-  controls.seed.value = ((BigInt(bytes[0]) << 32n) | BigInt(bytes[1])).toString();
-  generate();
+$("zoom-in").addEventListener("click", () => setZoom(zoom * 1.5));
+$("zoom-out").addEventListener("click", () => setZoom(zoom / 1.5));
+$("recenter").addEventListener("click", () => panTo(0, 0));
+$("layer-chunks").addEventListener("change", markDirty);
+$("copy-link").addEventListener("click", async () => {
+  updateUrl();
+  try { await navigator.clipboard.writeText(location.href); $("copy-link").textContent = "Copied"; setTimeout(() => $("copy-link").textContent = "Share view", 1400); }
+  catch { $("map-error").textContent = "Clipboard unavailable. Copy the address bar URL instead."; $("map-error").hidden = false; }
 });
-byId("reset-origin").addEventListener("click", () => {
-  controls.x.value = "0";
-  controls.y.value = "0";
-  generate();
-});
-byId("download").addEventListener("click", downloadPng);
-byId("copy-link").addEventListener("click", copyViewLink);
-
-loadUrlSettings();
-updateZoomControls();
+viewport.addEventListener("pointerdown", pointerDown);
+viewport.addEventListener("pointermove", pointerMove);
+viewport.addEventListener("pointerup", pointerUp);
+viewport.addEventListener("pointercancel", pointerUp);
+viewport.addEventListener("wheel", (event) => {
+  event.preventDefault();
+  const rect = canvas.getBoundingClientRect(), dpr = canvas.width / rect.width;
+  setZoom(zoom * (event.deltaY < 0 ? 1.2 : 1 / 1.2), (event.clientX - rect.left) * dpr, (event.clientY - rect.top) * dpr);
+}, { passive: false });
+window.addEventListener("resize", resize);
+loadUrl();
 worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
-worker.addEventListener("message", handleWorkerMessage);
-worker.addEventListener("error", (event) => {
-  workerReady = false;
-  pendingRequest = null;
-  showError("The background world generator stopped unexpectedly. Refresh the page to restart it.");
-  byId("generate").disabled = true;
-  byId("status").textContent = event.message || "Web Worker error";
-});
+worker.addEventListener("message", handleWorker);
+worker.addEventListener("error", (event) => { $("engine-status").textContent = "Worker failed"; $("map-error").textContent = event.message || "World worker stopped."; $("map-error").hidden = false; });
+resize();
