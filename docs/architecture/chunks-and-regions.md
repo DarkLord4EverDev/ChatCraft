@@ -22,14 +22,14 @@ A chunk's base tile data is represented by a palette:
 - Each distinct `TileId` appears once in the palette.
 - Each tile stores a packed palette index.
 - The index width is the minimum number of bits needed for the palette.
-- A 64×64 chunk has 4,096 tile positions; at most 12 bits are needed per
-  palette index.
 - Packed indices are stored in 64-bit words and may cross word boundaries.
+- Palette encoding is selected only when its palette and index payload is
+  smaller than storing all tile IDs directly as 16-bit values.
 
-For example, a chunk containing one tile kind uses one bit per index (the
-minimum representation), while a chunk containing 4,096 distinct tile kinds
-uses 12 bits per index. This is an in-memory representation, not yet a durable
-binary file format.
+A chunk containing one tile kind uses one bit per index. A high-cardinality
+chunk falls back to direct 16-bit tile IDs when palette overhead would make it
+larger. This is an in-memory representation, not yet a durable binary file
+format.
 
 The tile ID is an engine-level identifier. A tile catalog and the conversion
 from continuous terrain/climate samples into gameplay tile kinds are separate
