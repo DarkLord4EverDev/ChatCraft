@@ -1,0 +1,57 @@
+site_name: ChatCraft Technical Wiki
+site_description: Technical reference for ChatCraft architecture, engine, world systems, gameplay, and development.
+site_url: https://darklord4everdev.github.io/ChatCraft/docs/
+repo_url: https://github.com/DarkLord4EverDev/ChatCraft
+repo_name: DarkLord4EverDev/ChatCraft
+edit_uri: edit/main/docs/
+docs_dir: docs
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+  palette:
+    - scheme: default
+      primary: indigo
+      accent: indigo
+    - scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Switch to dark mode
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - tables
+nav:
+  - Home: index.md
+  - Project:
+      - Status: status.md
+      - Roadmap: roadmap.md
+      - Glossary: glossary.md
+  - Architecture:
+      - Overview: architecture/README.md
+      - World generation: architecture/world-generation.md
+      - Chunks and regions: architecture/chunks-and-regions.md
+      - Chunk cache: architecture/chunk-cache.md
+      - Hydrology: architecture/hydrology.md
+      - World rendering: architecture/world-rendering.md
+      - World sites: architecture/world-sites.md
+      - Structures: architecture/structures.md
+      - Resources: architecture/resources.md
+      - Gameplay: architecture/gameplay.md
+      - Playground: architecture/playground.md
+      - WASM contract: architecture/wasm-contract.md
+  - Development:
+      - Getting started: development/getting-started.md
+      - Documentation rules: development/documentation.md
+  - Decisions: decisions/

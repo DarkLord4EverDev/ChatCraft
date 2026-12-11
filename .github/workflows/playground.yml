@@ -2,95 +2,74 @@ name: World Playground
 
 on:
   pull_request:
-    paths:
-      - "engine/**"
-      - "playground/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "rust-toolchain.toml"
-      - "rustfmt.toml"
-      - ".github/workflows/ci.yml"
-      - ".github/workflows/playground.yml"
+    paths: ["engine/**", "playground/**", "docs/**", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "rustfmt.toml", "mkdocs.yml", "requirements-docs.txt", ".github/workflows/ci.yml", ".github/workflows/playground.yml"]
   push:
     branches: [main]
-    paths:
-      - "engine/**"
-      - "playground/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "rust-toolchain.toml"
-      - "rustfmt.toml"
-      - ".github/workflows/ci.yml"
-      - ".github/workflows/playground.yml"
+    paths: ["engine/**", "playground/**", "docs/**", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "rustfmt.toml", "mkdocs.yml", "requirements-docs.txt", ".github/workflows/ci.yml", ".github/workflows/playground.yml"]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: playground-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
   build:
-    name: Build WebAssembly playground
+    name: Build Playground and documentation
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install Rust and WebAssembly target
-        uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
-
-      - name: Cache Rust build artifacts
-        uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
             .
             playground/wasm
-
       - name: Check adapter formatting
         run: cargo fmt --manifest-path playground/wasm/Cargo.toml -- --check
-
       - name: Check adapter with Clippy
         run: cargo clippy --manifest-path playground/wasm/Cargo.toml --all-targets -- -D warnings
-
       - name: Test adapter
         run: cargo test --manifest-path playground/wasm/Cargo.toml --all-targets
-
       - name: Check browser module syntax
         run: |
           node --input-type=module --check < playground/site/app.js
           node --input-type=module --check < playground/site/worker.js
-
       - name: Install matching wasm-bindgen CLI
         run: cargo install wasm-bindgen-cli --version 0.2.100 --locked
-
       - name: Build engine adapter
         run: cargo build --release --manifest-path playground/wasm/Cargo.toml --target wasm32-unknown-unknown
-
       - name: Generate browser bindings
         run: |
           mkdir -p dist/pkg
           wasm-bindgen --target web --out-dir dist/pkg playground/wasm/target/wasm32-unknown-unknown/release/playground.wasm
-
-      - name: Assemble static site
+      - name: Assemble Playground
         run: |
           cp -R playground/site/. dist/
           test -s dist/index.html
           test -s dist/app.js
           test -s dist/pkg/playground.js
           test -s dist/pkg/playground_bg.wasm
-
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+          cache: pip
+          cache-dependency-path: requirements-docs.txt
+      - name: Install documentation dependencies
+        run: python -m pip install -r requirements-docs.txt
+      - name: Build technical wiki
+        run: mkdocs build --strict --site-dir dist/docs
+      - name: Verify published documentation
+        run: |
+          test -s dist/docs/index.html
+          test -s dist/docs/search/search_index.json
       - name: Upload Pages artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
-
   deploy:
     name: Deploy GitHub Pages
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -103,9 +82,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5.0.0
-
+      - uses: actions/configure-pages@v5.0.0
       - name: Deploy site
         id: deployment
         uses: actions/deploy-pages@v4
