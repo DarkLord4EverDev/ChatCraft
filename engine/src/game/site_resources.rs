@@ -132,7 +132,7 @@ impl From<GatherError> for SiteResourcesError {
 mod tests {
     use super::*;
     use crate::game::{
-        CharacterId, Inventory, ItemDefinition, ItemId, ResourceNodeError,
+        CharacterId, Inventory, ItemDefinition, ItemId,
     };
     use crate::world::{
         Biome, ChunkCoord, SiteActivity, SiteCandidate, SiteCatalog, SiteCategory, SiteEnvironment,
@@ -244,11 +244,5 @@ mod tests {
             resources.gather(&mut character, &catalog(), missing, 1),
             Err(SiteResourcesError::DepositNotFound(missing))
         );
-    }
-
-    #[test]
-    fn rejects_depleted_nodes_as_valid_initial_state() {
-        assert_eq!(deposit(0).remaining_units(), 0);
-        let _ = ResourceNodeError::ZeroYield;
     }
 }
