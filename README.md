@@ -16,7 +16,7 @@ The project is being built from the engine outward. Its first milestones establi
 
 ## Development status
 
-The engine has deterministic world generation, climate, biome and drainage systems; compact chunks and regions; a bounded chunk cache; ASCII/PNG biome-map rendering; biome-aware site rules and deterministic placement over environment candidates; and gameplay foundations for item definitions, transactional inventories, discrete character locations, site-owned atomic resource gathering, and consolidated chunk gameplay overviews. Region-scale hydrology continuity, durable persistence, crafting, and multiplayer state remain future milestones.
+The engine has deterministic world generation, climate, biome and depression-conditioned drainage; compact chunks and regions; a bounded chunk cache; ASCII/PNG biome-map rendering; biome-aware site rules and deterministic placement over environment candidates; and gameplay foundations for item definitions, transactional inventories, discrete character locations, site-owned atomic resource gathering, and consolidated chunk gameplay overviews. Region-scale hydrology continuity, durable persistence, crafting, and multiplayer state remain future milestones.
 
 ## Repository layout
 
