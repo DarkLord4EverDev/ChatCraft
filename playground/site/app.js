@@ -187,7 +187,7 @@ function setZoom(next, anchorX = canvas.width / 2, anchorY = canvas.height / 2) 
 }
 function handleWorker({ data }) {
   if (data.type === "ready") {
-    workerReady = true; $("engine-status").innerHTML = "<i></i> Rust engine ready";
+    workerReady = true; $("engine-status").textContent = "Rust engine ready";
     markDirty(); return;
   }
   if (data.type === "init-error") {
@@ -245,6 +245,41 @@ function handleWorker({ data }) {
   }
   dispatch();
   $("render-readout").textContent = cache.size + " chunks cached";
+}
+function inspectWorldAt(x, y) {
+  if (!workerReady) {
+    $("inspect-description").textContent = "The world engine is still starting. Try again in a moment.";
+    return;
+  }
+  const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK);
+  $("inspect-title").textContent = "Chunk (" + cx + ", " + cy + ")";
+  $("inspect-description").textContent = "Generating deterministic biome, hydrology, and site overview…";
+  worker.postMessage({ type: "inspect", id: ++requestId, key: seed + ":inspect:" + cx + ":" + cy, seed, cx, cy });
+}
+function keyboardMap(event) {
+  const key = event.key;
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(key)) {
+    event.preventDefault();
+    const step = Math.max(CHUNK, Math.round(Math.min(canvas.width, canvas.height) / zoom * 0.15));
+    if (key === "ArrowUp") centerY -= step;
+    if (key === "ArrowDown") centerY += step;
+    if (key === "ArrowLeft") centerX -= step;
+    if (key === "ArrowRight") centerX += step;
+    updateUrl();
+    markDirty();
+  } else if (key === "+" || key === "=") {
+    event.preventDefault();
+    setZoom(zoom * 1.5);
+  } else if (key === "-" || key === "_") {
+    event.preventDefault();
+    setZoom(zoom / 1.5);
+  } else if (key === "Home") {
+    event.preventDefault();
+    panTo(0, 0);
+  } else if (key === "Enter" || key === " ") {
+    event.preventDefault();
+    inspectWorldAt(centerX, centerY);
+  }
 }
 function pointerDown(event) {
   viewport.setPointerCapture(event.pointerId);
@@ -311,13 +346,7 @@ function pointerUp(event) {
   cursor = { x: (event.clientX - rect.left) * canvas.width / rect.width, y: (event.clientY - rect.top) * canvas.height / rect.height };
   const moved = Math.abs(event.clientX - dragging.x) + Math.abs(event.clientY - dragging.y);
   dragging = null; viewport.classList.remove("dragging");
-  if (moved < 5) {
-    const point = worldAt(cursor.x, cursor.y);
-    const cx = Math.floor(point.x / CHUNK), cy = Math.floor(point.y / CHUNK);
-    $("inspect-title").textContent = "Chunk (" + cx + ", " + cy + ")";
-    $("inspect-description").textContent = "Generating deterministic biome, hydrology, and site overview…";
-    worker.postMessage({ type: "inspect", id: ++requestId, key: seed + ":inspect:" + cx + ":" + cy, seed, cx, cy });
-  }
+  if (moved < 5) {\n    const point = worldAt(cursor.x, cursor.y);\n    inspectWorldAt(point.x, point.y);\n  }
   markDirty();
 }
 function loadUrl() {
@@ -351,7 +380,7 @@ $("copy-link").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(location.href); $("copy-link").textContent = "Copied"; setTimeout(() => $("copy-link").textContent = "Share view", 1400); }
   catch { $("map-error").textContent = "Clipboard unavailable. Copy the address bar URL instead."; $("map-error").hidden = false; }
 });
-viewport.addEventListener("pointerdown", pointerDown);
+viewport.addEventListener("keydown", keyboardMap);\nviewport.addEventListener("pointerdown", pointerDown);
 viewport.addEventListener("pointermove", pointerMove);
 viewport.addEventListener("pointerup", pointerUp);
 viewport.addEventListener("pointercancel", pointerUp);

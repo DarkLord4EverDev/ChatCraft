@@ -15,7 +15,7 @@
 | 5. Deplete | The deposit's remaining quantity is reduced. |
 
 <figure markdown="span">
-  ![Stylized ChatCraft landscape](../../assets/images/game-world.svg){ width="100%" }
+  ![Stylized ChatCraft landscape](../../assets/images/game-world.svg){ width="520" height="300" }
   <figcaption>Illustrative world artwork placeholder; resource locations and distributions are not shown.</figcaption>
 </figure>
 

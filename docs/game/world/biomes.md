@@ -3,7 +3,7 @@
 <div class="page-intro">Nine broad environments currently shape the world. They describe the character of a place and influence some generated destinations and structures.</div>
 
 <figure markdown="span">
-  ![Stylized landscape showing mountains, forests, grassland and water](../../assets/images/game-world.svg){ width="100%" }
+  ![Stylized landscape showing mountains, forests, grassland and water](../../assets/images/game-world.svg){ width="520" height="300" }
   <figcaption>World artwork placeholder · illustrative, not a map of generated terrain.</figcaption>
 </figure>
 

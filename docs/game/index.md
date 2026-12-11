@@ -10,7 +10,7 @@
       [Gameplay guide](gameplay/overview.md){ .secondary }
     </div>
   </div>
-  <img class="hero__art" src="../assets/images/game-world.svg" alt="Stylized landscape with mountains, water and a small settlement">
+  <img class="hero__art" src="../assets/images/game-world.svg" width="520" height="300" alt="Stylized landscape with mountains, water and a small settlement">
 </div>
 
 <div class="feature-strip">

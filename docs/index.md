@@ -10,7 +10,7 @@
       [View project status](status.md){ .secondary }
     </div>
   </div>
-  <img class="hero__art" src="assets/images/technical-systems.svg" alt="Illustrative diagram of world facts, game rules, saved state and player views">
+  <img class="hero__art" src="assets/images/technical-systems.svg" width="520" height="300" alt="Illustrative diagram of world facts, game rules, saved state and player views">
 </div>
 
 <div class="feature-strip">
