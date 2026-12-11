@@ -67,7 +67,7 @@ the complete site list and a deduplicated set of activities available there.
 Each site's own activity list remains available for choosing a destination.
 ChunkGameplayOverview now joins the generated site list with loaded
 SiteResources and returns each site's activities and current deposit summaries
-in one response. NPCs, quests, services, events, and player-specific
+in one response. Unloaded resource state is distinct from a known empty list. NPCs, quests, services, events, and player-specific
 availability can be added to this same projection without separate discovery
 commands.
 
