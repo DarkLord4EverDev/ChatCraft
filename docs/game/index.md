@@ -1,47 +1,25 @@
-<div class="home-hero game-hero" markdown>
-  <div class="home-hero__copy">
-    <div class="hero__eyebrow">ChatCraft · Game guide</div>
-    # Find your place in the world
-
-    A sandbox RPG shaped by discovery, useful places and the things you choose to do there. Explore the environments and destinations being built for ChatCraft, then follow the foundations of its gameplay.
-
-    <div class="hero__actions">
-      [Explore the world](world/biomes.md)
-      [How gameplay works](gameplay/overview.md){ .secondary }
+<div class="landing landing--game" markdown>
+  <div class="landing-hero">
+    <div class="landing-kicker">CHATCRAFT / FIELD GUIDE</div>
+    # Your world is waiting
+    <p class="landing-lede">Explore wild places, discover what they hold, and make a home in a world shaped by your choices.</p>
+    <div class="landing-actions">
+      [Explore the biomes](world/biomes.md)
+      [How the game works](gameplay/overview.md)
+    </div>
+    <div class="landing-principle"><span>THE WORLD AT A GLANCE</span><strong>Wild landscapes.<br>Forgotten places.<br>Room to make your mark.</strong></div>
+  </div>
+  <div class="landing-index">
+    <div class="landing-section-heading"><span>01 — GO EXPLORING</span><h2>Discover the world</h2><p>Start with the environments, then look closer at the places and things within them.</p></div>
+    <div class="landing-cards">
+      <a href="world/biomes.md"><span>01 / ENVIRONMENTS</span><strong>Biomes</strong><p>Forests, grasslands, mountains, tundra and ocean.</p><b>Explore environments ↗</b></a>
+      <a href="world/sites.md"><span>02 / DESTINATIONS</span><strong>World sites</strong><p>Settlements, ruins, harbors and natural landmarks.</p><b>Find destinations ↗</b></a>
+      <a href="world/structures.md"><span>03 / LANDMARKS</span><strong>Structures</strong><p>Camps, buildings and structures catalogued in the world.</p><b>Browse structures ↗</b></a>
+      <a href="world/resources.md"><span>04 / GATHERING</span><strong>Resources</strong><p>Deposits, gathering and what the current model supports.</p><b>Learn about resources ↗</b></a>
     </div>
   </div>
-  <div class="home-hero__aside">
-    <span class="home-hero__aside-label">A world of places</span>
-    <strong>Wild landscapes.<br>Settlements and ruins.<br>Resources to discover.</strong>
-    <span>World content is being developed alongside the systems that make it playable.</span>
+  <div class="landing-bottom">
+    <div><span>02 — YOUR ADVENTURE</span><strong>Explore · Gather · Build · Grow</strong><p>ChatCraft is being built as a chat-first sandbox RPG. The gameplay guide clearly separates available foundations from features still being developed.</p><p><a href="gameplay/overview.md">Read the gameplay overview →</a></p></div>
+    <div><span>03 — DEVELOPMENT NOTE</span><strong>A world in progress</strong><p>Catalogue entries describe defined content, not a promise that every location is already playable. Each guide explains its current scope.</p><p><a href="../">Visit the Technical Wiki →</a></p></div>
   </div>
 </div>
-
-## Start with the world
-
-Environments shape what can appear. Sites give locations a recognizable purpose and identity.
-
-<div class="world-entry-grid" markdown>
-  <a class="world-entry world-entry--biomes" href="world/biomes.md"><span class="world-entry__index">01 / ENVIRONMENTS</span><strong>Biomes</strong><span>From grasslands and forests to mountains, tundra and ocean.</span><em>Explore environments ↗</em></a>
-  <a class="world-entry world-entry--sites" href="world/sites.md"><span class="world-entry__index">02 / DESTINATIONS</span><strong>World sites</strong><span>Settlements, ruins, harbors and natural places with distinct identities.</span><em>Browse destinations ↗</em></a>
-  <a class="world-entry world-entry--structures" href="world/structures.md"><span class="world-entry__index">03 / LANDMARKS</span><strong>Structures</strong><span>Camps, landmarks, buildings and ruins represented in the world catalogue.</span><em>Browse structures ↗</em></a>
-  <a class="world-entry world-entry--resources" href="world/resources.md"><span class="world-entry__index">04 / GATHERING</span><strong>Resources</strong><span>How deposits and gathering are modeled, including current limitations.</span><em>Explore resources ↗</em></a>
-</div>
-
-## What can you do?
-
-ChatCraft is designed around a chat-first sandbox loop: build a character, choose where to go, interact with the world and develop over time. The complete player experience is not available yet; the gameplay guide separates implemented foundations from planned systems.
-
-<div class="play-loop" markdown>
-  <div><span>01</span><strong>Make a character</strong><p>Identity, inventory and a place in the world.</p></div><div class="play-loop__connector">→</div>
-  <div><span>02</span><strong>Choose a destination</strong><p>Explore an environment or generated site.</p></div><div class="play-loop__connector">→</div>
-  <div><span>03</span><strong>Take an action</strong><p>Gather from a deposit and, over time, do much more.</p></div><div class="play-loop__connector">→</div>
-  <div><span>04</span><strong>Shape your journey</strong><p>Keep successful changes and build toward new goals.</p></div>
-</div>
-
-[Read the gameplay overview](gameplay/overview.md) for current character, inventory and gathering foundations, plus what is still planned.
-
-!!! info "What is available today"
-    World pages describe content types currently defined by the project. A listed site or structure is not necessarily a fully playable location, and activity labels do not imply complete gameplay systems. Each reference page explains its current scope.
-
-<div class="home-crosslink">Curious about the systems behind the world? Visit the <a href="../">Technical Wiki</a> for language-independent explanations of how ChatCraft works.</div>
