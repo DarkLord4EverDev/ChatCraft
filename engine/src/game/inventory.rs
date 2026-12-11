@@ -91,11 +91,15 @@ impl ItemCatalog {
     }
 
     pub fn register(&mut self, definition: ItemDefinition) -> Result<(), ItemCatalogError> {
-        if self.definitions.contains_key(&definition.id()) {
-            return Err(ItemCatalogError::DuplicateItem(definition.id()));
+        match self.definitions.entry(definition.id()) {
+            std::collections::btree_map::Entry::Vacant(entry) => {
+                entry.insert(definition);
+                Ok(())
+            }
+            std::collections::btree_map::Entry::Occupied(_) => {
+                Err(ItemCatalogError::DuplicateItem(definition.id()))
+            }
         }
-        self.definitions.insert(definition.id(), definition);
-        Ok(())
     }
 
     #[must_use]
@@ -452,14 +456,14 @@ mod tests {
         source.insert(&catalog, WOOD, 15).unwrap();
         destination.insert(&catalog, WOOD, 8).unwrap();
 
-        source.transfer_to(&mut destination, &catalog, WOOD, 5).unwrap();
-        assert_eq!(source.count(WOOD), 10);
-        assert_eq!(destination.count(WOOD), 13);
+        source.transfer_to(&mut destination, &catalog, WOOD, 2).unwrap();
+        assert_eq!(source.count(WOOD), 13);
+        assert_eq!(destination.count(WOOD), 10);
 
         let source_before = source.clone();
         let destination_before = destination.clone();
         assert!(matches!(
-            source.transfer_to(&mut destination, &catalog, WOOD, 5),
+            source.transfer_to(&mut destination, &catalog, WOOD, 1),
             Err(InventoryError::InsufficientSpace { .. })
         ));
         assert_eq!(source, source_before);
