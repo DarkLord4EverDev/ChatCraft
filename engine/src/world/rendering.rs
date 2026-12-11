@@ -182,6 +182,65 @@ impl BiomeMap {
         output
     }
 
+    /// Encodes a cropped region with subtle outlines wherever adjacent samples
+    /// belong to different biomes. The surrounding samples provide a one-cell
+    /// halo, so contours remain continuous across independently rendered chunks.
+    pub fn encode_png_region_with_contours(
+        &self,
+        x: usize,
+        y: usize,
+        width: usize,
+        height: usize,
+    ) -> Result<Vec<u8>, MapRenderError> {
+        let map_width = self.width as usize;
+        let map_height = self.height as usize;
+        if width == 0
+            || height == 0
+            || x == 0
+            || y == 0
+            || x.checked_add(width).is_none_or(|end| end >= map_width)
+            || y.checked_add(height).is_none_or(|end| end >= map_height)
+        {
+            return Err(MapRenderError::InvalidDimensions);
+        }
+        let png_width = u32::try_from(width).map_err(|_| MapRenderError::InvalidDimensions)?;
+        let png_height = u32::try_from(height).map_err(|_| MapRenderError::InvalidDimensions)?;
+        let byte_count = width
+            .checked_mul(height)
+            .and_then(|count| count.checked_mul(3))
+            .ok_or(MapRenderError::InvalidDimensions)?;
+        let mut pixels = Vec::new();
+        pixels
+            .try_reserve_exact(byte_count)
+            .map_err(|_| MapRenderError::AllocationFailed)?;
+
+        for row in y..(y + height) {
+            for column in x..(x + width) {
+                let index = row * map_width + column;
+                let biome = self.biomes[index];
+                let boundary = self.biomes[index - 1] != biome
+                    || self.biomes[index + 1] != biome
+                    || self.biomes[index - map_width] != biome
+                    || self.biomes[index + map_width] != biome;
+                if boundary {
+                    pixels.extend_from_slice(&[31, 43, 34]);
+                } else {
+                    pixels.extend_from_slice(&biome_color(biome));
+                }
+            }
+        }
+
+        let mut output = Vec::new();
+        {
+            let mut encoder = png::Encoder::new(&mut output, png_width, png_height);
+            encoder.set_color(png::ColorType::Rgb);
+            encoder.set_depth(png::BitDepth::Eight);
+            let mut writer = encoder.write_header()?;
+            writer.write_image_data(&pixels)?;
+        }
+        Ok(output)
+    }
+
     /// Encodes the biome map as an RGB PNG image.
     pub fn encode_png(&self) -> Result<Vec<u8>, MapRenderError> {
         let byte_count = self
@@ -396,6 +455,20 @@ mod tests {
                 .chars()
                 .all(|glyph| glyph == '\n' || "~.:,Tt^sM".contains(glyph))
         );
+    }
+
+    #[test]
+    fn biome_contours_are_cropped_from_a_halo_and_have_stable_dimensions() {
+        let renderer = BiomeRenderer::new(WorldSeed::new(42)).unwrap();
+        let map = renderer
+            .generate(TileCoord::new(-1, -1), 66, 66, 1)
+            .unwrap();
+        let first = map.encode_png_region_with_contours(1, 1, 64, 64).unwrap();
+        let second = map.encode_png_region_with_contours(1, 1, 64, 64).unwrap();
+        assert_eq!(first, second);
+        assert_eq!(&first[..8], b"\x89PNG\r\n\x1a\n");
+        assert_eq!(u32::from_be_bytes(first[16..20].try_into().unwrap()), 64);
+        assert_eq!(u32::from_be_bytes(first[20..24].try_into().unwrap()), 64);
     }
 
     #[test]

@@ -55,7 +55,9 @@ function chunkOrigin(cx, cy, scale) {
   const size = worldChunkSize(scale);
   return { x: cx * size, y: cy * size };
 }
-function keyFor(x, y, scale) { return seed + ":" + scale + ":" + x + ":" + y; }
+function keyFor(x, y, scale, contours = $("layer-biome-contours").checked) {
+  return seed + ":" + (contours ? "contours:" : "plain:") + scale + ":" + x + ":" + y;
+}
 function visibleChunks() {
   const scale = lodScale(), size = worldChunkSize(scale);
   const halfW = canvas.width / zoom / 2, halfH = canvas.height / zoom / 2;
@@ -68,7 +70,7 @@ function visibleChunks() {
     const origin = chunkOrigin(cx, cy, scale);
     if (!Number.isSafeInteger(origin.x) || !Number.isSafeInteger(origin.y)) continue;
     chunks.push({ cx, cy, x: origin.x, y: origin.y, scale,
-      key: keyFor(origin.x, origin.y, scale),
+      key: keyFor(origin.x, origin.y, scale), contours: $("layer-biome-contours").checked,
       distance: (origin.x + size / 2 - centerX) ** 2 + (origin.y + size / 2 - centerY) ** 2 });
   }
   return chunks.sort((a, b) => a.distance - b.distance).slice(0, MAX_CACHE);
@@ -93,7 +95,7 @@ function dispatch() {
   while (workerReady && pending.size < 2 && queue.length) {
     const item = queue.shift();
     pending.set(item.key, item.id);
-    worker.postMessage({ type: "chunk", id: item.id, key: item.key, seed, x: item.x, y: item.y, scale: item.scale });
+    worker.postMessage({ type: "chunk", id: item.id, key: item.key, seed, x: item.x, y: item.y, scale: item.scale, contours: item.contours });
   }
   $("map-loading").hidden = pending.size === 0 && queue.length === 0;
 }
@@ -377,6 +379,7 @@ $("random-seed").addEventListener("click", () => {
 $("zoom-in").addEventListener("click", () => setZoom(zoom * 1.5));
 $("zoom-out").addEventListener("click", () => setZoom(zoom / 1.5));
 $("recenter").addEventListener("click", () => panTo(0, 0));
+$("layer-biome-contours").addEventListener("change", markDirty);
 $("layer-chunks").addEventListener("change", markDirty);
 $("layer-sites").addEventListener("change", markDirty);
 $("layer-structures").addEventListener("change", markDirty);

@@ -42,13 +42,32 @@ impl WorldRenderer {
         origin_x: i64,
         origin_y: i64,
         scale: u32,
+        contours: bool,
     ) -> Result<Vec<u8>, JsValue> {
-        let map = self
-            .renderer
-            .generate(TileCoord::new(origin_x, origin_y), 64, 64, scale)
-            .map_err(|error| JsValue::from_str(&error.to_string()))?;
-        map.encode_png()
-            .map_err(|error| JsValue::from_str(&error.to_string()))
+        if contours {
+            let halo = i64::from(scale);
+            let origin = TileCoord::new(
+                origin_x
+                    .checked_sub(halo)
+                    .ok_or_else(|| JsValue::from_str("contour halo exceeds world coordinates"))?,
+                origin_y
+                    .checked_sub(halo)
+                    .ok_or_else(|| JsValue::from_str("contour halo exceeds world coordinates"))?,
+            );
+            let map = self
+                .renderer
+                .generate(origin, 66, 66, scale)
+                .map_err(|error| JsValue::from_str(&error.to_string()))?;
+            map.encode_png_region_with_contours(1, 1, 64, 64)
+                .map_err(|error| JsValue::from_str(&error.to_string()))
+        } else {
+            let map = self
+                .renderer
+                .generate(TileCoord::new(origin_x, origin_y), 64, 64, scale)
+                .map_err(|error| JsValue::from_str(&error.to_string()))?;
+            map.encode_png()
+                .map_err(|error| JsValue::from_str(&error.to_string()))
+        }
     }
 
     /// Return a versioned, deterministic overview of sites and structures in a chunk.
@@ -164,8 +183,8 @@ mod tests {
     #[test]
     fn renderer_reuses_fields_and_produces_valid_png() {
         let renderer = WorldRenderer::new(42).unwrap();
-        let first = renderer.render_chunk(-64, 128, 1).unwrap();
-        let second = renderer.render_chunk(-64, 128, 1).unwrap();
+        let first = renderer.render_chunk(-64, 128, 1, false).unwrap();
+        let second = renderer.render_chunk(-64, 128, 1, false).unwrap();
         assert_eq!(&first[..8], b"\x89PNG\r\n\x1a\n");
         assert_eq!(first, second);
     }
