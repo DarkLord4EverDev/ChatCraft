@@ -55,7 +55,9 @@ pub enum ItemDefinitionError {
 impl fmt::Display for ItemDefinitionError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidStackLimit => formatter.write_str("item stack limit must be greater than zero"),
+            Self::InvalidStackLimit => {
+                formatter.write_str("item stack limit must be greater than zero")
+            }
         }
     }
 }
@@ -71,7 +73,9 @@ pub enum ItemCatalogError {
 impl fmt::Display for ItemCatalogError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::DuplicateItem(item) => write!(formatter, "item {} is already registered", item.value()),
+            Self::DuplicateItem(item) => {
+                write!(formatter, "item {} is already registered", item.value())
+            }
         }
     }
 }
@@ -142,8 +146,15 @@ impl ItemStack {
 pub enum InventoryError {
     UnknownItem(ItemId),
     ZeroQuantity,
-    InsufficientSpace { requested: u32, available: u64 },
-    InsufficientItems { item: ItemId, requested: u32, available: u64 },
+    InsufficientSpace {
+        requested: u32,
+        available: u64,
+    },
+    InsufficientItems {
+        item: ItemId,
+        requested: u32,
+        available: u64,
+    },
 }
 
 impl fmt::Display for InventoryError {
@@ -151,11 +162,18 @@ impl fmt::Display for InventoryError {
         match self {
             Self::UnknownItem(item) => write!(formatter, "item {} is not registered", item.value()),
             Self::ZeroQuantity => formatter.write_str("quantity must be greater than zero"),
-            Self::InsufficientSpace { requested, available } => write!(
+            Self::InsufficientSpace {
+                requested,
+                available,
+            } => write!(
                 formatter,
                 "cannot add {requested} items; inventory can fit {available} more"
             ),
-            Self::InsufficientItems { item, requested, available } => write!(
+            Self::InsufficientItems {
+                item,
+                requested,
+                available,
+            } => write!(
                 formatter,
                 "cannot remove {requested} of item {}; inventory contains {available}",
                 item.value()
@@ -365,8 +383,12 @@ mod tests {
 
     fn catalog() -> ItemCatalog {
         let mut catalog = ItemCatalog::new();
-        catalog.register(ItemDefinition::new(WOOD, 10).unwrap()).unwrap();
-        catalog.register(ItemDefinition::new(STONE, 20).unwrap()).unwrap();
+        catalog
+            .register(ItemDefinition::new(WOOD, 10).unwrap())
+            .unwrap();
+        catalog
+            .register(ItemDefinition::new(STONE, 20).unwrap())
+            .unwrap();
         catalog
     }
 
@@ -396,7 +418,11 @@ mod tests {
         assert_eq!(inventory.count(WOOD), 25);
         assert_eq!(inventory.used_slots(), 3);
         assert_eq!(
-            inventory.slots().iter().map(|stack| stack.quantity()).collect::<Vec<_>>(),
+            inventory
+                .slots()
+                .iter()
+                .map(|stack| stack.quantity())
+                .collect::<Vec<_>>(),
             vec![10, 10, 5]
         );
     }
@@ -410,7 +436,11 @@ mod tests {
         inventory.insert(&catalog, WOOD, 5).unwrap();
 
         assert_eq!(
-            inventory.slots().iter().map(|stack| (stack.item(), stack.quantity())).collect::<Vec<_>>(),
+            inventory
+                .slots()
+                .iter()
+                .map(|stack| (stack.item(), stack.quantity()))
+                .collect::<Vec<_>>(),
             vec![(WOOD, 10), (STONE, 4), (WOOD, 3)]
         );
     }
@@ -456,7 +486,9 @@ mod tests {
         source.insert(&catalog, WOOD, 15).unwrap();
         destination.insert(&catalog, WOOD, 8).unwrap();
 
-        source.transfer_to(&mut destination, &catalog, WOOD, 2).unwrap();
+        source
+            .transfer_to(&mut destination, &catalog, WOOD, 2)
+            .unwrap();
         assert_eq!(source.count(WOOD), 13);
         assert_eq!(destination.count(WOOD), 10);
 
