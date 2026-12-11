@@ -133,11 +133,8 @@ impl Chunk {
     /// Returns the base tile before player modifications are applied.
     #[must_use]
     pub fn base_tile_at(&self, local: LocalTileCoord) -> TileId {
-        let palette_index = read_packed_index(
-            &self.packed_indices,
-            local.index(),
-            self.bits_per_index,
-        ) as usize;
+        let palette_index =
+            read_packed_index(&self.packed_indices, local.index(), self.bits_per_index) as usize;
         self.palette[palette_index]
     }
 
@@ -247,7 +244,10 @@ mod tests {
     use super::*;
 
     fn local(index: usize) -> LocalTileCoord {
-        LocalTileCoord::new((index % CHUNK_SIZE as usize) as u8, (index / CHUNK_SIZE as usize) as u8)
+        LocalTileCoord::new(
+            (index % CHUNK_SIZE as usize) as u8,
+            (index / CHUNK_SIZE as usize) as u8,
+        )
     }
 
     #[test]
@@ -299,7 +299,11 @@ mod tests {
         assert_eq!(chunk.tile_at(local(10)), TileId::new(8));
         assert_eq!(chunk.tile_at(local(20)), TileId::new(1));
         assert_eq!(
-            chunk.overrides().iter().map(|entry| entry.index()).collect::<Vec<_>>(),
+            chunk
+                .overrides()
+                .iter()
+                .map(|entry| entry.index())
+                .collect::<Vec<_>>(),
             vec![10, 300]
         );
 
