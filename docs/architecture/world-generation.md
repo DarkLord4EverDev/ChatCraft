@@ -1,0 +1,58 @@
+# World generation
+
+## Current implementation
+
+The chatcraft-worldgen crate owns procedural algorithms and depends on
+chatcraft-core only for stable world identity and coordinates.
+
+The initial implementation includes:
+
+- A Noise2D sampling interface and a FastNoise Lite adapter.
+- Perlin, OpenSimplex2, OpenSimplex2S, Value, and Cellular algorithm options.
+- f64 coordinate sampling.
+- SplitMix64 random streams derived from a world seed and subsystem ID.
+- A two-layer terrain prototype: low-frequency continentalness plus
+  higher-frequency elevation detail.
+- Deterministic 64x64 chunk generation in row-major order.
+- A local benchmark executable for 64x64 and 256x256 sampling workloads.
+
+## Determinism contract
+
+For a fixed generator version, seed, coordinates, and configuration, generation
+must return the same values on the same supported implementation. Tests cover
+repeatability, distinct seeds, negative chunk coordinates, and chunk/sample
+consistency.
+
+Cross-platform bit-for-bit floating-point identity has not yet been established.
+Do not use generated floating-point output as a durable compatibility contract
+until CI has tested the supported architectures and a versioning policy exists.
+
+Random stream IDs are stable constants owned by their subsystem. Adding random
+draws in one subsystem must not perturb another subsystem.
+
+## Coordinate precision
+
+Noise inputs use f64. This is more precise than f32, but f64 cannot represent
+every integer above 2^53. The project must define a maximum world coordinate or
+adopt a hierarchical/local-coordinate sampling strategy before claiming
+precision across the entire i64 coordinate space.
+
+## Benchmarking
+
+Run:
+
+    cargo bench -p chatcraft-worldgen --bench noise_sampling
+
+The harness reports samples per second for 64x64 and 256x256 grids and chunk
+throughput for the two-layer terrain prototype. Results depend on the CPU,
+compiler, optimization settings, thermal state, and workload. Record the
+machine and toolchain alongside any comparison. Do not add noisy microbenchmark
+thresholds to ordinary pull-request CI.
+
+## Not implemented yet
+
+- Biome and climate classification.
+- Rivers, drainage, coast shaping, erosion, and caves.
+- Resource and structure placement.
+- Chunk caching, region persistence, or rendering.
+- Cross-platform bitwise deterministic floating-point guarantees.

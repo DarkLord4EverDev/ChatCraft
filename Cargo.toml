@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/chatcraft-core"]
+members = ["crates/chatcraft-core", "crates/chatcraft-worldgen"]
 resolver = "3"
 
 [workspace.package]

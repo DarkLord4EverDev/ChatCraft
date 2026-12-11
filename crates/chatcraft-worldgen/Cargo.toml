@@ -1,0 +1,14 @@
+[package]
+name = "chatcraft-worldgen"
+version = "0.1.0"
+description = "Deterministic procedural world generation for ChatCraft."
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+chatcraft-core = { path = "../chatcraft-core" }
+fastnoise-lite = { version = "1.1.1", features = ["f64", "std"] }
+
+[[bench]]
+name = "noise_sampling"
+harness = false
