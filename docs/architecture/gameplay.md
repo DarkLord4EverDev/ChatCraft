@@ -11,7 +11,15 @@ validates the operation and owns the resulting state transition. Persistence
 will later store non-regenerable player state, but the in-memory model must not
 assume a database or wire format.
 
-## Item definitions
+## Characters
+
+CharacterId is an application-assigned stable identifier. Character owns its
+inventory but does not contain account credentials, chat-platform identity,
+sessions, or persistence metadata. The application layer is responsible for
+mapping an authenticated player/account to a character and serializing
+concurrent mutations.
+
+## Item definitions and inventory
 
 ItemId is a stable engine-level identifier. ItemDefinition currently contains
 the maximum stack size; display names, descriptions, recipes, rarity, and
@@ -23,8 +31,6 @@ silently replacing existing definitions. An inventory mutation that references
 an item absent from the supplied catalog fails. Mutations also reject a supplied
 stack limit that is smaller than an existing stack, preventing inconsistent
 catalog versions from invalidating inventory state.
-
-## Inventory
 
 Inventory has a fixed slot capacity. Each slot contains one non-empty stack of
 one item kind, and each stack is bounded by its registered ItemDefinition.
@@ -38,24 +44,38 @@ Insert, remove, and transfer are all-or-nothing operations:
 - Transfer validates source quantity and destination capacity before changing
   either inventory. If validation fails, both inventories remain unchanged.
 
-The engine does not choose how an inventory is synchronized between threads.
-The application/server layer owns the transaction boundary around a player
-operation and must prevent concurrent writes to the same inventory.
+## Gathering
+
+A ResourceNode is a finite deposit with a stable node ID, an item yield, a
+remaining unit count, and a fixed yield per gathered unit. A zero remaining
+count represents a depleted node; a zero yield is invalid.
+
+Character::gather validates the requested amount, checks the deposit and yield
+arithmetic, and inserts the reward into the character inventory before
+consuming resource units. If the inventory is full, the item is unknown, the
+requested amount is invalid, or the yield overflows, neither the inventory nor
+the resource node changes.
+
+The domain operation does not validate world position, reach, permissions,
+tool requirements, action cooldowns, or resource regeneration. The
+application/world orchestration layer must validate those rules before calling
+it. Resource nodes are currently in-memory values, not persisted world state.
 
 ## Current limitations
 
 - Inventory capacity is slot-based; weight, equipment slots, containers, and
   permissions are not modeled.
 - Item definitions are runtime data and are not yet versioned or persisted.
-- There is no player identity, character lifecycle, gathering, crafting, trade,
-  or multiplayer transaction service in this slice.
-- Inventory methods are in-memory domain operations, not durable transactions.
-  A later persistence layer must preserve atomicity and idempotency across
-  retries.
+- Character names, attributes, health, progression, equipment, and lifecycle
+  transitions are not modeled.
+- Gathering has no tool requirements, skills, range checks, cooldowns,
+  regeneration, or world placement integration.
+- Inventory and gathering methods are in-memory domain operations, not durable
+  transactions. A later persistence layer must preserve atomicity and
+  idempotency across retries.
 
 ## Next gameplay work
 
-Add character identity and lifecycle around inventory, then introduce
-server-authoritative gathering actions that consume world resources and award
-items through these inventory operations. Crafting should reuse the same
+Build a typed character lifecycle and player action boundary, then add
+resource placement and world integration. Crafting should reuse the same
 all-or-nothing inventory primitives.
