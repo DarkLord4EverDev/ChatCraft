@@ -131,9 +131,13 @@ function panTo(x, y) {
   $("goto-x").value = Math.round(x); $("goto-y").value = Math.round(y);
   updateUrl(); markDirty();
 }
+function minimumZoom() {
+  const safeChunkBudget = 160;
+  return Math.max(MIN_ZOOM, Math.sqrt((canvas.width * canvas.height) / (safeChunkBudget * CHUNK * CHUNK)));
+}
 function setZoom(next, anchorX = canvas.width / 2, anchorY = canvas.height / 2) {
   const before = worldAt(anchorX, anchorY);
-  zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, next));
+  zoom = Math.max(minimumZoom(), Math.min(MAX_ZOOM, next));
   centerX = before.x - (anchorX - canvas.width / 2) / zoom;
   centerY = before.y - (anchorY - canvas.height / 2) / zoom;
   updateUrl(); markDirty();
@@ -186,6 +190,8 @@ function pointerMove(event) {
 }
 function pointerUp(event) {
   if (!dragging || dragging.id !== event.pointerId) return;
+  const rect = canvas.getBoundingClientRect();
+  cursor = { x: (event.clientX - rect.left) * canvas.width / rect.width, y: (event.clientY - rect.top) * canvas.height / rect.height };
   const moved = Math.abs(event.clientX - dragging.x) + Math.abs(event.clientY - dragging.y);
   dragging = null; viewport.classList.remove("dragging");
   if (moved < 5) {
