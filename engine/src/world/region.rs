@@ -109,10 +109,7 @@ mod tests {
     fn region_origin_is_checked() {
         assert_eq!(RegionCoord::new(0, 0).tile_origin(), Some((0, 0)));
         assert_eq!(RegionCoord::new(i64::MAX, 0).tile_origin(), None);
-        assert_eq!(
-            RegionCoord::new(-1, -1).tile_origin(),
-            Some((-2048, -2048))
-        );
+        assert_eq!(RegionCoord::new(-1, -1).tile_origin(), Some((-2048, -2048)));
     }
 
     #[test]
