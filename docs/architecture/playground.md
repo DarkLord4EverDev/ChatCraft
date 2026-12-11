@@ -25,7 +25,7 @@ The adapter exposes the engine's deterministic `BiomeMap` renderer as PNG. There
 
 ## Feature boundaries
 
-The current Playground renders biome classifications and its chunk inspector now receives a versioned engine-owned overview containing sites, structures, and available activities. The frontend still needs generic structure-marker and richer inspection-panel presentation. It does not claim to display authoritative gameplay tiles, resource deposits, player state, elevation or hydrology overlays.
+The current Playground renders biome classifications, world-site markers, and generic structure-footprint overlays. Its chunk inspector receives a versioned engine-owned overview containing sites, structures, and available activities. Structure marker styling is category-driven, so new structure kinds automatically use the existing renderer. It does not claim to display authoritative gameplay tiles, resource deposits, player state, elevation or hydrology overlays.
 
 Resource and mutable player-state views should be added through engine-owned inspection APIs. Structure and site descriptors now share WorldContentOverview; browser code must not duplicate procedural rules. Terrain and climate tuning controls should wait until validated engine configuration types are public.
 

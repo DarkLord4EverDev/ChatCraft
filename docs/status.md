@@ -16,7 +16,7 @@
 | Structures | Partial | 26-kind catalog, rules, footprints and descriptors; no blueprints or global cross-chunk collision resolution |
 | Consolidated world content | Implemented foundation | Engine overview now joins generated sites and structures; resource/runtime state remains a separate layer |
 | Gameplay | Early foundations | Character locations, inventory and atomic gathering; no crafting/combat/quests |
-| Playground | Implemented foundation | Rust/WASM chunk viewer; generic structure/resource overlays not yet integrated |
+| Playground | Implemented foundation | Rust/WASM chunk viewer; generic site and structure overlays; resource/runtime-state overlays remain outstanding |
 
 ## Known limitations
 

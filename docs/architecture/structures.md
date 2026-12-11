@@ -37,4 +37,4 @@ Structures must require real generated context. River structures need river cont
 
 ## Playground integration
 
-Expose structures through the same consolidated chunk inspection projection as sites and resources. Generic records should carry stable ID, kind/category, anchor, footprint, and presentation metadata. The browser should render by generic category and metadata, not enumerate every structure kind. Adding a catalog entry should not require a bespoke JavaScript marker branch.
+Structures are now included in the versioned WorldContentOverview returned by the WASM chunk inspector. The Playground renders footprints using generic category styling; it does not enumerate individual structure kinds. Markers are populated for chunks the user inspects, avoiding an expensive scan of every visible chunk. Adding a catalog entry that uses an existing category and footprint contract requires no content-specific frontend change.
