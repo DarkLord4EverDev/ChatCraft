@@ -20,7 +20,9 @@ designed.
 
 ItemCatalog is an explicit registry. Duplicate IDs are rejected rather than
 silently replacing existing definitions. An inventory mutation that references
-an item absent from the supplied catalog fails.
+an item absent from the supplied catalog fails. Mutations also reject a supplied
+stack limit that is smaller than an existing stack, preventing inconsistent
+catalog versions from invalidating inventory state.
 
 ## Inventory
 
