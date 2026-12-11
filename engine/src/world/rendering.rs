@@ -254,10 +254,10 @@ mod tests {
     #[test]
     fn adjacent_viewports_match_at_their_shared_edge() {
         let seed = WorldSeed::new(77);
-        let left = BiomeMap::generate(seed, TileCoord::new(-16, 20), 16, 12).unwrap();
+        let left = BiomeMap::generate(seed, TileCoord::new(-16, 20), 17, 12).unwrap();
         let right = BiomeMap::generate(seed, TileCoord::new(0, 20), 16, 12).unwrap();
         for y in 0..12 {
-            assert_eq!(left.get(15, y), right.get(0, y));
+            assert_eq!(left.get(16, y), right.get(0, y));
         }
     }
 
