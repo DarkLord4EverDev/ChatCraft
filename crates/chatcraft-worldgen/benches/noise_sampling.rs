@@ -1,7 +1,5 @@
 use chatcraft_core::{ChunkCoord, WorldSeed};
-use chatcraft_worldgen::{
-    FastNoiseField, Noise2D, NoiseAlgorithm, NoiseConfig, TerrainGenerator,
-};
+use chatcraft_worldgen::{FastNoiseField, Noise2D, NoiseAlgorithm, NoiseConfig, TerrainGenerator};
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 
@@ -45,8 +43,7 @@ fn sample_grid(field: &impl Noise2D, edge: usize) -> f64 {
 }
 
 fn measure_terrain_chunk() -> (Duration, u64, f64) {
-    let generator =
-        TerrainGenerator::new(WorldSeed::new(42)).expect("benchmark seed is valid");
+    let generator = TerrainGenerator::new(WorldSeed::new(42)).expect("benchmark seed is valid");
     let mut checksum = 0.0;
     let mut chunks = 0_u64;
     let start = Instant::now();
@@ -98,9 +95,7 @@ fn main() {
         ] {
             let (elapsed, samples, checksum) = measure_noise(algorithm, edge);
             let rate = samples as f64 / elapsed.as_secs_f64();
-            println!(
-                "{algorithm:?} {edge}x{edge}: {rate:.0} samples/s (checksum {checksum:.6})"
-            );
+            println!("{algorithm:?} {edge}x{edge}: {rate:.0} samples/s (checksum {checksum:.6})");
         }
     }
 
