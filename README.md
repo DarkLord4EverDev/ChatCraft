@@ -16,17 +16,17 @@ The project is being built from the engine outward. Its first milestones establi
 
 ## Development status
 
-The engine now has deterministic procedural terrain, climate, biome, and drainage foundations, plus compact chunk data, negative-safe region mapping, and a bounded in-memory chunk cache with LRU eviction and dirty/pin protection. Durable persistence, rendering, and gameplay remain follow-up milestones.
+The engine has deterministic terrain, climate, biome, and drainage foundations; compact chunk data; negative-safe region mapping; a bounded in-memory chunk cache; and deterministic biome-map rendering to ASCII and PNG. Durable persistence and gameplay remain future milestones.
 
 ## Repository layout
 
-The Rust workspace starts with one platform-independent `engine` crate. Its code is organized into domain modules; separate crates will be introduced only when a boundary has a concrete reason to exist.
+The Rust workspace starts with one platform-independent engine crate. Its code is organized into domain modules; separate crates will be introduced only when a boundary has a concrete reason to exist.
 
-- `engine/` — game-domain types, world systems, and deterministic procedural generation.
-  - `engine/src/world/` — world identity, coordinates, chunk data, and region mapping.
-  - `engine/src/world/generator/` — noise, terrain, climate, biomes, and hydrology.
-- `.github/` — automation, contribution templates, and repository guidance.
-- `docs/` — architecture decisions, development workflow, and design notes.
+- engine/ — game-domain types, world systems, and deterministic procedural generation.
+  - engine/src/world/ — world identity, coordinates, chunk data, region mapping, and presentation-only map rendering.
+  - engine/src/world/generator/ — noise, terrain, climate, biomes, and hydrology.
+- .github/ — automation, contribution templates, and repository guidance.
+- docs/ — architecture decisions, development workflow, and design notes.
 
 The layout will evolve as responsibilities become concrete.
 
@@ -38,10 +38,12 @@ Install a current stable Rust toolchain with rustfmt and clippy, then run:
     cargo clippy --workspace --all-targets -- -D warnings
     cargo test --workspace --all-targets
 
-Run the local procedural-generation benchmarks with:
+Run the local procedural-generation and cache workload probes with:
 
     cargo run --release -p engine --example noise_sampling
     cargo run --release -p engine --example cache_workload
+
+Map rendering is available through world::BiomeMap. It generates a bounded viewport from a world seed and origin, then provides to_ascii() or encode_png(). See docs/architecture/world-rendering.md for the current contract and limitations.
 
 Benchmark results depend on the machine and toolchain. Record both when comparing implementations; do not treat one machine's results as universal.
 

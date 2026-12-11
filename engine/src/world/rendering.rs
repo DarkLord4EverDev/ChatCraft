@@ -1,0 +1,307 @@
+//! Deterministic, presentation-only rendering of procedural biome maps.
+//!
+//! Rendering is a view over generated world data. It does not mutate world
+//! state, assign gameplay tile IDs, or introduce a dependency on a UI platform.
+
+use super::coordinates::TileCoord;
+use super::generator::{
+    classify_biome, Biome, ClimateConfig, ClimateConfigError, ClimateGenerator,
+    TerrainGenerationError, TerrainGenerator,
+};
+use super::seed::WorldSeed;
+use std::error::Error;
+use std::fmt;
+
+/// Maximum number of pixels accepted by one map render operation.
+pub const MAX_MAP_PIXELS: usize = 1_048_576;
+
+/// Errors returned while generating or encoding a map.
+#[derive(Debug)]
+pub enum MapRenderError {
+    InvalidDimensions,
+    TooManyPixels { requested: usize, maximum: usize },
+    CoordinateOverflow,
+    Terrain(TerrainGenerationError),
+    Climate(ClimateConfigError),
+    Png(png::EncodingError),
+}
+
+impl fmt::Display for MapRenderError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidDimensions => formatter.write_str(
+                "map width and height must be non-zero and fit PNG dimensions",
+            ),
+            Self::TooManyPixels { requested, maximum } => {
+                write!(formatter, "map contains {requested} pixels; limit is {maximum}")
+            }
+            Self::CoordinateOverflow => {
+                formatter.write_str("map extent exceeds the representable world coordinates")
+            }
+            Self::Terrain(error) => error.fmt(formatter),
+            Self::Climate(error) => error.fmt(formatter),
+            Self::Png(error) => error.fmt(formatter),
+        }
+    }
+}
+
+impl Error for MapRenderError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Terrain(error) => Some(error),
+            Self::Climate(error) => Some(error),
+            Self::Png(error) => Some(error),
+            _ => None,
+        }
+    }
+}
+
+impl From<TerrainGenerationError> for MapRenderError {
+    fn from(error: TerrainGenerationError) -> Self {
+        Self::Terrain(error)
+    }
+}
+
+impl From<ClimateConfigError> for MapRenderError {
+    fn from(error: ClimateConfigError) -> Self {
+        Self::Climate(error)
+    }
+}
+
+impl From<png::EncodingError> for MapRenderError {
+    fn from(error: png::EncodingError) -> Self {
+        Self::Png(error)
+    }
+}
+
+/// A rectangular, row-major view of generated biome classifications.
+///
+/// The first element is the north-west tile at origin. Increasing x moves
+/// east; increasing y moves south. The map stores classifications, not
+/// authoritative gameplay tiles.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BiomeMap {
+    origin: TileCoord,
+    width: u32,
+    height: u32,
+    biomes: Vec<Biome>,
+}
+
+impl BiomeMap {
+    /// Generates a bounded map from deterministic terrain and climate fields.
+    pub fn generate(
+        seed: WorldSeed,
+        origin: TileCoord,
+        width: usize,
+        height: usize,
+    ) -> Result<Self, MapRenderError> {
+        if width == 0 || height == 0 {
+            return Err(MapRenderError::InvalidDimensions);
+        }
+
+        let width_u32 = u32::try_from(width).map_err(|_| MapRenderError::InvalidDimensions)?;
+        let height_u32 = u32::try_from(height).map_err(|_| MapRenderError::InvalidDimensions)?;
+        let pixel_count = width
+            .checked_mul(height)
+            .ok_or(MapRenderError::InvalidDimensions)?;
+
+        if pixel_count > MAX_MAP_PIXELS {
+            return Err(MapRenderError::TooManyPixels {
+                requested: pixel_count,
+                maximum: MAX_MAP_PIXELS,
+            });
+        }
+
+        let last_x = i64::try_from(width - 1).map_err(|_| MapRenderError::CoordinateOverflow)?;
+        let last_y = i64::try_from(height - 1).map_err(|_| MapRenderError::CoordinateOverflow)?;
+        origin.x.checked_add(last_x).ok_or(MapRenderError::CoordinateOverflow)?;
+        origin.y.checked_add(last_y).ok_or(MapRenderError::CoordinateOverflow)?;
+
+        let terrain = TerrainGenerator::new(seed)?;
+        let climate = ClimateGenerator::new(seed, ClimateConfig::default())?;
+        let mut biomes = Vec::with_capacity(pixel_count);
+
+        for y in 0..height {
+            let world_y = origin.y + y as i64;
+            for x in 0..width {
+                let coord = TileCoord::new(origin.x + x as i64, world_y);
+                let terrain_sample = terrain.sample(coord);
+                let climate_sample = climate.sample(coord, terrain_sample);
+                biomes.push(classify_biome(terrain_sample, climate_sample));
+            }
+        }
+
+        Ok(Self {
+            origin,
+            width: width_u32,
+            height: height_u32,
+            biomes,
+        })
+    }
+
+    #[must_use]
+    pub const fn origin(&self) -> TileCoord {
+        self.origin
+    }
+
+    #[must_use]
+    pub const fn width(&self) -> u32 {
+        self.width
+    }
+
+    #[must_use]
+    pub const fn height(&self) -> u32 {
+        self.height
+    }
+
+    #[must_use]
+    pub fn biomes(&self) -> &[Biome] {
+        &self.biomes
+    }
+
+    /// Returns a biome by map-local coordinate, or None outside the map.
+    #[must_use]
+    pub fn get(&self, x: u32, y: u32) -> Option<Biome> {
+        if x >= self.width || y >= self.height {
+            return None;
+        }
+        Some(self.biomes[(y * self.width + x) as usize])
+    }
+
+    /// Produces a compact character map. Each row is separated by a newline.
+    #[must_use]
+    pub fn to_ascii(&self) -> String {
+        let mut output = String::with_capacity(self.biomes.len() + self.height as usize);
+        for y in 0..self.height {
+            if y > 0 {
+                output.push('\n');
+            }
+            for x in 0..self.width {
+                output.push(biome_glyph(self.get(x, y).expect("map bounds are valid")));
+            }
+        }
+        output
+    }
+
+    /// Encodes the biome map as an RGB PNG image.
+    pub fn encode_png(&self) -> Result<Vec<u8>, MapRenderError> {
+        let mut pixels = Vec::with_capacity(self.biomes.len() * 3);
+        for biome in &self.biomes {
+            pixels.extend_from_slice(&biome_color(*biome));
+        }
+
+        let mut output = Vec::new();
+        {
+            let mut encoder = png::Encoder::new(&mut output, self.width, self.height);
+            encoder.set_color(png::ColorType::Rgb);
+            encoder.set_depth(png::BitDepth::Eight);
+            let mut writer = encoder.write_header()?;
+            writer.write_image_data(&pixels)?;
+        }
+        Ok(output)
+    }
+}
+
+/// One-character legend for BiomeMap::to_ascii.
+#[must_use]
+pub const fn ascii_legend() -> &'static str {
+    "Ocean ~  Beach .  Desert :  Grassland ,  Forest T  Taiga t  Tundra ^  Swamp s  Mountain M"
+}
+
+const fn biome_glyph(biome: Biome) -> char {
+    match biome {
+        Biome::Ocean => '~',
+        Biome::Beach => '.',
+        Biome::Desert => ':',
+        Biome::Grassland => ',',
+        Biome::Forest => 'T',
+        Biome::Taiga => 't',
+        Biome::Tundra => '^',
+        Biome::Swamp => 's',
+        Biome::Mountain => 'M',
+    }
+}
+
+const fn biome_color(biome: Biome) -> [u8; 3] {
+    match biome {
+        Biome::Ocean => [35, 88, 150],
+        Biome::Beach => [220, 198, 130],
+        Biome::Desert => [205, 164, 86],
+        Biome::Grassland => [132, 180, 91],
+        Biome::Forest => [48, 112, 65],
+        Biome::Taiga => [78, 126, 105],
+        Biome::Tundra => [174, 190, 181],
+        Biome::Swamp => [91, 119, 76],
+        Biome::Mountain => [132, 132, 132],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn same_seed_and_viewport_produce_identical_maps() {
+        let origin = TileCoord::new(-128, 64);
+        let first = BiomeMap::generate(WorldSeed::new(42), origin, 32, 24).unwrap();
+        let second = BiomeMap::generate(WorldSeed::new(42), origin, 32, 24).unwrap();
+        assert_eq!(first, second);
+        assert_eq!(first.origin(), origin);
+        assert_eq!(first.width(), 32);
+        assert_eq!(first.height(), 24);
+    }
+
+    #[test]
+    fn adjacent_viewports_match_at_their_shared_edge() {
+        let seed = WorldSeed::new(77);
+        let left = BiomeMap::generate(seed, TileCoord::new(-16, 20), 16, 12).unwrap();
+        let right = BiomeMap::generate(seed, TileCoord::new(0, 20), 16, 12).unwrap();
+        for y in 0..12 {
+            assert_eq!(left.get(15, y), right.get(0, y));
+        }
+    }
+
+    #[test]
+    fn ascii_output_has_expected_dimensions_and_glyphs() {
+        let map = BiomeMap::generate(WorldSeed::new(1), TileCoord::new(0, 0), 8, 4).unwrap();
+        let ascii = map.to_ascii();
+        assert_eq!(ascii.lines().count(), 4);
+        assert!(ascii.lines().all(|line| line.chars().count() == 8));
+        assert!(ascii.chars().all(|glyph| glyph == '\n' || "~.:,Tt^sM".contains(glyph)));
+    }
+
+    #[test]
+    fn png_output_has_a_valid_signature() {
+        let map = BiomeMap::generate(WorldSeed::new(2), TileCoord::new(0, 0), 8, 8).unwrap();
+        let png = map.encode_png().unwrap();
+        assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
+    }
+
+    #[test]
+    fn rejects_empty_and_oversized_maps() {
+        assert!(matches!(
+            BiomeMap::generate(WorldSeed::new(1), TileCoord::new(0, 0), 0, 4),
+            Err(MapRenderError::InvalidDimensions)
+        ));
+        assert!(matches!(
+            BiomeMap::generate(WorldSeed::new(1), TileCoord::new(0, 0), MAX_MAP_PIXELS + 1, 1),
+            Err(MapRenderError::TooManyPixels { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_viewports_that_overflow_world_coordinates() {
+        assert!(matches!(
+            BiomeMap::generate(WorldSeed::new(1), TileCoord::new(i64::MAX, 0), 2, 1),
+            Err(MapRenderError::CoordinateOverflow)
+        ));
+    }
+
+    #[test]
+    fn map_lookup_returns_none_outside_bounds() {
+        let map = BiomeMap::generate(WorldSeed::new(3), TileCoord::new(0, 0), 4, 4).unwrap();
+        assert!(map.get(3, 3).is_some());
+        assert!(map.get(4, 3).is_none());
+        assert!(map.get(3, 4).is_none());
+    }
+}

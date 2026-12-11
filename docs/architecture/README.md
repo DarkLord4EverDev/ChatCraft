@@ -2,7 +2,7 @@
 
 ## Current shape
 
-ChatCraft is a modular Rust monolith. The initial workspace uses one `engine`
+ChatCraft is a modular Rust monolith. The initial workspace uses one engine
 crate with domain-oriented modules. Add another crate only when independent
 compilation, reuse, ownership, or a dependency boundary provides a concrete
 benefit.
@@ -20,10 +20,10 @@ depend on a particular database, chat provider, web framework, or renderer.
 
 ## Workspace boundaries
 
-- `engine` owns platform-independent game rules, world identity, coordinates,
+- engine owns platform-independent game rules, world identity, coordinates,
   and procedural systems.
 - Keep related functionality in nested modules such as
-  `engine::world::generator`; do not create a crate for every subsystem.
+  engine::world::generator; do not create a crate for every subsystem.
 - Future crates should be introduced when ownership, compilation, reuse, or
   dependency boundaries make the split valuable. Avoid placeholder crates.
 
@@ -73,6 +73,13 @@ and safe eviction. Prefer immutable snapshots and narrow synchronization over
 a single global world lock. Validate these constraints with measurements as the
 runtime takes shape.
 
+## Rendering
+
+The world::rendering module provides bounded, deterministic biome-map
+viewports and ASCII/PNG encoders. It is a presentation-only view over terrain
+and climate fields; it does not define gameplay tiles or write files. See
+world-rendering.md for output contracts and current limitations.
+
 ## Interaction and authority
 
 Chat commands are an input protocol, not game logic. Parse them into typed
@@ -84,8 +91,10 @@ boundaries, idempotency, and version checks when persistence is introduced.
 
 ## Current implementation
 
-The `engine` crate contains deterministic random streams, a noise abstraction,
+The engine crate contains deterministic random streams, a noise abstraction,
 a FastNoise Lite adapter, terrain and climate fields, biome classification,
 D8 drainage, compact chunk tile data, sparse player overrides, negative-safe
-region coordinate mapping, and a bounded in-memory chunk cache. See world-generation.md and chunks-and-regions.md
-for implementation details and known limitations.
+region coordinate mapping, a bounded in-memory chunk cache, and ASCII/PNG
+biome-map rendering. See world-generation.md, chunks-and-regions.md,
+chunk-cache.md, and world-rendering.md for implementation details and known
+limitations.
