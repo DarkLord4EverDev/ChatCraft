@@ -283,6 +283,41 @@ mod tests {
     }
 
     #[test]
+    fn reusable_renderer_matches_native_map_at_scale_one() {
+        let seed = WorldSeed::new(41);
+        let origin = TileCoord::new(-73, 19);
+        let expected = BiomeMap::generate(seed, origin, 16, 12).unwrap();
+        let renderer = BiomeRenderer::new(seed).unwrap();
+        let actual = renderer.generate(origin, 16, 12, 1).unwrap();
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn scaled_sampling_covers_a_wider_area_deterministically() {
+        let renderer = BiomeRenderer::new(WorldSeed::new(42)).unwrap();
+        let origin = TileCoord::new(-128, 64);
+        let first = renderer.generate(origin, 64, 64, 8).unwrap();
+        let second = renderer.generate(origin, 64, 64, 8).unwrap();
+        assert_eq!(first, second);
+        assert_eq!(first.origin(), origin);
+        assert_eq!(first.width(), 64);
+        assert_eq!(first.height(), 64);
+    }
+
+    #[test]
+    fn scaled_sampling_rejects_zero_scale_and_coordinate_overflow() {
+        let renderer = BiomeRenderer::new(WorldSeed::new(42)).unwrap();
+        assert!(matches!(
+            renderer.generate(TileCoord::new(0, 0), 8, 8, 0),
+            Err(MapRenderError::InvalidDimensions)
+        ));
+        assert!(matches!(
+            renderer.generate(TileCoord::new(i64::MAX - 1, 0), 8, 1, 2),
+            Err(MapRenderError::CoordinateOverflow)
+        ));
+    }
+
+    #[test]
     fn same_seed_and_viewport_produce_identical_maps() {
         let origin = TileCoord::new(-128, 64);
         let first = BiomeMap::generate(WorldSeed::new(42), origin, 32, 24).unwrap();
