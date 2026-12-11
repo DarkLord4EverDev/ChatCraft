@@ -117,7 +117,10 @@ impl ClimateGenerator {
         let moisture_noise = self.moisture.sample(x, y);
         let humidity = (0.5 + moisture_noise * 0.5).clamp(0.0, 1.0);
 
-        ClimateSample { temperature, humidity }
+        ClimateSample {
+            temperature,
+            humidity,
+        }
     }
 }
 
@@ -139,10 +142,14 @@ mod tests {
 
     #[test]
     fn continuous_sampling_matches_integer_sampling_at_native_scale() {
-        let generator = ClimateGenerator::new(WorldSeed::new(102), ClimateConfig::default()).unwrap();
+        let generator =
+            ClimateGenerator::new(WorldSeed::new(102), ClimateConfig::default()).unwrap();
         let coord = TileCoord::new(-1234, 5678);
         let sample = terrain(0.31);
-        assert_eq!(generator.sample(coord, sample), generator.sample_at(coord.x as f64, coord.y as f64, sample));
+        assert_eq!(
+            generator.sample(coord, sample),
+            generator.sample_at(coord.x as f64, coord.y as f64, sample)
+        );
     }
 
     #[test]

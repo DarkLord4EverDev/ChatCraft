@@ -19,6 +19,8 @@ let queue = [];
 let pending = new Map();
 const cache = new Map();
 const sitesByChunk = new Map();
+const activePointers = new Map();
+let pinch = null;
 let dirty = true;
 let dragging = null;
 let cursor = { x: 0, y: 0 };
@@ -74,6 +76,7 @@ function enqueueVisible() {
   const visible = visibleChunks();
   const wanted = new Set(visible.map((item) => item.key));
   queue = queue.filter((item) => wanted.has(item.key));
+  worker.postMessage({ type: "cancel-pending", seed });
   for (const item of visible) {
     if (cache.has(item.key) || pending.has(item.key) || queue.some((queued) => queued.key === item.key)) continue;
     queue.push({ ...item, id: ++requestId });
@@ -121,14 +124,13 @@ function draw() {
       ctx.strokeStyle = "rgba(218,235,211,.23)"; ctx.lineWidth = 1;
       ctx.strokeRect(Math.round(sx) + .5, Math.round(sy) + .5, size, size);
     }
-    const sites = sitesByChunk.get(Math.floor(x / CHUNK) + ":" + Math.floor(y / CHUNK));
-    if ($("layer-sites").checked && sites) {
-      for (const site of sites) {
-        const markerX = (site.x - left) * zoom, markerY = (site.y - top) * zoom;
-        ctx.fillStyle = "#f5e7a1"; ctx.strokeStyle = "#263326"; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(markerX, markerY, Math.max(3, Math.min(7, 5 * zoom)), 0, Math.PI * 2);
-        ctx.fill(); ctx.stroke();
-      }
+  }
+  if ($("layer-sites").checked) {
+    for (const sites of sitesByChunk.values()) for (const site of sites) {
+      const markerX = (site.x - left) * zoom, markerY = (site.y - top) * zoom;
+      ctx.fillStyle = "#f5e7a1"; ctx.strokeStyle = "#263326"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(markerX, markerY, Math.max(3, Math.min(7, 5 * zoom)), 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
     }
   }
   const center = worldAt(cursor.x, cursor.y);
@@ -170,6 +172,7 @@ function handleWorker({ data }) {
     $("map-error").textContent = data.message; $("map-error").hidden = false; return;
   }
   if (data.type === "inspection" || data.type === "inspection-error") {
+    if (!data.key.startsWith(seed + ":inspect:")) return;
     if (data.type === "inspection-error") { $("inspect-description").textContent = data.message; return; }
     try {
       const overview = JSON.parse(data.overview);
@@ -205,12 +208,40 @@ function handleWorker({ data }) {
 }
 function pointerDown(event) {
   viewport.setPointerCapture(event.pointerId);
-  dragging = { id: event.pointerId, x: event.clientX, y: event.clientY, centerX, centerY };
-  viewport.classList.add("dragging");
+  activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (activePointers.size === 2) {
+    const points = [...activePointers.values()];
+    const rect = canvas.getBoundingClientRect(), dpr = canvas.width / rect.width;
+    const midX = ((points[0].x + points[1].x) / 2 - rect.left) * dpr;
+    const midY = ((points[0].y + points[1].y) / 2 - rect.top) * dpr;
+    pinch = { distance: Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y),
+      zoom, world: worldAt(midX, midY) };
+    dragging = null;
+    viewport.classList.remove("dragging");
+    return;
+  }
+  if (activePointers.size === 1) {
+    dragging = { id: event.pointerId, x: event.clientX, y: event.clientY, centerX, centerY };
+    viewport.classList.add("dragging");
+  }
 }
 function pointerMove(event) {
   const rect = canvas.getBoundingClientRect();
   cursor = { x: (event.clientX - rect.left) * canvas.width / rect.width, y: (event.clientY - rect.top) * canvas.height / rect.height };
+  if (activePointers.has(event.pointerId)) activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (pinch && activePointers.size >= 2) {
+    const points = [...activePointers.values()].slice(0, 2);
+    const distance = Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y);
+    const dpr = canvas.width / rect.width;
+    const midX = ((points[0].x + points[1].x) / 2 - rect.left) * dpr;
+    const midY = ((points[0].y + points[1].y) / 2 - rect.top) * dpr;
+    zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, pinch.zoom * distance / Math.max(1, pinch.distance)));
+    centerX = pinch.world.x - (midX - canvas.width / 2) / zoom;
+    centerY = pinch.world.y - (midY - canvas.height / 2) / zoom;
+    updateUrl();
+    markDirty();
+    return;
+  }
   if (dragging && dragging.id === event.pointerId) {
     const dpr = canvas.width / rect.width;
     centerX = dragging.centerX - (event.clientX - dragging.x) * dpr / zoom;
@@ -221,6 +252,20 @@ function pointerMove(event) {
   markDirty();
 }
 function pointerUp(event) {
+  activePointers.delete(event.pointerId);
+  if (pinch) {
+    pinch = null;
+    if (activePointers.size === 1) {
+      const [id, point] = activePointers.entries().next().value;
+      dragging = { id, x: point.x, y: point.y, centerX, centerY };
+      viewport.classList.add("dragging");
+    } else {
+      dragging = null;
+      viewport.classList.remove("dragging");
+    }
+    markDirty();
+    return;
+  }
   if (!dragging || dragging.id !== event.pointerId) return;
   const rect = canvas.getBoundingClientRect();
   cursor = { x: (event.clientX - rect.left) * canvas.width / rect.width, y: (event.clientY - rect.top) * canvas.height / rect.height };

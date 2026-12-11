@@ -124,7 +124,10 @@ impl TerrainGenerator {
         let detail = self.detail.sample(x, y);
         let elevation = (continentalness * 0.78 + detail * 0.22).clamp(-1.0, 1.0);
 
-        TerrainSample { continentalness, elevation }
+        TerrainSample {
+            continentalness,
+            elevation,
+        }
     }
 
     /// Generates a complete chunk in row-major order.
@@ -163,19 +166,24 @@ fn noise_seed(seed: WorldSeed, stream_id: u64) -> i32 {
 mod tests {
     use super::*;
 
-
     #[test]
     fn continuous_sampling_matches_integer_sampling_at_native_scale() {
         let generator = TerrainGenerator::new(WorldSeed::new(101)).unwrap();
         for (x, y) in [(-65, 12), (0, 0), (1234, -987)] {
-            assert_eq!(generator.sample(TileCoord::new(x, y)), generator.sample_at(x as f64, y as f64));
+            assert_eq!(
+                generator.sample(TileCoord::new(x, y)),
+                generator.sample_at(x as f64, y as f64)
+            );
         }
     }
 
     #[test]
     fn continuous_sampling_is_deterministic_at_fractional_coordinates() {
         let generator = TerrainGenerator::new(WorldSeed::new(101)).unwrap();
-        assert_eq!(generator.sample_at(123.5, -98.25), generator.sample_at(123.5, -98.25));
+        assert_eq!(
+            generator.sample_at(123.5, -98.25),
+            generator.sample_at(123.5, -98.25)
+        );
     }
 
     #[test]
