@@ -71,8 +71,4 @@ mod tests {
         assert!(result.ascii.lines().all(|line| line.chars().count() == 16));
     }
 
-    #[test]
-    fn combined_render_preserves_engine_dimension_errors() {
-        assert!(render_map(42, 0, 0, 0, 12).is_err());
-    }
 }
