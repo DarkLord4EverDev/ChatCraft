@@ -55,7 +55,8 @@ impl InteractionRange {
 pub struct Character {
     id: CharacterId,
     inventory: Inventory,
-    location: CharacterLocation,\n    position: Option<TileCoord>,
+    location: CharacterLocation,
+    position: Option<TileCoord>,
 }
 
 impl Character {
@@ -145,7 +146,11 @@ mod tests {
         assert_eq!(character.id().value(), 42);
         assert_eq!(character.inventory().slot_capacity(), 12);
         assert!(character.inventory().slots().is_empty());
-        assert_eq!(character.position(), None);\n        assert_eq!(character.location(), CharacterLocation::Chunk(ChunkCoord::new(0, 0)));
+        assert_eq!(character.position(), None);
+        assert_eq!(
+            character.location(),
+            CharacterLocation::Chunk(ChunkCoord::new(0, 0))
+        );
     }
 
     #[test]
