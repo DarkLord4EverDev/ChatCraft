@@ -6,7 +6,9 @@ const controls = {
 };
 
 const CHUNK_SIZE = 64;
-const VIEWPORT_SIZE = 128;
+const BASE_VIEWPORT_SIZE = 128;
+const MAX_DIMENSION = 0xffff_ffff;
+let zoomLevel = 0;
 const MAX_SEED = 18_446_744_073_709_551_615n;
 
 let worker;
@@ -18,6 +20,25 @@ let latestRequestId = 0;
 let loadingTimer = null;
 let objectUrl = null;
 let renderedPng = null;
+
+function dimensionsAt(level = zoomLevel) {
+  const side = BASE_VIEWPORT_SIZE * (2 ** level);
+  if (!Number.isSafeInteger(side) || side < 64 || side > MAX_DIMENSION) {
+    throw new Error("The requested zoom level exceeds the WebAssembly image dimension range.");
+  }
+  const tiles = Math.ceil(side / 64) * 64;
+  if (tiles > MAX_DIMENSION) throw new Error("The requested zoom level exceeds the WebAssembly image dimension range.");
+  return { width: tiles, height: tiles };
+}
+
+function maximumZoomOut() {
+  return Math.floor(Math.log2(MAX_DIMENSION / BASE_VIEWPORT_SIZE));
+}
+
+function updateZoomControls() {
+  byId("zoom-in").disabled = zoomLevel <= -1;
+  byId("zoom-out").disabled = zoomLevel >= maximumZoomOut();
+}
 
 function readSettings() {
   const seedText = controls.seed.value.trim();
@@ -59,8 +80,7 @@ function updateUrl(settings) {
   url.searchParams.set("seed", settings.seed);
   url.searchParams.set("x", String(settings.x));
   url.searchParams.set("y", String(settings.y));
-  url.searchParams.delete("view");
-  url.searchParams.delete("zoom");
+  url.searchParams.set("zoom", String(zoomLevel));
   window.history.replaceState(null, "", url);
 }
 
@@ -73,6 +93,9 @@ function loadUrlSettings() {
   if (seed !== null) controls.seed.value = seed;
   if (x !== null) controls.x.value = x;
   if (y !== null) controls.y.value = y;
+  const zoom = Number(params.get("zoom"));
+  if (Number.isInteger(zoom) && zoom >= -1 && zoom <= maximumZoomOut()) zoomLevel = zoom;
+  updateZoomControls();
 }
 
 function dispatchPendingRequest() {
@@ -86,8 +109,8 @@ function dispatchPendingRequest() {
     seed: request.settings.seed,
     x: request.settings.x,
     y: request.settings.y,
-    width: VIEWPORT_SIZE,
-    height: VIEWPORT_SIZE,
+    width: request.size.width,
+    height: request.size.height,
   });
 }
 
@@ -106,7 +129,14 @@ function generate() {
 
   const id = ++requestSequence;
   latestRequestId = id;
-  pendingRequest = { id, settings };
+  let size;
+  try {
+    size = dimensionsAt();
+  } catch (error) {
+    showError(error instanceof Error ? error.message : String(error));
+    return;
+  }
+  pendingRequest = { id, settings, size };
   byId("error-panel").hidden = true;
   byId("status").textContent = "Preparing map…";
   updateUrl(settings);
@@ -146,9 +176,9 @@ async function displayMap(message) {
     byId("loading").hidden = true;
     byId("error-panel").hidden = true;
     byId("download").disabled = false;
-    byId("dimensions").textContent = VIEWPORT_SIZE + " × " + VIEWPORT_SIZE +
-      " tiles · " + (VIEWPORT_SIZE / CHUNK_SIZE) + " × " +
-      (VIEWPORT_SIZE / CHUNK_SIZE) + " chunks";
+    byId("dimensions").textContent = message.width + " × " + message.height +
+      " tiles · " + (message.width / CHUNK_SIZE) + " × " +
+      (message.height / CHUNK_SIZE) + " chunks";
     byId("status").textContent = "Seed " + message.seed + " · Origin (" +
       message.x + ", " + message.y + ") · " + message.elapsedMs.toFixed(1) + " ms";
   } catch {
@@ -234,6 +264,16 @@ for (const input of [controls.seed, controls.x, controls.y]) {
 }
 
 byId("generate").addEventListener("click", generate);
+byId("zoom-in").addEventListener("click", () => {
+  zoomLevel = Math.max(-1, zoomLevel - 1);
+  updateZoomControls();
+  generate();
+});
+byId("zoom-out").addEventListener("click", () => {
+  zoomLevel = Math.min(maximumZoomOut(), zoomLevel + 1);
+  updateZoomControls();
+  generate();
+});
 byId("random-seed").addEventListener("click", () => {
   const bytes = new Uint32Array(2);
   crypto.getRandomValues(bytes);
@@ -249,6 +289,7 @@ byId("download").addEventListener("click", downloadPng);
 byId("copy-link").addEventListener("click", copyViewLink);
 
 loadUrlSettings();
+updateZoomControls();
 worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
 worker.addEventListener("message", handleWorkerMessage);
 worker.addEventListener("error", (event) => {
