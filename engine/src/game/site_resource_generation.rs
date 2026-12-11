@@ -1,9 +1,9 @@
 //! Deterministic population of resource deposits owned by world sites.
 
+use crate::game::ResourceNodeError;
 use crate::game::{
     ResourceItemMap, ResourceNode, ResourceNodeId, SiteResources, SiteResourcesError,
 };
-use crate::game::ResourceNodeError;
 use crate::world::generator::random::mix64;
 use crate::world::{ResourceKindId, SiteKind, WorldSite};
 use std::error::Error;
@@ -125,7 +125,9 @@ impl SiteResourceCatalog {
     /// Starting site/resource associations. Item IDs remain application-owned.
     #[must_use]
     pub fn standard() -> Self {
-        use self::resource_kinds::{COAL, COPPER_ORE, FISH, GAME_MEAT, HERB, IRON_ORE, RELIC, SALVAGE};
+        use self::resource_kinds::{
+            COAL, COPPER_ORE, FISH, GAME_MEAT, HERB, IRON_ORE, RELIC, SALVAGE,
+        };
         use SiteKind::{
             AncientGrove, FishingGround, HuntingGround, Mineshaft, Oasis, OceanMonument, Shipwreck,
         };
@@ -262,9 +264,9 @@ impl SiteResourceGenerator {
             .iter()
             .filter(|rule| rule.site_kind == site.kind())
         {
-            let item = item_map
-                .get(rule.resource_kind)
-                .ok_or(SiteResourceBuildError::MissingItemMapping(rule.resource_kind))?;
+            let item = item_map.get(rule.resource_kind).ok_or(
+                SiteResourceBuildError::MissingItemMapping(rule.resource_kind),
+            )?;
             let count_hash = resource_hash(site, rule.resource_kind, 0, DEPOSIT_COUNT_DOMAIN);
             let count = sample_range(count_hash, rule.min_deposits, rule.max_deposits);
 
@@ -347,8 +349,11 @@ mod tests {
     fn item_map() -> ResourceItemMap {
         let mut map = ResourceItemMap::new();
         for kind in 1..=8 {
-            map.register(ResourceKindId::new(kind), ItemId::new(100 + u64::from(kind)))
-                .unwrap();
+            map.register(
+                ResourceKindId::new(kind),
+                ItemId::new(100 + u64::from(kind)),
+            )
+            .unwrap();
         }
         map
     }
@@ -376,8 +381,18 @@ mod tests {
         assert_eq!(first, second);
         assert_eq!(first.site(), site.id());
         assert!((3..=6).contains(&(first.deposits().len() as u32)));
-        assert!(first.deposits().iter().all(|deposit| (3..=8).contains(&deposit.remaining_units())));
-        assert!(first.deposits().iter().all(|deposit| deposit.item() == ItemId::new(101)));
+        assert!(
+            first
+                .deposits()
+                .iter()
+                .all(|deposit| (3..=8).contains(&deposit.remaining_units()))
+        );
+        assert!(
+            first
+                .deposits()
+                .iter()
+                .all(|deposit| deposit.item() == ItemId::new(101))
+        );
     }
 
     #[test]
@@ -385,8 +400,12 @@ mod tests {
         let generator = SiteResourceGenerator::new();
         let rules = catalog();
         let items = item_map();
-        let first = generator.generate(&site(SiteKind::FishingGround, 4), &rules, &items).unwrap();
-        let second = generator.generate(&site(SiteKind::FishingGround, 12), &rules, &items).unwrap();
+        let first = generator
+            .generate(&site(SiteKind::FishingGround, 4), &rules, &items)
+            .unwrap();
+        let second = generator
+            .generate(&site(SiteKind::FishingGround, 12), &rules, &items)
+            .unwrap();
 
         assert_ne!(first.site(), second.site());
     }
@@ -430,7 +449,15 @@ mod tests {
             ),
             Err(SiteResourceCatalogError::InvalidRule { .. })
         ));
-        let rule = resource_rule(SiteKind::FishingGround, ResourceKindId::new(1), 1, 2, 1, 2, 1);
+        let rule = resource_rule(
+            SiteKind::FishingGround,
+            ResourceKindId::new(1),
+            1,
+            2,
+            1,
+            2,
+            1,
+        );
         assert_eq!(
             SiteResourceCatalog::new(vec![rule, rule]),
             Err(SiteResourceCatalogError::DuplicateRule {
@@ -443,8 +470,23 @@ mod tests {
     #[test]
     fn standard_catalog_covers_distinct_site_resource_types() {
         let catalog = SiteResourceCatalog::standard();
-        assert!(catalog.rules().iter().any(|rule| rule.site_kind() == SiteKind::FishingGround));
-        assert!(catalog.rules().iter().any(|rule| rule.site_kind() == SiteKind::Mineshaft));
-        assert!(catalog.rules().iter().any(|rule| rule.site_kind() == SiteKind::OceanMonument));
+        assert!(
+            catalog
+                .rules()
+                .iter()
+                .any(|rule| rule.site_kind() == SiteKind::FishingGround)
+        );
+        assert!(
+            catalog
+                .rules()
+                .iter()
+                .any(|rule| rule.site_kind() == SiteKind::Mineshaft)
+        );
+        assert!(
+            catalog
+                .rules()
+                .iter()
+                .any(|rule| rule.site_kind() == SiteKind::OceanMonument)
+        );
     }
 }
