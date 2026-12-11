@@ -9,7 +9,7 @@ use crate::world::{ResourceKindId, SiteKind, WorldSite};
 use std::error::Error;
 use std::fmt;
 
-const SITE_RESOURCE_STREAM: u64 = 0x5349_5445_5253_4F55;
+/// Changes when deterministic site resource generation rules or hashing change.\npub const SITE_RESOURCE_GENERATOR_VERSION: u32 = 1;\n\nconst SITE_RESOURCE_STREAM: u64 = 0x5349_5445_5253_4F55;
 const DEPOSIT_COUNT_DOMAIN: u64 = 0x4445_504F_5349_5443;
 const DEPOSIT_UNITS_DOMAIN: u64 = 0x4445_504F_5349_5455;
 const MAX_DEPOSITS_PER_RULE: u32 = 4_096;
@@ -300,7 +300,7 @@ fn resource_hash(
     value = mix64(value ^ u64::from(id.kind().stable_code()).rotate_left(43));
     value = mix64(value ^ u64::from(resource_kind.value()).rotate_left(13));
     value = mix64(value ^ u64::from(ordinal).rotate_left(37));
-    mix64(value ^ domain)
+    mix64(value ^ domain ^ u64::from(SITE_RESOURCE_GENERATOR_VERSION))
 }
 
 fn sample_range(hash: u64, minimum: u32, maximum: u32) -> u32 {
