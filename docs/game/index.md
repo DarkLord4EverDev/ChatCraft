@@ -4,6 +4,8 @@ A player-facing reference for the places, systems and activities that make up Ch
 
 <div class="wiki-index" markdown>
 
+<div class="wiki-index__section" markdown>
+
 ## Explore the world
 
 <div class="wiki-index__links" markdown>
@@ -15,11 +17,15 @@ A player-facing reference for the places, systems and activities that make up Ch
 
 [**Resources**](world/resources.md) — Deposits, gathering rules and current limitations.
 </div>
+</div>
+
+<div class="wiki-index__section" markdown>
 
 ## Gameplay
 
 <div class="wiki-index__links" markdown>
 [**Gameplay overview**](gameplay/overview.md) — Character, inventory, gathering and the systems still being built.
+</div>
 </div>
 
 </div>
