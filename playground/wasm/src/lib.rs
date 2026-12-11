@@ -70,5 +70,4 @@ mod tests {
         assert_eq!(result.ascii.lines().count(), 12);
         assert!(result.ascii.lines().all(|line| line.chars().count() == 16));
     }
-
 }
