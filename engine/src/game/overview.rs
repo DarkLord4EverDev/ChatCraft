@@ -284,7 +284,7 @@ mod tests {
     }
 
     #[test]
-    fn missing_resource_state_is_an_empty_resource_summary() {
+    fn missing_resource_state_is_reported_as_unloaded() {
         let world = world_overview();
         let overview = ChunkGameplayOverview::new(&world, &[]).unwrap();
 
