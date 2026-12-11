@@ -46,7 +46,9 @@ fn main() {
 
     let started = Instant::now();
     for x in INITIAL_CHUNKS..(INITIAL_CHUNKS + CHURN_CHUNKS) {
-        let report = cache.insert(make_chunk(x)).expect("unique chunk coordinate");
+        let report = cache
+            .insert(make_chunk(x))
+            .expect("unique chunk coordinate");
         assert!(!report.over_budget);
         black_box(report.evicted);
     }
