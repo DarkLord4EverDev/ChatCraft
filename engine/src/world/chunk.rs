@@ -216,7 +216,7 @@ impl Chunk {
 
     #[must_use]
     pub const fn storage_kind(&self) -> TileStorageKind {
-        match self.base_tiles {
+        match &self.base_tiles {
             BaseTiles::Paletted { .. } => TileStorageKind::Paletted,
             BaseTiles::Direct(_) => TileStorageKind::Direct,
         }
@@ -234,10 +234,10 @@ impl Chunk {
     /// Bits per palette index, or None when direct storage is used.
     #[must_use]
     pub const fn bits_per_index(&self) -> Option<u8> {
-        match self.base_tiles {
+        match &self.base_tiles {
             BaseTiles::Paletted {
                 bits_per_index, ..
-            } => Some(bits_per_index),
+            } => Some(*bits_per_index),
             BaseTiles::Direct(_) => None,
         }
     }
