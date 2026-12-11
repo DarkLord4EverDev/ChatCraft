@@ -4,6 +4,7 @@ pub mod cache;
 pub mod chunk;
 pub mod coordinates;
 pub mod generator;
+pub mod overview;
 pub mod region;
 pub mod rendering;
 pub mod resources;
@@ -15,6 +16,7 @@ pub mod structures;
 pub use cache::{CacheConfig, ChunkCache, ChunkHandle, InsertReport, RemoveError};
 pub use chunk::{Chunk, ChunkError, TileId, TileOverride, TileStorageKind};
 pub use coordinates::{CHUNK_SIZE, ChunkCoord, LocalTileCoord, TileCoord};
+pub use overview::{WorldContentOverview, WorldContentOverviewError};
 pub use region::{LocalChunkCoord, REGION_SIZE_CHUNKS, RegionCoord};
 pub use rendering::{BiomeMap, BiomeRenderer, MapRenderError, ascii_legend};
 pub use resources::{

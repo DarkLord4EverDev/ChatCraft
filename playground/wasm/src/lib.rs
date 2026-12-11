@@ -1,11 +1,11 @@
 //! Thin WebAssembly adapter for the browser playground.
 //!
-//! World fields and site generators are retained per seed across worker jobs.
+//! World fields and content generators are retained per seed across worker jobs.
 
 use engine::world::generator::Biome;
 use engine::world::{
-    BiomeRenderer, ChunkCoord, SiteCandidateGenerator, SiteCatalog, SiteGenerator, TileCoord,
-    WorldSeed,
+    BiomeRenderer, ChunkCoord, SiteCandidateGenerator, SiteCatalog, SiteGenerator,
+    StructureCatalog, StructureGenerator, TileCoord, WorldContentOverview, WorldSeed,
 };
 use wasm_bindgen::prelude::*;
 
@@ -14,6 +14,7 @@ pub struct WorldRenderer {
     renderer: BiomeRenderer,
     site_candidates: SiteCandidateGenerator,
     site_generator: SiteGenerator,
+    structure_generator: StructureGenerator,
 }
 
 #[wasm_bindgen]
@@ -26,10 +27,12 @@ impl WorldRenderer {
         let site_candidates = SiteCandidateGenerator::new(seed)
             .map_err(|error| JsValue::from_str(&error.to_string()))?;
         let site_generator = SiteGenerator::new(seed, SiteCatalog::standard());
+        let structure_generator = StructureGenerator::new(seed, StructureCatalog::standard());
         Ok(Self {
             renderer,
             site_candidates,
             site_generator,
+            structure_generator,
         })
     }
 
@@ -48,7 +51,7 @@ impl WorldRenderer {
             .map_err(|error| JsValue::from_str(&error.to_string()))
     }
 
-    /// Return the deterministic site list for one native world chunk.
+    /// Return a versioned, deterministic overview of sites and structures in a chunk.
     pub fn inspect_chunk(&self, chunk_x: i64, chunk_y: i64) -> Result<String, JsValue> {
         let coord = ChunkCoord::new(chunk_x, chunk_y);
         let origin = coord
@@ -84,11 +87,21 @@ impl WorldRenderer {
             .site_candidates
             .generate_chunk(coord)
             .map_err(|error| JsValue::from_str(&error.to_string()))?;
-        let sites = self
+        let world = self
             .site_generator
+            .generate_overview(coord, &candidates)
+            .map_err(|error| JsValue::from_str(&error.to_string()))?;
+        let structures = self
+            .structure_generator
             .generate_chunk(coord, &candidates)
             .map_err(|error| JsValue::from_str(&error.to_string()))?;
-        let mut output = format!("{{\"chunk\":[{},{}],\"biomes\":{{", chunk_x, chunk_y);
+        let overview = WorldContentOverview::new(world, structures)
+            .map_err(|error| JsValue::from_str(&error.to_string()))?;
+
+        let mut output = format!(
+            "{{\"schema_version\":1,\"chunk\":[{},{}],\"biomes\":{{",
+            chunk_x, chunk_y
+        );
         for (index, (biome, count)) in biome_counts.iter().enumerate() {
             if index > 0 {
                 output.push(',');
@@ -96,7 +109,7 @@ impl WorldRenderer {
             output.push_str(&format!("\"{biome}\":{count}"));
         }
         output.push_str("},\"sites\":[");
-        for (index, site) in sites.iter().enumerate() {
+        for (index, site) in overview.sites().iter().enumerate() {
             if index > 0 {
                 output.push(',');
             }
@@ -114,6 +127,30 @@ impl WorldRenderer {
                 output.push_str(&format!("\"{:?}\"", activity));
             }
             output.push_str("]}");
+        }
+        output.push_str("],\"structures\":[");
+        for (index, structure) in overview.structures().iter().enumerate() {
+            if index > 0 {
+                output.push(',');
+            }
+            output.push_str(&format!(
+                "{{\"kind\":\"{:?}\",\"category\":\"{:?}\",\"x\":{},\"y\":{},\"width\":{},\"height\":{},\"biome\":\"{:?}\",\"water\":\"{:?}\"}}",
+                structure.kind(),
+                structure.category(),
+                structure.position().x,
+                structure.position().y,
+                structure.footprint().width(),
+                structure.footprint().height(),
+                structure.biome(),
+                structure.water()
+            ));
+        }
+        output.push_str("],\"activities\":[");
+        for (index, activity) in overview.activities().iter().enumerate() {
+            if index > 0 {
+                output.push(',');
+            }
+            output.push_str(&format!("\"{:?}\"", activity));
         }
         output.push_str("]}");
         Ok(output)
@@ -134,11 +171,13 @@ mod tests {
     }
 
     #[test]
-    fn site_overview_is_valid_and_stable_json() {
+    fn chunk_overview_is_stable_and_contains_generic_content_collections() {
         let renderer = WorldRenderer::new(42).unwrap();
-        let first = renderer.inspect_chunk(0, 0).unwrap();
-        assert_eq!(first, renderer.inspect_chunk(0, 0).unwrap());
-        assert!(first.starts_with("{\"chunk\":[0,0],\"biomes\":{"));
+        let first = renderer.inspect_chunk(-1, 2).unwrap();
+        assert_eq!(first, renderer.inspect_chunk(-1, 2).unwrap());
+        assert!(first.starts_with("{\"schema_version\":1,\"chunk\":[-1,2],\"biomes\":{"));
         assert!(first.contains("\"sites\":["));
+        assert!(first.contains("\"structures\":["));
+        assert!(first.contains("\"activities\":["));
     }
 }
