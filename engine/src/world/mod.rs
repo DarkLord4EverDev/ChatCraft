@@ -10,6 +10,7 @@ pub mod resources;
 pub mod seed;
 pub mod site_candidates;
 pub mod sites;
+pub mod structures;
 
 pub use cache::{CacheConfig, ChunkCache, ChunkHandle, InsertReport, RemoveError};
 pub use chunk::{Chunk, ChunkError, TileId, TileOverride, TileStorageKind};
@@ -26,4 +27,9 @@ pub use sites::{
     SITE_PLACEMENT_VERSION, SiteActivity, SiteCandidate, SiteCatalog, SiteCatalogError,
     SiteCategory, SiteEnvironment, SiteGenerator, SiteKind, SiteRule, WaterFeature, WorldOverview,
     WorldSite, WorldSiteId,
+};
+pub use structures::{
+    STRUCTURE_PLACEMENT_VERSION, StructureCatalog, StructureCatalogError, StructureCategory,
+    StructureFootprint, StructureGenerator, StructureKind, StructureRule, WorldStructure,
+    WorldStructureId,
 };
