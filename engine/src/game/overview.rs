@@ -99,20 +99,18 @@ impl ChunkGameplayOverview {
         let mut sites = Vec::with_capacity(world.sites().len());
         for site in world.sites() {
             available_activities.extend(site.activities().iter().copied());
-            let deposits = resources_by_site
-                .get(&site.id())
-                .map(|resources| {
-                    resources
-                        .deposits()
-                        .iter()
-                        .map(|deposit| ResourceDepositSummary {
-                            id: deposit.id(),
-                            item: deposit.item(),
-                            remaining_units: deposit.remaining_units(),
-                            yield_per_unit: deposit.yield_per_unit(),
-                        })
-                        .collect()
-                });
+            let deposits = resources_by_site.get(&site.id()).map(|resources| {
+                resources
+                    .deposits()
+                    .iter()
+                    .map(|deposit| ResourceDepositSummary {
+                        id: deposit.id(),
+                        item: deposit.item(),
+                        remaining_units: deposit.remaining_units(),
+                        yield_per_unit: deposit.yield_per_unit(),
+                    })
+                    .collect()
+            });
 
             sites.push(SiteGameplayOverview {
                 site: site.clone(),
@@ -278,9 +276,15 @@ mod tests {
             ]
         );
         assert_eq!(overview.sites()[0].deposits().unwrap()[0].item(), FISH);
-        assert_eq!(overview.sites()[0].deposits().unwrap()[0].remaining_units(), 6);
+        assert_eq!(
+            overview.sites()[0].deposits().unwrap()[0].remaining_units(),
+            6
+        );
         assert_eq!(overview.sites()[1].deposits().unwrap()[0].item(), ORE);
-        assert_eq!(overview.sites()[1].deposits().unwrap()[0].remaining_units(), 9);
+        assert_eq!(
+            overview.sites()[1].deposits().unwrap()[0].remaining_units(),
+            9
+        );
     }
 
     #[test]
