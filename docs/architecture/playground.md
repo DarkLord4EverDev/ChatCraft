@@ -24,13 +24,14 @@ Likewise, resource and structure overlays are deferred until the engine exposes 
 
 ## Build
 
-The standalone adapter is excluded from the root Cargo workspace and has its own manifest:
+The adapter is excluded from the root Cargo workspace and has its own manifest and target directory:
 
 ```sh
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.100 --locked
 cargo build --release --manifest-path playground/wasm/Cargo.toml --target wasm32-unknown-unknown
-wasm-bindgen --target web --out-dir dist/pkg target/wasm32-unknown-unknown/release/playground.wasm
+mkdir -p dist/pkg
+wasm-bindgen --target web --out-dir dist/pkg playground/wasm/target/wasm32-unknown-unknown/release/playground.wasm
 cp -R playground/site/. dist/
 ```
 
@@ -38,9 +39,7 @@ Serve `dist/` over HTTP; browser ES modules and WebAssembly should not be tested
 
 ## Deployment
 
-The `.github/workflows/playground.yml` workflow builds on relevant pull requests and pushes to `main`. A push to `main` uploads and deploys the Pages artifact.
-
-In repository settings, GitHub Pages must use **GitHub Actions** as its build and deployment source. The workflow uses the `github-pages` environment.
+The `.github/workflows/playground.yml` workflow builds on relevant pull requests and deploys on pushes to `main`. It configures GitHub Pages to use GitHub Actions and deploys through the `github-pages` environment.
 
 ## Future extensions
 

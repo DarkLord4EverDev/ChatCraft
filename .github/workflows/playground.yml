@@ -39,6 +39,13 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
 
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            playground/wasm
+
       - name: Check adapter formatting
         run: cargo fmt --manifest-path playground/wasm/Cargo.toml -- --check
 
@@ -51,13 +58,6 @@ jobs:
       - name: Check browser module syntax
         run: node --check playground/site/app.js
 
-      - name: Cache Rust build artifacts
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: |
-            .
-            playground/wasm
-
       - name: Install matching wasm-bindgen CLI
         run: cargo install wasm-bindgen-cli --version 0.2.100 --locked
 
@@ -65,7 +65,9 @@ jobs:
         run: cargo build --release --manifest-path playground/wasm/Cargo.toml --target wasm32-unknown-unknown
 
       - name: Generate browser bindings
-        run: wasm-bindgen --target web --out-dir dist/pkg target/wasm32-unknown-unknown/release/playground.wasm
+        run: |
+          mkdir -p dist/pkg
+          wasm-bindgen --target web --out-dir dist/pkg playground/wasm/target/wasm32-unknown-unknown/release/playground.wasm
 
       - name: Assemble static site
         run: |
