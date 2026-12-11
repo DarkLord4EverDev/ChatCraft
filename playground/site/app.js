@@ -7,7 +7,7 @@ const controls = {
   y: byId("origin-y"),
 };
 const CHUNK_SIZE = 64;
-const MAX_MAP_PIXELS = 1_048_576;
+const MAX_DIMENSION = 0xffff_ffff;
 const MAX_SEED = 18_446_744_073_709_551_615n;
 
 let wasmReady = false;
@@ -15,7 +15,6 @@ let renderedPng = null;
 let objectUrl = null;
 let viewportSize = 128;
 let zoomLevel = 0;
-let outputMode = "png";
 let generationInProgress = false;
 
 function readSettings() {
@@ -34,49 +33,29 @@ function readSettings() {
 }
 
 function dimensionsAt(level = zoomLevel) {
-  const side = Math.max(CHUNK_SIZE, viewportSize * (2 ** level));
-  const tiles = Math.ceil(side / CHUNK_SIZE) * CHUNK_SIZE;
-  return { width: tiles, height: tiles, pixels: tiles * tiles };
-}
-
-function maximumZoomOut() {
-  for (let level = 8; level >= 0; level -= 1) {
-    if (dimensionsAt(level).pixels <= MAX_MAP_PIXELS) return level;
+  const side = viewportSize * (2 ** level);
+  if (!Number.isSafeInteger(side) || side < CHUNK_SIZE || side > MAX_DIMENSION) {
+    throw new Error("The requested viewport exceeds the WebAssembly image dimension range.");
   }
-  return 0;
+  const tiles = Math.ceil(side / CHUNK_SIZE) * CHUNK_SIZE;
+  if (tiles > MAX_DIMENSION) throw new Error("The requested viewport exceeds the WebAssembly image dimension range.");
+  return { width: tiles, height: tiles };
 }
 
 function updateScaleControls() {
-  const dimensions = dimensionsAt();
-  const factor = 2 ** zoomLevel;
-  const chunksX = dimensions.width / CHUNK_SIZE;
-  const chunksY = dimensions.height / CHUNK_SIZE;
-  byId("zoom-range").min = "-1";
-  byId("zoom-range").max = String(maximumZoomOut());
-  byId("zoom-range").value = String(zoomLevel);
-  byId("zoom-value").textContent = factor + "×";
-  byId("zoom-description").textContent = dimensions.width + " × " + dimensions.height + " tiles";
-  byId("scale-summary").textContent = chunksX + " × " + chunksY + " chunks";
+  let size;
+  try { size = dimensionsAt(); } catch { size = { width: MAX_DIMENSION, height: MAX_DIMENSION }; }
+  const countX = size.width / CHUNK_SIZE;
+  const countY = size.height / CHUNK_SIZE;
+  byId("scale-summary").textContent = countX.toLocaleString() + " × " + countY.toLocaleString() + " chunks";
   byId("zoom-in").disabled = zoomLevel <= -1;
-  byId("zoom-out").disabled = zoomLevel >= maximumZoomOut();
-}
-
-function setOutputMode(mode) {
-  outputMode = mode;
-  byId("map-title").textContent = mode === "png" ? "Biome map" : "ASCII biome view";
-  byId("map-image").hidden = mode !== "png" || !renderedPng;
-  byId("ascii-map").hidden = mode !== "ascii" || !byId("ascii-map").textContent;
-  byId("download").disabled = mode !== "png" || !renderedPng;
-  for (const option of document.querySelectorAll('input[name="output"]')) {
-    option.checked = option.value === mode;
-  }
+  byId("zoom-out").disabled = viewportSize * (2 ** (zoomLevel + 1)) > MAX_DIMENSION;
 }
 
 function showError(message) {
   byId("error-panel").textContent = message;
   byId("error-panel").hidden = false;
   byId("map-image").hidden = true;
-  byId("ascii-map").hidden = true;
   byId("status").textContent = "Generation failed";
   byId("download").disabled = true;
 }
@@ -94,7 +73,6 @@ function updateUrl(settings) {
   url.searchParams.set("y", String(settings.y));
   url.searchParams.set("view", String(viewportSize));
   url.searchParams.set("zoom", String(zoomLevel));
-  url.searchParams.set("output", outputMode);
   window.history.replaceState(null, "", url);
 }
 
@@ -105,7 +83,6 @@ function loadUrlSettings() {
   const y = params.get("y");
   const view = Number(params.get("view"));
   const zoom = Number(params.get("zoom"));
-  const output = params.get("output");
 
   if (seed !== null) controls.seed.value = seed;
   if (x !== null) controls.x.value = x;
@@ -116,9 +93,7 @@ function loadUrlSettings() {
       preset.checked = Number(preset.value) === view;
     }
   }
-  if (Number.isInteger(zoom) && zoom >= -1 && zoom <= 8) zoomLevel = zoom;
-  if (output === "ascii" || output === "png") outputMode = output;
-  if (dimensionsAt().pixels > MAX_MAP_PIXELS) zoomLevel = maximumZoomOut();
+  if (Number.isInteger(zoom) && zoom >= -1 && zoom <= 32) zoomLevel = zoom;
 }
 
 async function generate() {
@@ -131,27 +106,23 @@ async function generate() {
   try {
     const settings = readSettings();
     const size = dimensionsAt();
-    const result = render_map(
+    const pngBytes = render_map(
       settings.seed,
       BigInt(settings.x),
       BigInt(settings.y),
       size.width,
       size.height
     );
-    const pngBytes = result.png();
-    const ascii = result.ascii();
     renderedPng = pngBytes;
 
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     objectUrl = URL.createObjectURL(new Blob([pngBytes], { type: "image/png" }));
     byId("map-image").src = objectUrl;
-    byId("ascii-map").textContent = ascii;
     byId("dimensions").textContent = size.width + " × " + size.height + " tiles · " +
       (size.width / CHUNK_SIZE) + " × " + (size.height / CHUNK_SIZE) + " chunks";
     byId("status").textContent = "Seed " + settings.seed.toString() + " · Origin (" +
       settings.x + ", " + settings.y + ") · " + (performance.now() - startedAt).toFixed(1) + " ms";
     byId("error-panel").hidden = true;
-    setOutputMode(outputMode);
     updateUrl(settings);
   } catch (error) {
     showError(error instanceof Error ? error.message : String(error));
@@ -161,7 +132,7 @@ async function generate() {
 }
 
 function changeZoom(nextLevel) {
-  zoomLevel = Math.max(-1, Math.min(maximumZoomOut(), nextLevel));
+  zoomLevel = Math.max(-1, nextLevel);
   updateScaleControls();
   generate();
 }
@@ -210,11 +181,6 @@ for (const input of [controls.seed, controls.x, controls.y]) {
 byId("generate").addEventListener("click", generate);
 byId("zoom-in").addEventListener("click", () => changeZoom(zoomLevel - 1));
 byId("zoom-out").addEventListener("click", () => changeZoom(zoomLevel + 1));
-byId("zoom-range").addEventListener("input", (event) => {
-  zoomLevel = Number(event.currentTarget.value);
-  updateScaleControls();
-});
-byId("zoom-range").addEventListener("change", generate);
 
 for (const preset of document.querySelectorAll('input[name="viewport"]')) {
   preset.addEventListener("change", () => {
@@ -223,15 +189,6 @@ for (const preset of document.querySelectorAll('input[name="viewport"]')) {
     zoomLevel = 0;
     updateScaleControls();
     generate();
-  });
-}
-
-for (const option of document.querySelectorAll('input[name="output"]')) {
-  option.addEventListener("change", () => {
-    if (option.checked) {
-      setOutputMode(option.value);
-      updateUrl(readSettings());
-    }
   });
 }
 
@@ -251,7 +208,6 @@ byId("copy-link").addEventListener("click", copyViewLink);
 
 loadUrlSettings();
 updateScaleControls();
-setOutputMode(outputMode);
 
 try {
   await init();
