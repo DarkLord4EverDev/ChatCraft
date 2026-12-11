@@ -1,5 +1,5 @@
-site_name: ChatCraft Technical Wiki
-site_description: Technical reference for ChatCraft architecture, engine, world systems, gameplay, and development.
+site_name: ChatCraft Wiki
+site_description: Game guide and technical reference for ChatCraft.
 site_url: https://darklord4everdev.github.io/ChatCraft/docs/
 repo_url: https://github.com/DarkLord4EverDev/ChatCraft
 repo_name: DarkLord4EverDev/ChatCraft
@@ -22,7 +22,7 @@ theme:
       accent: indigo
       toggle:
         icon: material/brightness-4
-        name: Switch to dark mode
+        name: Switch to light mode
 markdown_extensions:
   - admonition
   - attr_list
@@ -33,26 +33,36 @@ markdown_extensions:
   - pymdownx.superfences
   - tables
 nav:
-  - Home: index.md
-  - Project:
-      - Status: status.md
-      - Roadmap: roadmap.md
-      - Glossary: glossary.md
-  - Architecture:
-      - Overview: architecture/README.md
-      - World generation: architecture/world-generation.md
-      - Chunks and regions: architecture/chunks-and-regions.md
-      - Chunk cache: architecture/chunk-cache.md
-      - Hydrology: architecture/hydrology.md
-      - World rendering: architecture/world-rendering.md
-      - World sites: architecture/world-sites.md
-      - Structures: architecture/structures.md
-      - Chunk content overview: architecture/world-content-overview.md
-      - Resources: architecture/resources.md
-      - Gameplay: architecture/gameplay.md
-      - Playground: architecture/playground.md
-      - WASM contract: architecture/wasm-contract.md
-  - Development:
-      - Getting started: development/getting-started.md
-      - Documentation rules: development/documentation.md
-  - Decisions: decisions/index.md
+  - Game Wiki:
+      - Overview: game/index.md
+      - World:
+          - Biomes: game/world/biomes.md
+          - Sites: game/world/sites.md
+          - Structures: game/world/structures.md
+          - Resources: game/world/resources.md
+      - Gameplay:
+          - Overview: game/gameplay/overview.md
+  - Technical Wiki:
+      - Home: index.md
+      - Project:
+          - Status: status.md
+          - Roadmap: roadmap.md
+          - Glossary: glossary.md
+      - Architecture:
+          - Overview: architecture/README.md
+          - World generation: architecture/world-generation.md
+          - Chunks and regions: architecture/chunks-and-regions.md
+          - Chunk cache: architecture/chunk-cache.md
+          - Hydrology: architecture/hydrology.md
+          - World rendering: architecture/world-rendering.md
+          - World sites: architecture/world-sites.md
+          - Structures: architecture/structures.md
+          - Chunk content overview: architecture/world-content-overview.md
+          - Resources: architecture/resources.md
+          - Gameplay: architecture/gameplay.md
+          - Playground: architecture/playground.md
+          - WASM contract: architecture/wasm-contract.md
+      - Development:
+          - Getting started: development/getting-started.md
+          - Documentation rules: development/documentation.md
+      - Decisions: decisions/index.md
