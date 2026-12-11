@@ -159,14 +159,9 @@ impl Chunk {
     #[must_use]
     pub fn estimated_memory_bytes(&self) -> usize {
         let base_bytes = match &self.base_tiles {
-            BaseTiles::Paletted {
-                palette,
-                packed_indices,
-                ..
-            } => {
+            BaseTiles::Paletted { palette, packed_indices, .. } =>
                 palette.capacity() * std::mem::size_of::<TileId>()
-                    + packed_indices.capacity() * std::mem::size_of::<u64>()
-            }
+                    + packed_indices.capacity() * std::mem::size_of::<u64>(),
             BaseTiles::Direct(tiles) => tiles.capacity() * std::mem::size_of::<TileId>(),
         };
         std::mem::size_of::<Self>()

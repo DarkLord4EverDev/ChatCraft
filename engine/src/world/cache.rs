@@ -103,7 +103,7 @@ impl ChunkCache {
             .saturating_sub(entry.estimated_bytes)
             .saturating_add(actual);
         entry.estimated_bytes = actual;
-        self.evict_to_budget();
+        self.evict_to_budget(None);
         Some(self.estimated_bytes > self.config.memory_budget_bytes)
     }
 
@@ -125,7 +125,7 @@ impl ChunkCache {
             },
         );
         self.estimated_bytes = self.estimated_bytes.saturating_add(estimated_bytes);
-        let evicted = self.evict_to_budget();
+        let evicted = self.evict_to_budget(Some(coord));
         Ok(InsertReport {
             evicted,
             estimated_bytes: self.estimated_bytes,
@@ -169,13 +169,17 @@ impl ChunkCache {
             .map_err(|_| RemoveError::Pinned)
     }
 
-    fn evict_to_budget(&mut self) -> Vec<ChunkCoord> {
+    fn evict_to_budget(&mut self, protected: Option<ChunkCoord>) -> Vec<ChunkCoord> {
         let mut evicted = Vec::new();
         while self.estimated_bytes > self.config.memory_budget_bytes {
             let candidate = self
                 .entries
                 .iter()
-                .filter(|(_, entry)| !entry.dirty && Arc::strong_count(&entry.handle) == 1)
+                .filter(|(coord, entry)| {
+                    Some(**coord) != protected
+                        && !entry.dirty
+                        && Arc::strong_count(&entry.handle) == 1
+                })
                 .min_by_key(|(_, entry)| entry.last_used)
                 .map(|(coord, _)| *coord);
             let Some(candidate) = candidate else {
@@ -295,10 +299,10 @@ mod tests {
     }
 
     #[test]
-    fn zero_budget_evicts_unpinned_chunks_immediately() {
+    fn zero_budget_retains_new_chunk_and_reports_over_budget() {
         let mut cache = ChunkCache::new(CacheConfig::new(0));
-        assert!(!cache.insert(chunk(0, 1)).unwrap().over_budget);
-        assert!(cache.is_empty());
+        assert!(cache.insert(chunk(0, 1)).unwrap().over_budget);
+        assert_eq!(cache.len(), 1);
     }
 
     #[test]
