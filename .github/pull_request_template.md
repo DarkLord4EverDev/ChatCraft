@@ -13,6 +13,12 @@ Why is this change needed? Link related issues or decisions.
 - [ ] Determinism or world compatibility affected
 - [ ] Persistence or data format affected
 
+## Documentation
+
+- [ ] Updated relevant technical wiki pages
+- [ ] Added or updated an ADR for a durable architectural decision
+- [ ] No documentation change needed (explain why)
+
 ## Validation
 
 List the commands run and their actual results.
