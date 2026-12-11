@@ -158,7 +158,10 @@ impl fmt::Display for ChunkGameplayOverviewError {
                 write!(formatter, "resource state references unknown site {site:?}")
             }
             Self::DuplicateSiteState(site) => {
-                write!(formatter, "resource state for site {site:?} was supplied twice")
+                write!(
+                    formatter,
+                    "resource state for site {site:?} was supplied twice"
+                )
             }
         }
     }
@@ -232,10 +235,8 @@ mod tests {
             vec![SiteActivity::Fish],
         )
         .unwrap();
-        let generator = SiteGenerator::new(
-            WorldSeed::new(56),
-            SiteCatalog::new(vec![rule]).unwrap(),
-        );
+        let generator =
+            SiteGenerator::new(WorldSeed::new(56), SiteCatalog::new(vec![rule]).unwrap());
         generator
             .generate_chunk(
                 ChunkCoord::new(0, 0),
@@ -270,7 +271,12 @@ mod tests {
         assert_eq!(overview.sites().len(), 2);
         assert_eq!(
             overview.available_activities(),
-            &[SiteActivity::Fish, SiteActivity::Mine, SiteActivity::Explore, SiteActivity::Trade]
+            &[
+                SiteActivity::Fish,
+                SiteActivity::Mine,
+                SiteActivity::Explore,
+                SiteActivity::Trade
+            ]
         );
         assert_eq!(overview.sites()[0].deposits()[0].item(), FISH);
         assert_eq!(overview.sites()[0].deposits()[0].remaining_units(), 6);
@@ -284,19 +290,19 @@ mod tests {
         let overview = ChunkGameplayOverview::new(&world, &[]).unwrap();
 
         assert_eq!(overview.sites().len(), 2);
-        assert!(overview.sites().iter().all(|site| site.deposits().is_empty()));
+        assert!(
+            overview
+                .sites()
+                .iter()
+                .all(|site| site.deposits().is_empty())
+        );
         assert_eq!(overview.available_activities().len(), 4);
     }
 
     #[test]
     fn rejects_resource_state_for_a_site_outside_the_chunk_overview() {
         let world = world_overview();
-        let outside = resources(
-            unrelated_site_id(),
-            3,
-            FISH,
-            4,
-        );
+        let outside = resources(unrelated_site_id(), 3, FISH, 4);
         assert!(matches!(
             ChunkGameplayOverview::new(&world, &[outside]),
             Err(ChunkGameplayOverviewError::UnknownSite(_))
