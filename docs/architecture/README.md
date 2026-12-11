@@ -2,9 +2,9 @@
 
 ## Current shape
 
-ChatCraft is planned as a modular Rust monolith. Start with cohesive modules
-inside a small workspace and extract crates only when ownership, compilation,
-or dependency boundaries make the split valuable.
+ChatCraft is a modular Rust monolith. Keep cohesive responsibilities in a small
+number of crates and extract new crates when a boundary has a concrete reason
+to exist.
 
 The dependency direction should remain inward:
 
@@ -19,11 +19,20 @@ The dependency direction should remain inward:
 Storage and rendering are adapters around domain data. Core rules must not
 depend on a particular database, chat provider, web framework, or renderer.
 
+## Workspace boundaries
+
+- chatcraft-core owns stable foundational types such as world identity and
+  integer coordinates. It should remain lightweight and infrastructure-free.
+- chatcraft-worldgen owns deterministic procedural algorithms and depends on
+  chatcraft-core for shared world types.
+- Future crates should be introduced when ownership, compilation, reuse, or
+  dependency boundaries make the split valuable. Avoid placeholder crates.
+
 ## World model
 
-The world is an unbounded integer tile grid grouped into chunks and, later,
-regions. The initial chunk edge is 64 tiles. This is a working convention to
-benchmark, not a permanent storage-format guarantee.
+The world is an integer tile grid grouped into chunks and, later, regions. The
+initial chunk edge is 64 tiles. This is a working convention to benchmark, not
+a permanent storage-format guarantee.
 
 Generated content should be a pure function of explicit inputs:
 
@@ -75,7 +84,8 @@ boundaries, idempotency, and version checks when persistence is introduced.
 
 ## Current implementation
 
-The first crate contains only stable foundational concepts: world seeds and
-integer tile/chunk coordinates. Storage, generation, simulation, rendering,
-networking, and gameplay systems will be introduced when their contracts can
-be tested end to end.
+The workspace contains foundational world identity and coordinate types plus
+the first world-generation crate. Current generation provides deterministic
+random streams, an engine-owned noise interface, a FastNoise Lite adapter, and
+a prototype multi-scale terrain signal. See world-generation.md for the
+implementation contract and known limitations.
