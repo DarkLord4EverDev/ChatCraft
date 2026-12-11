@@ -71,10 +71,26 @@ Travel is discrete between locations. Chunk and tile coordinates remain useful
 for generation, maps, and internal placement, but ordinary gameplay selects a
 destination or activity rather than walking individual tiles.
 
-## Integration boundary
+## Environment candidate extraction
 
-Candidate extraction from generated terrain and hydrology is not wired yet.
-Callers currently supply candidates annotated with real biome and water
-context. Standard densities are provisional. WaterFeature is input data, not a
-hydrology solver. Procedural site-specific deposit population and durable
-storage are future layers.
+SiteCandidateGenerator now derives candidate anchors from generated terrain,
+climate, biome classification, and D8 drainage. It samples the requested chunk
+on an 8-tile grid and evaluates water context using actual elevation, nearby
+ocean classifications, and a one-chunk hydrology halo around the chunk.
+
+DeepOcean is an elevation threshold within the Ocean biome. ShallowOcean is
+used for shallower ocean samples and beaches adjacent to ocean. River context
+comes from a local flow-accumulation mask and is associated with candidate
+anchors within the configured search radius. The generator does not label
+drainage sinks as lakes; Oasis placement remains unavailable until explicit
+lake detection/generation exists.
+
+The 3x3-chunk drainage window reduces edge artifacts but does not guarantee
+continent-scale hydrological continuity. A later region-scale hydrology pass
+should replace it before the world is treated as a seamless persistent map.
+Candidate spacing, flow threshold, depth threshold, and search radius are
+provisional and need distribution/performance measurements. Standard site
+densities must be tuned against this candidate spacing.
+
+Procedural site-specific deposit population and durable storage are future
+layers.
