@@ -2,25 +2,40 @@ import init, { render_png, render_ascii } from "./pkg/playground.js";
 
 const byId = (id) => document.getElementById(id);
 const controls = {
-  seed: byId("seed"), x: byId("origin-x"), y: byId("origin-y"),
-  width: byId("width"), height: byId("height")
+  seed: byId("seed"),
+  x: byId("origin-x"),
+  y: byId("origin-y"),
+  width: byId("width"),
+  height: byId("height")
 };
+
 let wasmReady = false;
 let currentPng = null;
 let displayMode = "png";
 let objectUrl = null;
 
 function readSettings() {
-  const seedText = controls.seed.value.trim();\n  if (!/^\\d+$/.test(seedText)) throw new Error("Seed must be an unsigned whole number.");\n  const seed = BigInt(seedText);
+  const seedText = controls.seed.value.trim();
+  if (!/^[0-9]+$/.test(seedText)) {
+    throw new Error("Seed must be an unsigned whole number.");
+  }
+
+  const seed = BigInt(seedText);
   const x = Number(controls.x.value);
   const y = Number(controls.y.value);
   const width = Number(controls.width.value);
   const height = Number(controls.height.value);
-  if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y) ||
-      !Number.isInteger(width) || !Number.isInteger(height) ||
-      seed < 0n || seed > 18446744073709551615n) {
-    throw new Error("Enter valid coordinates and an unsigned 64-bit seed.");
+
+  if (
+    seed > 18446744073709551615n ||
+    !Number.isSafeInteger(x) ||
+    !Number.isSafeInteger(y) ||
+    !Number.isInteger(width) ||
+    !Number.isInteger(height)
+  ) {
+    throw new Error("Enter a valid unsigned 64-bit seed and map coordinates.");
   }
+
   return { seed, x, y, width, height };
 }
 
@@ -44,15 +59,18 @@ function showMode(mode) {
 
 async function generate() {
   if (!wasmReady) return;
+
   const button = byId("generate");
   const status = byId("status");
   button.disabled = true;
   status.textContent = "Generating with the Rust engine…";
+
   try {
     const { seed, x, y, width, height } = readSettings();
     const pngBytes = render_png(seed, x, y, width, height);
     const ascii = render_ascii(seed, x, y, width, height);
     currentPng = pngBytes;
+
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     objectUrl = URL.createObjectURL(new Blob([pngBytes], { type: "image/png" }));
     byId("map-image").src = objectUrl;
@@ -70,21 +88,27 @@ async function generate() {
 for (const input of [controls.seed, controls.x, controls.y]) {
   input.addEventListener("change", generate);
 }
+
 for (const input of [controls.width, controls.height]) {
   input.addEventListener("input", updateLabels);
   input.addEventListener("change", generate);
 }
+
 byId("generate").addEventListener("click", generate);
+
 byId("random-seed").addEventListener("click", () => {
   const bytes = new Uint32Array(2);
   crypto.getRandomValues(bytes);
   controls.seed.value = ((BigInt(bytes[0]) << 32n) | BigInt(bytes[1])).toString();
   generate();
 });
+
 byId("show-png").addEventListener("click", () => showMode("png"));
 byId("show-ascii").addEventListener("click", () => showMode("ascii"));
+
 byId("download").addEventListener("click", () => {
   if (!currentPng) return;
+
   const blob = new Blob([currentPng], { type: "image/png" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -95,6 +119,7 @@ byId("download").addEventListener("click", () => {
 });
 
 updateLabels();
+
 try {
   await init();
   wasmReady = true;
