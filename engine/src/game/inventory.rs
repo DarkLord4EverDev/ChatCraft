@@ -146,6 +146,11 @@ impl ItemStack {
 pub enum InventoryError {
     UnknownItem(ItemId),
     ZeroQuantity,
+    StackLimitMismatch {
+        item: ItemId,
+        stack_quantity: u32,
+        max_stack: u32,
+    },
     InsufficientSpace {
         requested: u32,
         available: u64,
@@ -162,6 +167,15 @@ impl fmt::Display for InventoryError {
         match self {
             Self::UnknownItem(item) => write!(formatter, "item {} is not registered", item.value()),
             Self::ZeroQuantity => formatter.write_str("quantity must be greater than zero"),
+            Self::StackLimitMismatch {
+                item,
+                stack_quantity,
+                max_stack,
+            } => write!(
+                formatter,
+                "item {} has an existing stack of {stack_quantity}, exceeding the supplied limit of {max_stack}",
+                item.value()
+            ),
             Self::InsufficientSpace {
                 requested,
                 available,
@@ -235,7 +249,7 @@ impl Inventory {
             .slots
             .iter()
             .filter(|stack| stack.item == definition.id())
-            .map(|stack| u64::from(definition.max_stack() - stack.quantity))
+            .map(|stack| u64::from(definition.max_stack().saturating_sub(stack.quantity)))
             .fold(0_u64, u64::saturating_add);
 
         let free_slots = self.slot_capacity - self.slots.len();
@@ -257,6 +271,7 @@ impl Inventory {
     ) -> Result<(), InventoryError> {
         let definition = catalog.get(item).ok_or(InventoryError::UnknownItem(item))?;
         validate_quantity(quantity)?;
+        self.validate_definition(definition)?;
 
         let available = self.available_space(definition);
         if u64::from(quantity) > available {
@@ -302,6 +317,9 @@ impl Inventory {
         let definition = catalog.get(item).ok_or(InventoryError::UnknownItem(item))?;
         validate_quantity(quantity)?;
 
+        self.validate_definition(definition)?;
+        destination.validate_definition(definition)?;
+
         let available_items = self.count(item);
         if u64::from(quantity) > available_items {
             return Err(InventoryError::InsufficientItems {
@@ -321,6 +339,21 @@ impl Inventory {
 
         self.remove_unchecked(item, quantity);
         destination.insert_unchecked(definition, quantity);
+        Ok(())
+    }
+
+    fn validate_definition(&self, definition: ItemDefinition) -> Result<(), InventoryError> {
+        if let Some(stack) = self
+            .slots
+            .iter()
+            .find(|stack| stack.item == definition.id() && stack.quantity > definition.max_stack())
+        {
+            return Err(InventoryError::StackLimitMismatch {
+                item: definition.id(),
+                stack_quantity: stack.quantity,
+                max_stack: definition.max_stack(),
+            });
+        }
         Ok(())
     }
 
@@ -514,6 +547,29 @@ mod tests {
             inventory.insert(&catalog, WOOD, 0),
             Err(InventoryError::ZeroQuantity)
         );
+    }
+
+    #[test]
+    fn rejects_catalog_stack_limits_that_conflict_with_existing_stacks() {
+        let original_catalog = catalog();
+        let mut smaller_catalog = ItemCatalog::new();
+        smaller_catalog
+            .register(ItemDefinition::new(WOOD, 5).unwrap())
+            .unwrap();
+
+        let mut inventory = Inventory::new(2);
+        inventory.insert(&original_catalog, WOOD, 8).unwrap();
+        let before = inventory.clone();
+
+        assert!(matches!(
+            inventory.insert(&smaller_catalog, WOOD, 1),
+            Err(InventoryError::StackLimitMismatch {
+                item: WOOD,
+                stack_quantity: 8,
+                max_stack: 5
+            })
+        ));
+        assert_eq!(inventory, before);
     }
 
     #[test]
