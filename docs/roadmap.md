@@ -24,11 +24,11 @@ Milestones describe dependency order, not guaranteed delivery dates.
 **In progress.** A canonical `WorldLocation` model and deterministic location catalog/generator now exist. Locations describe destinations and logical components without requiring visual structures. The old site and structure catalogs remain during migration.
 
 Remaining work:
-- Build an efficient shared candidate-halo sampler and feed it to the location generator.
+- Extract the Playground adapter's owning-chunk candidate-halo assembly into a reusable engine-level sampler, retaining bounded caching.
 - Expand suitability beyond biome/water to elevation, slope, resources and regional relationships as those fields become authoritative.
-- Migrate gameplay, resource ownership and the Playground to location IDs and location summaries.
+- Migrate gameplay and resource ownership to location IDs and location summaries; the Playground's location-summary migration is implemented.
 - Classify old structure kinds as locations, location-owned structures, or standalone features; remove duplicate destination catalogs after callers migrate.
-- Add large-area distribution and cross-chunk determinism tests.
+- Add large-area distribution and cross-chunk determinism tests for the integrated halo path.
 
 ## M5 — Sandbox gameplay
 **Planned expansion.** Gathering and inventory foundations exist. Add crafting, building/destruction, player-owned modifications, tools, progression, and durable transitions.
