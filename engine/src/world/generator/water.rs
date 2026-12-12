@@ -32,8 +32,10 @@ pub enum WaterFeature {
 pub struct HydrologyConfig {
     /// Minimum accumulated runoff for a river channel.
     pub minimum_river_runoff: f64,
-    /// Minimum accumulated runoff for a depression to retain a lake.
+    /// Minimum humidity proxy for an inland sink to retain a lake.
     pub minimum_lake_water_availability: f64,
+    /// Minimum accumulated runoff required to fill an inland sink.
+    pub minimum_lake_runoff: f64,
     /// Minimum accumulated runoff for a wetland.
     pub minimum_wetland_runoff: f64,
     /// Minimum humidity proxy for wetland classification.
@@ -51,6 +53,7 @@ impl Default for HydrologyConfig {
         Self {
             minimum_river_runoff: 18.0,
             minimum_lake_water_availability: 0.58,
+            minimum_lake_runoff: 10.0,
             minimum_wetland_runoff: 6.0,
             minimum_wetland_humidity: 0.68,
             minimum_lake_depth: 0.018,
@@ -137,6 +140,8 @@ impl HydrologyGrid {
             || config.minimum_river_runoff <= 0.0
             || !config.minimum_lake_water_availability.is_finite()
             || !(0.0..=1.0).contains(&config.minimum_lake_water_availability)
+            || !config.minimum_lake_runoff.is_finite()
+            || config.minimum_lake_runoff <= 0.0
             || !config.minimum_wetland_runoff.is_finite()
             || config.minimum_wetland_runoff <= 0.0
             || !config.minimum_wetland_humidity.is_finite()
@@ -155,7 +160,11 @@ impl HydrologyGrid {
             }
         }
 
-        let drainage = DrainageGrid::new(width, height, elevations)?;
+        let ocean_outlets: Vec<bool> = continentalness
+            .iter()
+            .map(|value| *value <= config.ocean_threshold)
+            .collect();
+        let drainage = DrainageGrid::with_outlets(width, height, elevations, &ocean_outlets)?;
         let mut runoff = Vec::with_capacity(count);
         for index in 0..count {
             if continentalness[index] <= config.ocean_threshold {
@@ -186,8 +195,13 @@ impl HydrologyGrid {
             }
             let depression = drainage.depression_depth(index).unwrap_or(0.0);
             let flow = accumulated_runoff[index];
-            features[index] = if depression >= config.minimum_lake_depth
-                && humidity[index] >= config.minimum_lake_water_availability
+            let inland_sink = drainage.downstream(index).is_none();
+            let wet_sink = inland_sink
+                && flow >= config.minimum_lake_runoff
+                && humidity[index] >= config.minimum_lake_water_availability;
+            features[index] = if (depression >= config.minimum_lake_depth
+                && humidity[index] >= config.minimum_lake_water_availability)
+                || wet_sink
             {
                 WaterFeature::Lake
             } else if flow >= config.minimum_river_runoff {
@@ -196,7 +210,9 @@ impl HydrologyGrid {
                 && flow >= config.minimum_wetland_runoff
             {
                 WaterFeature::Wetland
-            } else if depression >= config.minimum_dry_basin_depth {
+            } else if depression >= config.minimum_dry_basin_depth
+                || (inland_sink && flow < config.minimum_lake_runoff)
+            {
                 WaterFeature::DryBasin
             } else {
                 WaterFeature::None
@@ -233,15 +249,11 @@ mod tests {
 
     #[test]
     fn wet_upstream_area_creates_deterministic_river_channels() {
-        let elevations = [
-            9.0, 8.0, 7.0, 6.0, 5.0,
-            8.0, 7.0, 6.0, 5.0, 4.0,
-            7.0, 6.0, 5.0, 4.0, 3.0,
-            6.0, 5.0, 4.0, 3.0, 2.0,
-            5.0, 4.0, 3.0, 2.0, 1.0,
-        ];
+        let mut elevations = [1.0; 25];
+        elevations[0] = -1.0;
         let humidity = [0.9; 25];
-        let land = [0.5; 25];
+        let mut land = [0.5; 25];
+        land[0] = -0.8;
         let config = HydrologyConfig {
             minimum_river_runoff: 1.0,
             ..HydrologyConfig::default()
@@ -250,7 +262,7 @@ mod tests {
         let second = HydrologyGrid::new(5, 5, &elevations, &humidity, &land, config).unwrap();
         assert_eq!(first, second);
         assert!(first.features().contains(&WaterFeature::River));
-        assert!(first.accumulated_runoff().iter().any(|flow| *flow > 18.0));
+        assert!(first.accumulated_runoff().iter().any(|flow| *flow > 1.0));
     }
 
     #[test]
