@@ -445,7 +445,9 @@ impl BiomeRenderer {
             }
         }
 
-        self.last_render_diagnostics.borrow_mut().hydrology_sampling_ms += sampling_started.elapsed().as_secs_f64() * 1000.0;
+        self.last_render_diagnostics
+            .borrow_mut()
+            .hydrology_sampling_ms += sampling_started.elapsed().as_secs_f64() * 1000.0;
         // A relative catchment threshold avoids the previous very low fixed
         // cutoff, which marked large portions of the map as rivers.
         let threshold = ((count / 512).max(48)) as u64;
@@ -465,9 +467,15 @@ impl BiomeRenderer {
         let mask: Rc<[bool]> = mask.into();
         let mut cache = self.river_cache.borrow_mut();
         if cache.len() >= HYDROLOGY_CACHE_CAPACITY {
-            self.last_render_diagnostics.borrow_mut().river_cache_evictions += 1;
+            self.last_render_diagnostics
+                .borrow_mut()
+                .river_cache_evictions += 1;
         }
-        cache.push_front(RiverRegion { origin, scale, mask: Rc::clone(&mask) });
+        cache.push_front(RiverRegion {
+            origin,
+            scale,
+            mask: Rc::clone(&mask),
+        });
         cache.truncate(HYDROLOGY_CACHE_CAPACITY);
         Ok(mask)
     }
@@ -550,7 +558,9 @@ impl BiomeRenderer {
             }
         }
 
-        self.last_render_diagnostics.borrow_mut().terrain_sampling_ms = terrain_sampling_started.elapsed().as_secs_f64() * 1000.0;
+        self.last_render_diagnostics
+            .borrow_mut()
+            .terrain_sampling_ms = terrain_sampling_started.elapsed().as_secs_f64() * 1000.0;
 
         // Resolve rivers from fixed, world-aligned hydrology regions rather
         // than the current viewport. Adjacent chunks therefore share one
@@ -666,7 +676,8 @@ impl BiomeRenderer {
 
         {
             let mut diagnostics = self.last_render_diagnostics.borrow_mut();
-            diagnostics.color_and_river_lookup_ms = (color_started.elapsed().as_secs_f64() * 1000.0
+            diagnostics.color_and_river_lookup_ms = (color_started.elapsed().as_secs_f64()
+                * 1000.0
                 - diagnostics.hydrology_sampling_ms
                 - diagnostics.drainage_solve_ms)
                 .max(0.0);
@@ -680,7 +691,8 @@ impl BiomeRenderer {
             let mut writer = encoder.write_header()?;
             writer.write_image_data(&pixels)?;
         }
-        self.last_render_diagnostics.borrow_mut().png_encoding_ms = png_started.elapsed().as_secs_f64() * 1000.0;
+        self.last_render_diagnostics.borrow_mut().png_encoding_ms =
+            png_started.elapsed().as_secs_f64() * 1000.0;
         Ok(output)
     }
 }
