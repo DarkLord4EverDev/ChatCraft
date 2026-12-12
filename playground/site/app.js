@@ -605,6 +605,7 @@ async function runBenchmarkScenario(name, action) {
   $("benchmark-status").textContent = name + " · waiting for map to settle";
   benchmark.maxPending = 0; benchmark.maxQueue = 0;
   const before = benchmarkSnapshot();
+  const viewBefore = { centerX, centerY, zoom };
   const started = performance.now();
   const actionResult = action ? await action() : null;
   const settled = await waitForVisibleChunks(45000, before.redraws);
@@ -613,7 +614,11 @@ async function runBenchmarkScenario(name, action) {
   const generationSamples = after.generation.slice(Math.min(before.generation.length, after.generation.length));
   const latencySamples = after.latency.slice(Math.min(before.latency.length, after.latency.length));
   const generated = after.generated - before.generated;
+  const viewChanged = centerX !== viewBefore.centerX || centerY !== viewBefore.centerY || zoom !== viewBefore.zoom;
+  const requiresViewChange = /Zoom ladder|Zoom-out|Pan traversal|Rapid input burst|Cache churn|Return navigation/.test(name);
+  const valid = settled.ready && (!requiresViewChange || viewChanged);
   if (settled.timedOut) benchmark.failed = name + " timed out while waiting for visible chunks.";
+  else if (!valid) benchmark.failed = name + " did not produce the expected visible view change.";
   const result = {
     name, elapsedMs: elapsed, chunks: generated,
     inputEvents: Number.isFinite(actionResult) ? actionResult : 0,
@@ -631,7 +636,8 @@ async function runBenchmarkScenario(name, action) {
     cacheStart: before.cacheEntries, cacheEnd: after.cacheEntries,
     peakPending: benchmark.maxPending, peakQueued: benchmark.maxQueue,
     workerSamples: generationSamples.length, visibleChunks: settled.visible,
-    completed: settled.ready, timedOut: !!settled.timedOut,
+    viewChanged, completed: valid, timedOut: !!settled.timedOut,
+    invalidReason: valid ? null : "Expected a changed map view and a completed redraw.",
   };
   return result;
 }
@@ -654,6 +660,7 @@ function renderBenchmarkResults(report) {
       "  Bitmap creation: " + item.bitmapCreates + " · avg " + formatMetric(item.bitmapAvgMs),
       "  Texture uploads: " + item.textureUploads + " · upload time " + formatMetric(item.textureUploadMs),
       "  Map redraws: " + item.redraws + " · Inputs issued: " + item.inputEvents + " · Visible chunks: " + item.visibleChunks,
+      "  View changed: " + item.viewChanged + (item.invalidReason ? " · Invalid: " + item.invalidReason : ""),
       "  Cache entries: " + item.cacheStart + " → " + item.cacheEnd + " · Peak worker slots / queued: " + item.peakPending + " / " + item.peakQueued,
       "  Worker samples: " + item.workerSamples + " · Completed: " + item.completed,
     ]),
@@ -696,11 +703,15 @@ async function runBenchmark() {
   const fixedSeed = "42424242";
   const settle = async (action) => {
     if (benchmark.cancelled) return false;
+    const before = { centerX, centerY, zoom };
     const redrawBaseline = mapRedraws;
     applyMapInput(action);
+    const changed = centerX !== before.centerX || centerY !== before.centerY || zoom !== before.zoom;
+    if (!changed) throw new Error("Navigation input was clamped or had no effect: " + action.type);
     const result = await waitForVisibleChunks(45000, redrawBaseline);
     if (result.timedOut) throw new Error("A navigation step timed out while waiting for visible chunks.");
-    return result.ready;
+    if (!result.ready) throw new Error("Navigation changed the view but did not complete its visible redraw.");
+    return true;
   };
   const panDistance = (factor = 1) => ({
     dx: canvas.width / zoom * factor,
@@ -751,7 +762,7 @@ async function runBenchmark() {
           if (step % 3 === 0) applyMapInput({ type: "zoom", factor: step % 2 ? 1.5 : 1 / 1.5 });
           else {
             const distance = panDistance(0.18);
-            applyMapInput({ type: "pan-by", dx: step % 2 ? distance.dx : -distance.dx, dy: step % 4 < 2 ? distance.dy : -distance.dy });
+            applyMapInput({ type: "pan-by", dx: distance.dx * 0.25, dy: distance.dy * 0.1 });
           }
         }
         return 12;
@@ -806,6 +817,7 @@ async function runBenchmark() {
       scenarios, cancelled: benchmark.cancelled,
     };
     benchmark.report = renderBenchmarkResults(report);
+    benchmark.jsonReport = JSON.stringify({ schemaVersion: 1, suite: "Deep", ...report }, null, 2);
     $("benchmark-results").textContent = benchmark.report;
     $("benchmark-state").textContent = benchmark.failed ? "FAILED" : benchmark.cancelled ? "STOPPED" : "COMPLETE";
     $("benchmark-status").textContent = benchmark.failed
@@ -838,12 +850,13 @@ async function runBenchmark() {
 async function copyBenchmarkReport() {
   if (!benchmark.report) return;
   const button = $("benchmark-copy");
+  const copyText = benchmark.jsonReport || benchmark.report;
   try {
-    await navigator.clipboard.writeText(benchmark.report);
+    await navigator.clipboard.writeText(copyText);
     button.textContent = "Copied";
   } catch {
     const fallback = document.createElement("textarea");
-    fallback.value = benchmark.report;
+    fallback.value = copyText;
     fallback.setAttribute("readonly", "");
     fallback.style.position = "fixed";
     fallback.style.opacity = "0";
@@ -855,6 +868,7 @@ async function copyBenchmarkReport() {
   window.setTimeout(() => { button.textContent = "Copy report"; }, 1400);
 }
 $("benchmark-run").addEventListener("click", runBenchmark);
+$("benchmark-lab-run").addEventListener("click", runComputeLab);
 $("benchmark-stop").addEventListener("click", () => { benchmark.cancelled = true; $("benchmark-status").textContent = "Stopping after the current action…"; });
 $("benchmark-copy").addEventListener("click", copyBenchmarkReport);
 
