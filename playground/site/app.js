@@ -600,6 +600,7 @@ async function runComputeLab() {
     $("benchmark-status").textContent = benchmark.failed;
     $("benchmark-results").textContent = benchmark.failed;
   } finally {
+    frameSampler.stop();
     lockBenchmarkInputs(false);
     benchmark.running = false;
     $("benchmark-run").disabled = false;
