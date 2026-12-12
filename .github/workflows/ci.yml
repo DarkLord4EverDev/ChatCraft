@@ -12,16 +12,9 @@ on:
       - "rustfmt.toml"
       - ".github/workflows/ci.yml"
       - ".github/workflows/playground.yml"
+  # Always create a PR check. Filtering the workflow itself can leave a
+  # required check pending when a documentation-only PR skips the workflow.
   pull_request:
-    paths:
-      - "engine/**"
-      - "playground/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "rust-toolchain.toml"
-      - "rustfmt.toml"
-      - ".github/workflows/ci.yml"
-      - ".github/workflows/playground.yml"
   workflow_dispatch:
 
 permissions:
@@ -32,8 +25,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Detect Rust changes
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      run_rust: ${{ steps.filter.outputs.run_rust }}
+    steps:
+      - name: Check out source history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Detect Rust-relevant changes
+        id: filter
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          changed_files="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")"
+          if grep -Eq '^(engine/|playground/|Cargo\.toml$|Cargo\.lock$|rust-toolchain\.toml$|rustfmt\.toml$|\.github/workflows/(ci|playground)\.yml$)' <<< "$changed_files"; then
+            echo "run_rust=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_rust=false" >> "$GITHUB_OUTPUT"
+          fi
+
   rust:
     name: Rust checks
+    needs: changes
+    # If detection fails, run the checks rather than accidentally skipping them.
+    # A skipped Rust job on a docs-only PR reports success as a required check.
+    if: always() && (needs.changes.result != 'success' || needs.changes.outputs.run_rust == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

@@ -20,13 +20,42 @@ reasoning and small changes are more useful than large speculative additions.
 - Add tests for behavior, edge cases, and regressions.
 - Keep platform integration outside the engine domain.
 
-## Required checks
+## Fast local feedback
+
+Run the narrowest checks that cover the code you changed:
+
+- Engine behavior:
+  
+      cargo test -p engine
+      cargo clippy -p engine --all-targets -- -D warnings
+
+- WASM adapter:
+
+      cargo fmt --manifest-path playground/wasm/Cargo.toml -- --check
+      cargo clippy --manifest-path playground/wasm/Cargo.toml --all-targets -- -D warnings
+      cargo test --manifest-path playground/wasm/Cargo.toml --all-targets
+
+- Browser modules:
+
+      node --input-type=module --check < playground/site/app.js
+      node --input-type=module --check < playground/site/gpu-renderer.js
+      node --input-type=module --check < playground/site/compute-benchmark.js
+      node --input-type=module --check < playground/site/worker.js
+
+## Full validation before merging
 
     cargo fmt --all -- --check
     cargo clippy --workspace --all-targets -- -D warnings
     cargo test --workspace --all-targets
+    cargo fmt --manifest-path playground/wasm/Cargo.toml -- --check
+    cargo clippy --manifest-path playground/wasm/Cargo.toml --all-targets -- -D warnings
+    cargo test --manifest-path playground/wasm/Cargo.toml --all-targets
 
-All three checks run in GitHub Actions for pushes and pull requests.
+The Playground workflow additionally checks browser module syntax, builds the
+WASM release target, generates browser bindings, and assembles the static site.
+Documentation changes are validated separately with a strict MkDocs build.
+Rust checks are skipped for documentation-only pull requests, but the CI
+workflow still reports a completed check.
 
 ## Pull request expectations
 

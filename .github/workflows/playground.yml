@@ -2,16 +2,19 @@ name: World Playground
 
 on:
   pull_request:
-    paths: ["engine/**", "playground/**", "docs/**", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "rustfmt.toml", "mkdocs.yml", "requirements-docs.txt", ".github/workflows/ci.yml", ".github/workflows/playground.yml"]
+    paths: ["engine/**", "playground/**", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "rustfmt.toml", ".github/workflows/ci.yml", ".github/workflows/playground.yml"]
   push:
     branches: [main]
     paths: ["engine/**", "playground/**", "docs/**", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "rustfmt.toml", "mkdocs.yml", "requirements-docs.txt", ".github/workflows/ci.yml", ".github/workflows/playground.yml"]
   workflow_dispatch:
+
 permissions:
   contents: read
+
 concurrency:
   group: playground-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
 jobs:
   build:
     name: Build Playground and documentation
@@ -54,16 +57,22 @@ jobs:
           test -s dist/app.js
           test -s dist/pkg/playground.js
           test -s dist/pkg/playground_bg.wasm
+      # PR documentation is validated by the lightweight Documentation workflow.
+      # Build docs here only when assembling the combined Pages artifact.
       - uses: actions/setup-python@v5
+        if: github.event_name != 'pull_request'
         with:
           python-version: "3.x"
           cache: pip
           cache-dependency-path: requirements-docs.txt
       - name: Install documentation dependencies
+        if: github.event_name != 'pull_request'
         run: python -m pip install -r requirements-docs.txt
       - name: Build technical wiki
+        if: github.event_name != 'pull_request'
         run: mkdocs build --strict --site-dir dist/docs
       - name: Verify published documentation
+        if: github.event_name != 'pull_request'
         run: |
           test -s dist/docs/index.html
           test -s dist/docs/search/search_index.json
@@ -72,6 +81,7 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+
   deploy:
     name: Deploy GitHub Pages
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
