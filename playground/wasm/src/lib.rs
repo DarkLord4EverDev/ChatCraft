@@ -204,8 +204,12 @@ mod tests {
     #[test]
     fn renderer_reuses_fields_and_produces_valid_png() {
         let renderer = WorldRenderer::new(42).unwrap();
-        let first = renderer.render_cartographic_chunk(-64, 128, 1, false, true).unwrap();
-        let second = renderer.render_cartographic_chunk(-64, 128, 1, false, true).unwrap();
+        let first = renderer
+            .render_cartographic_chunk(-64, 128, 1, false, true)
+            .unwrap();
+        let second = renderer
+            .render_cartographic_chunk(-64, 128, 1, false, true)
+            .unwrap();
         assert_eq!(&first[..8], b"\x89PNG\r\n\x1a\n");
         assert_eq!(first, second);
     }
