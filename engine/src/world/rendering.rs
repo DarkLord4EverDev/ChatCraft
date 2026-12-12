@@ -888,6 +888,10 @@ mod tests {
             first.len(),
             HYDROLOGY_REGION_SAMPLES * HYDROLOGY_REGION_SAMPLES
         );
+        let diagnostics = renderer.last_render_diagnostics();
+        assert_eq!(diagnostics.river_cache_misses, 1);
+        assert_eq!(diagnostics.river_cache_hits, 1);
+        assert_eq!(HYDROLOGY_CACHE_CAPACITY, 32);
     }
 
     #[test]
