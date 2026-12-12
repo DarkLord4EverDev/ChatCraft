@@ -72,11 +72,11 @@
           </section>
           <section id="benchmark-panel" class="stats-panel benchmark-panel" aria-label="Interactive benchmark" hidden>
             <header><strong>Benchmark</strong><div><span id="benchmark-state">READY</span></div></header>
-            <p class="benchmark-intro">Runs a deeper workload suite: cold and warm cache, zoom/LOD sweeps, pan traversal, rapid input, cache churn and layer invalidation. The live map and Stats viewer remain active.</p>
+            <p class="benchmark-intro">Deep suite: cold/warm cache, zoom/LOD, pan traversal, rapid input, cache churn and layer invalidation. CPU/GPU lab: real Rust/WASM chunk generation plus matched JavaScript and WebGL shader workloads.</p>
             <div class="benchmark-progress" aria-hidden="true"><span id="benchmark-progress-bar"></span></div>
             <p id="benchmark-status" class="benchmark-status" role="status" aria-live="polite">Ready to run the deep workload suite.</p>
             <pre id="benchmark-results" class="benchmark-results">No benchmark results yet.</pre>
-            <footer><button id="benchmark-run" class="stats-copy-button" type="button">Run suite</button><button id="benchmark-stop" class="stats-copy-button" type="button" disabled>Stop</button><button id="benchmark-copy" class="stats-copy-button" type="button" disabled>Copy report</button></footer>
+            <footer><button id="benchmark-run" class="stats-copy-button" type="button">Deep suite</button><button id="benchmark-lab-run" class="stats-copy-button" type="button">CPU / GPU lab</button><button id="benchmark-stop" class="stats-copy-button" type="button" disabled>Stop</button><button id="benchmark-copy" class="stats-copy-button" type="button" disabled>Copy JSON</button></footer>
           </section>
           <div id="map-loading" class="map-loading" role="status" aria-live="polite" hidden><span class="spinner"></span><span>Generating nearby chunks…</span></div>
           <div id="map-error" class="map-error" role="alert" hidden></div>
