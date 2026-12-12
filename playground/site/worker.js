@@ -21,7 +21,7 @@ function processNext() {
       self.postMessage({ type: "inspection", id: request.id, key: request.key,
         overview, elapsedMs: performance.now() - startedAt });
     } else {
-      const png = renderer.render_chunk(BigInt(request.x), BigInt(request.y), request.scale, request.contours);
+      const png = renderer.render_cartographic_chunk(BigInt(request.x), BigInt(request.y), request.scale, request.contours, request.rivers);
       const buffer = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength);
       self.postMessage({ type: "chunk", id: request.id, key: request.key, x: request.x, y: request.y,
         scale: request.scale, elapsedMs: performance.now() - startedAt, png: buffer }, [buffer]);
