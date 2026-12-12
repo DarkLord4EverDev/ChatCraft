@@ -400,7 +400,11 @@ impl BiomeRenderer {
                     .checked_add(i64::try_from(x).map_err(|_| MapRenderError::CoordinateOverflow)?
                         .checked_mul(step).ok_or(MapRenderError::CoordinateOverflow)?)
                     .ok_or(MapRenderError::CoordinateOverflow)?;
-                elevations.push(self.terrain.sample_at(world_x as f64, world_y as f64).elevation);
+                elevations.push(
+                    self.terrain
+                        .sample_at(world_x as f64, world_y as f64)
+                        .elevation,
+                );
             }
         }
 
@@ -416,7 +420,11 @@ impl BiomeRenderer {
         .river_mask(threshold);
 
         let mut cache = self.river_cache.borrow_mut();
-        cache.push_front(RiverRegion { origin, scale, mask: mask.clone() });
+        cache.push_front(RiverRegion {
+            origin,
+            scale,
+            mask: mask.clone(),
+        });
         cache.truncate(HYDROLOGY_CACHE_CAPACITY);
         Ok(mask)
     }
@@ -563,25 +571,37 @@ impl BiomeRenderer {
                 if show_rivers && land {
                     let world_x = origin
                         .x
-                        .checked_add(i64::try_from(x - 1).map_err(|_| MapRenderError::CoordinateOverflow)?
-                            .checked_mul(halo).ok_or(MapRenderError::CoordinateOverflow)?)
+                        .checked_add(
+                            i64::try_from(x - 1)
+                                .map_err(|_| MapRenderError::CoordinateOverflow)?
+                                .checked_mul(halo)
+                                .ok_or(MapRenderError::CoordinateOverflow)?,
+                        )
                         .ok_or(MapRenderError::CoordinateOverflow)?;
                     let world_y = origin
                         .y
-                        .checked_add(i64::try_from(y - 1).map_err(|_| MapRenderError::CoordinateOverflow)?
-                            .checked_mul(halo).ok_or(MapRenderError::CoordinateOverflow)?)
+                        .checked_add(
+                            i64::try_from(y - 1)
+                                .map_err(|_| MapRenderError::CoordinateOverflow)?
+                                .checked_mul(halo)
+                                .ok_or(MapRenderError::CoordinateOverflow)?,
+                        )
                         .ok_or(MapRenderError::CoordinateOverflow)?;
                     let region_origin = river_region_origin(world_x, world_y, scale)?;
                     let key = (region_origin.x, region_origin.y);
                     if !river_regions.contains_key(&key) {
-                        river_regions.insert(key, self.river_mask_for_region(region_origin, scale)?);
+                        river_regions
+                            .insert(key, self.river_mask_for_region(region_origin, scale)?);
                     }
                     let local_x = usize::try_from((world_x - region_origin.x) / halo)
                         .map_err(|_| MapRenderError::CoordinateOverflow)?;
                     let local_y = usize::try_from((world_y - region_origin.y) / halo)
                         .map_err(|_| MapRenderError::CoordinateOverflow)?;
                     let river_index = local_y * HYDROLOGY_REGION_SAMPLES + local_x;
-                    if river_regions.get(&key).is_some_and(|mask| mask[river_index]) {
+                    if river_regions
+                        .get(&key)
+                        .is_some_and(|mask| mask[river_index])
+                    {
                         color = blend_rgb(color, [78.0, 166.0, 190.0], 0.84);
                     }
                 }
@@ -622,8 +642,12 @@ fn river_region_origin(
     let offset_x = (world_x.rem_euclid(region_span) - phase_x).rem_euclid(region_span);
     let offset_y = (world_y.rem_euclid(region_span) - phase_y).rem_euclid(region_span);
     Ok(TileCoord::new(
-        world_x.checked_sub(offset_x).ok_or(MapRenderError::CoordinateOverflow)?,
-        world_y.checked_sub(offset_y).ok_or(MapRenderError::CoordinateOverflow)?,
+        world_x
+            .checked_sub(offset_x)
+            .ok_or(MapRenderError::CoordinateOverflow)?,
+        world_y
+            .checked_sub(offset_y)
+            .ok_or(MapRenderError::CoordinateOverflow)?,
     ))
 }
 
@@ -808,7 +832,10 @@ mod tests {
         let first = renderer.river_mask_for_region(origin, 2).unwrap();
         let second = renderer.river_mask_for_region(origin, 2).unwrap();
         assert_eq!(first, second);
-        assert_eq!(first.len(), HYDROLOGY_REGION_SAMPLES * HYDROLOGY_REGION_SAMPLES);
+        assert_eq!(
+            first.len(),
+            HYDROLOGY_REGION_SAMPLES * HYDROLOGY_REGION_SAMPLES
+        );
     }
 
     #[test]
