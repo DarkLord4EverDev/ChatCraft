@@ -270,10 +270,7 @@ impl DrainageGrid {
     ///
     /// Contributions are propagated in the same reverse visit order used by
     /// cell-count accumulation, avoiding a second graph sort.
-    pub fn accumulate_weighted(
-        &self,
-        contributions: &[f64],
-    ) -> Result<Vec<f64>, DrainageError> {
+    pub fn accumulate_weighted(&self, contributions: &[f64]) -> Result<Vec<f64>, DrainageError> {
         if contributions.len() != self.downstream.len() {
             return Err(DrainageError::LengthMismatch {
                 expected: self.downstream.len(),
@@ -289,7 +286,11 @@ impl DrainageGrid {
         let mut accumulated = contributions.to_vec();
         for &index in self.visit_order.iter().rev() {
             if let Some(target) = self.downstream[index] {
-                accumulated[target] += accumulated[index];
+                let total = accumulated[target] + accumulated[index];
+                if !total.is_finite() {
+                    return Err(DrainageError::AccumulationOverflow { index: target });
+                }
+                accumulated[target] = total;
             }
         }
         Ok(accumulated)
