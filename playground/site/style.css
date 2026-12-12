@@ -242,3 +242,8 @@ button:focus-visible,input:focus-visible,a:focus-visible,#map-viewport:focus-vis
   .benchmark-icon-button { right:44px; }
   .benchmark-panel { max-height:38%; }
 }
+
+/* CPU/GPU lab report and controls. */
+#benchmark-lab-run { border-color:rgba(196,237,145,.42); color:#d9efc7; }
+.benchmark-panel footer .stats-copy-button { min-height:26px; padding:4px 8px; font-size:9px; }
+@media(max-width:760px){.benchmark-panel footer{gap:5px}.benchmark-panel footer .stats-copy-button{flex:1 1 auto}}

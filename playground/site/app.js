@@ -1,4 +1,5 @@
 import { createMapRenderer } from "./gpu-renderer.js";
+import { runComputeComparison } from "./compute-benchmark.js";
 const $ = (id) => document.getElementById(id);
 const canvas = $("world-map");
 const gpuCanvas = $("world-map-gpu");
@@ -18,6 +19,9 @@ let centerY = 0;
 let zoom = 2;
 let worker;
 let workerReady = false;
+let wasmBenchmarkId = 0;
+const wasmBenchmarkRequests = new Map();
+let wasmInitMs = null;
 let requestId = 0;
 let queue = [];
 let pending = new Map();
@@ -241,8 +245,15 @@ function applyMapInput(action) {
 }
 function handleWorker({ data }) {
   if (data.type === "ready") {
-    workerReady = true; $("engine-status").textContent = gpuRenderer.available ? "Rust engine · WebGL2 map" : "Rust engine · Canvas2D fallback";
+    workerReady = true;
+    wasmInitMs = Number.isFinite(data.wasmInitMs) ? data.wasmInitMs : null;
+    $("engine-status").textContent = gpuRenderer.available ? "Rust engine · WebGL2 map" : "Rust engine · Canvas2D fallback";
     markDirty(); return;
+  }
+  if (data.type === "benchmark-result" || data.type === "benchmark-error") {
+    const resolve = wasmBenchmarkRequests.get(data.id);
+    if (resolve) { wasmBenchmarkRequests.delete(data.id); resolve(data.type === "benchmark-error" ? { error: data.message } : data); }
+    return;
   }
   if (data.type === "init-error") {
     $("map-error").textContent = data.message; $("map-error").hidden = false; return;
@@ -491,11 +502,158 @@ function benchmarkSnapshot() {
 function formatMetric(value) {
   return value === null || value === undefined ? "n/a" : value.toFixed(2) + " ms";
 }
+
+function runWasmBenchmark(iterations = 8) {
+  return new Promise((resolve) => {
+    const id = ++wasmBenchmarkId;
+    const timeout = window.setTimeout(() => {
+      wasmBenchmarkRequests.delete(id);
+      resolve({ error: "WASM worker benchmark timed out." });
+    }, 60000);
+    const sentAt = performance.now();
+    wasmBenchmarkRequests.set(id, (result) => {
+      window.clearTimeout(timeout);
+      result.roundTripMs = performance.now() - sentAt;
+      resolve(result);
+    });
+    worker.postMessage({ type: "benchmark-wasm", id, seed: "42424242", iterations });
+  });
+}
+
+function readRuntimeMemory() {
+  try {
+    const memory = performance.memory;
+    return memory ? { usedJSHeapSize: memory.usedJSHeapSize, totalJSHeapSize: memory.totalJSHeapSize, jsHeapSizeLimit: memory.jsHeapSizeLimit } : null;
+  } catch { return null; }
+}
+function startFramePacingSampler() {
+  const intervals = [];
+  let previous = 0, active = true, rafId = 0;
+  const sample = (now) => {
+    if (previous) intervals.push(now - previous);
+    previous = now;
+    if (active) rafId = requestAnimationFrame(sample);
+  };
+  rafId = requestAnimationFrame(sample);
+  return {
+    stop() {
+      active = false;
+      cancelAnimationFrame(rafId);
+      const sorted = [...intervals].sort((a, b) => a - b);
+      const at = (fraction) => sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * fraction) - 1)] : null;
+      return { samples: intervals.length, medianMs: at(.5), p95Ms: at(.95), maxMs: sorted.length ? sorted[sorted.length - 1] : null,
+        over16_7ms: intervals.filter((value) => value > 16.7).length,
+        over33_3ms: intervals.filter((value) => value > 33.3).length };
+    }
+  };
+}
+function runtimeMemorySnapshot() {
+  const gpu = gpuRenderer.getInfo();
+  const bitmapBytes = [...cache.values()].reduce((total, bitmap) => total + bitmap.width * bitmap.height * 4, 0);
+  return { jsHeap: readRuntimeMemory(), bitmapBytes, gpuTextureBytes: gpu.textureBytes, cachedChunks: cache.size };
+}
+async function runComputeLab() {
+  if (benchmark.running || !workerReady) {
+    if (!workerReady) $("benchmark-status").textContent = "World engine is still starting.";
+    return;
+  }
+  benchmark.running = true;
+  benchmark.cancelled = false;
+  $("benchmark-run").disabled = true;
+  $("benchmark-lab-run").disabled = true;
+  $("benchmark-stop").disabled = true;
+  $("benchmark-copy").disabled = true;
+  $("benchmark-state").textContent = "RUNNING";
+  $("benchmark-progress-bar").style.width = "0%";
+  $("benchmark-results").textContent = "CPU / GPU lab in progress…";
+  lockBenchmarkInputs(true);
+  const startedAt = new Date().toISOString();
+  const started = performance.now();
+  const frameSampler = startFramePacingSampler();
+  const memoryBefore = runtimeMemorySnapshot();
+  try {
+    $("benchmark-status").textContent = "Measuring Rust/WASM chunk generation in the worker…";
+    const wasm = await runWasmBenchmark(8);
+    if (wasm.error) throw new Error(wasm.error);
+    $("benchmark-progress-bar").style.width = "35%";
+    $("benchmark-status").textContent = "Running matched CPU and GPU shader workloads…";
+    const comparison = await runComputeComparison({ width: 160, height: 160, iterations: 28, samples: 5 });
+    const report = {
+      schemaVersion: 1, suite: "CPU vs GPU lab", startedAt,
+      durationMs: performance.now() - started,
+      environment: { userAgent: navigator.userAgent, viewport: canvas.width + "x" + canvas.height,
+        dpr: canvas.width / Math.max(1, canvas.getBoundingClientRect().width),
+        renderer: gpuRenderer.available ? "WebGL 2" : "Canvas 2D fallback", wasmInitMs },
+      runtimeDiagnostics: { framePacing: frameSampler.stop(), memoryBefore, memoryAfter: runtimeMemorySnapshot() },
+      wasm, comparison,
+    };
+    benchmark.report = renderComputeLabReport(report);
+    benchmark.jsonReport = JSON.stringify(report, null, 2);
+    $("benchmark-results").textContent = benchmark.report;
+    $("benchmark-progress-bar").style.width = "100%";
+    $("benchmark-state").textContent = "COMPLETE";
+    $("benchmark-status").textContent = "CPU / GPU lab completed. GPU timing availability is reported separately from command submission.";
+    $("benchmark-copy").disabled = false;
+  } catch (error) {
+    benchmark.failed = error.message || "CPU / GPU lab failed.";
+    $("benchmark-state").textContent = "FAILED";
+    $("benchmark-status").textContent = benchmark.failed;
+    $("benchmark-results").textContent = benchmark.failed;
+  } finally {
+    frameSampler.stop();
+    lockBenchmarkInputs(false);
+    benchmark.running = false;
+    $("benchmark-run").disabled = false;
+    $("benchmark-lab-run").disabled = false;
+    $("benchmark-stop").disabled = true;
+    updateStats();
+  }
+}
+function renderComputeLabReport(report) {
+  const wasm = report.wasm, cpu = report.comparison.cpu, gpu = report.comparison.gpu;
+  return [
+    "ChatCraft · CPU vs GPU Lab · schema v1",
+    "Started: " + report.startedAt,
+    "Device: " + report.environment.userAgent,
+    "Viewport: " + report.environment.viewport + " · DPR " + report.environment.dpr.toFixed(2),
+    "Map backend: " + report.environment.renderer,
+    "WASM module initialization: " + formatMetric(report.environment.wasmInitMs),
+    "",
+    "RUST / WASM WORKER",
+    "  Renderer construction: " + formatMetric(wasm.constructorMs),
+    "  Chunk renders: " + wasm.iterations + " · total " + formatMetric(wasm.elapsedMs),
+    "  Per chunk avg / p95: " + formatMetric(wasm.averageMs) + " / " + formatMetric(wasm.p95Ms),
+    "  Throughput: " + wasm.chunksPerSecond.toFixed(2) + " chunks/s · message round-trip " + formatMetric(wasm.roundTripMs),
+    "",
+    "MATCHED CPU JAVASCRIPT SHADER WORKLOAD",
+    "  Resolution: " + cpu.width + " × " + cpu.height + " · " + cpu.iterations + " iterations/pixel",
+    "  Median / p95: " + formatMetric(cpu.medianMs) + " / " + formatMetric(cpu.p95Ms),
+    "  Throughput: " + cpu.megapixelsPerSecond.toFixed(3) + " MPixel/s · checksum " + cpu.checksum,
+    "",
+    "GPU WEBGL2 SHADER WORKLOAD",
+    "  Median GPU time: " + formatMetric(gpu.gpuMedianMs),
+    "  Median CPU submission: " + formatMetric(gpu.submitMedianMs),
+    "  Throughput: " + (gpu.gpuMegapixelsPerSecond === null ? "n/a" : gpu.gpuMegapixelsPerSecond.toFixed(3) + " MPixel/s"),
+    "  Timer queries: " + (gpu.timerQuerySupported ? "supported" : "unavailable; GPU execution time not exposed"),
+    "  Disjoint samples discarded: " + gpu.disjointSamples,
+    "",
+    "RUNTIME DIAGNOSTICS DURING THIS SUITE",
+    "  Frame interval median / p95 / max: " + formatMetric(report.runtimeDiagnostics.framePacing.medianMs) + " / " + formatMetric(report.runtimeDiagnostics.framePacing.p95Ms) + " / " + formatMetric(report.runtimeDiagnostics.framePacing.maxMs),
+    "  Frame intervals >16.7 / >33.3 ms: " + report.runtimeDiagnostics.framePacing.over16_7ms + " / " + report.runtimeDiagnostics.framePacing.over33_3ms,
+    "  Bitmap cache: " + formatBytes(report.runtimeDiagnostics.memoryAfter.bitmapBytes) + " · GPU textures: " + formatBytes(report.runtimeDiagnostics.memoryAfter.gpuTextureBytes),
+    "  JS heap before / after: " + (report.runtimeDiagnostics.memoryBefore.jsHeap ? formatBytes(report.runtimeDiagnostics.memoryBefore.jsHeap.usedJSHeapSize) : "unavailable") + " / " + (report.runtimeDiagnostics.memoryAfter.jsHeap ? formatBytes(report.runtimeDiagnostics.memoryAfter.jsHeap.usedJSHeapSize) : "unavailable"),
+    "",
+    "GPU timing is hardware query time only when EXT_disjoint_timer_query_webgl2 is supported. CPU submission time is not GPU execution time. CPU and GPU shader work use the same formula and dimensions; WASM chunk rendering is a separate real-engine workload, not a direct CPU/GPU equivalent.",
+    "Copy report copies the machine-readable JSON report."
+  ].join("\n");
+}
+
 async function runBenchmarkScenario(name, action) {
   benchmark.scenario = name;
   $("benchmark-status").textContent = name + " · waiting for map to settle";
   benchmark.maxPending = 0; benchmark.maxQueue = 0;
   const before = benchmarkSnapshot();
+  const viewBefore = { centerX, centerY, zoom };
   const started = performance.now();
   const actionResult = action ? await action() : null;
   const settled = await waitForVisibleChunks(45000, before.redraws);
@@ -504,7 +662,11 @@ async function runBenchmarkScenario(name, action) {
   const generationSamples = after.generation.slice(Math.min(before.generation.length, after.generation.length));
   const latencySamples = after.latency.slice(Math.min(before.latency.length, after.latency.length));
   const generated = after.generated - before.generated;
+  const viewChanged = centerX !== viewBefore.centerX || centerY !== viewBefore.centerY || zoom !== viewBefore.zoom;
+  const requiresViewChange = /Zoom ladder|Zoom-out|Pan traversal|Rapid input burst|Cache churn|Return navigation/.test(name);
+  const valid = settled.ready && (!requiresViewChange || viewChanged);
   if (settled.timedOut) benchmark.failed = name + " timed out while waiting for visible chunks.";
+  else if (!benchmark.cancelled && !valid) benchmark.failed = name + " did not produce the expected visible view change.";
   const result = {
     name, elapsedMs: elapsed, chunks: generated,
     inputEvents: Number.isFinite(actionResult) ? actionResult : 0,
@@ -522,7 +684,8 @@ async function runBenchmarkScenario(name, action) {
     cacheStart: before.cacheEntries, cacheEnd: after.cacheEntries,
     peakPending: benchmark.maxPending, peakQueued: benchmark.maxQueue,
     workerSamples: generationSamples.length, visibleChunks: settled.visible,
-    completed: settled.ready, timedOut: !!settled.timedOut,
+    viewChanged, completed: valid, timedOut: !!settled.timedOut,
+    invalidReason: valid ? null : "Expected a changed map view and a completed redraw.",
   };
   return result;
 }
@@ -545,6 +708,7 @@ function renderBenchmarkResults(report) {
       "  Bitmap creation: " + item.bitmapCreates + " · avg " + formatMetric(item.bitmapAvgMs),
       "  Texture uploads: " + item.textureUploads + " · upload time " + formatMetric(item.textureUploadMs),
       "  Map redraws: " + item.redraws + " · Inputs issued: " + item.inputEvents + " · Visible chunks: " + item.visibleChunks,
+      "  View changed: " + item.viewChanged + (item.invalidReason ? " · Invalid: " + item.invalidReason : ""),
       "  Cache entries: " + item.cacheStart + " → " + item.cacheEnd + " · Peak worker slots / queued: " + item.peakPending + " / " + item.peakQueued,
       "  Worker samples: " + item.workerSamples + " · Completed: " + item.completed,
     ]),
@@ -587,11 +751,15 @@ async function runBenchmark() {
   const fixedSeed = "42424242";
   const settle = async (action) => {
     if (benchmark.cancelled) return false;
+    const before = { centerX, centerY, zoom };
     const redrawBaseline = mapRedraws;
     applyMapInput(action);
+    const changed = centerX !== before.centerX || centerY !== before.centerY || zoom !== before.zoom;
+    if (!changed) throw new Error("Navigation input was clamped or had no effect: " + action.type);
     const result = await waitForVisibleChunks(45000, redrawBaseline);
     if (result.timedOut) throw new Error("A navigation step timed out while waiting for visible chunks.");
-    return result.ready;
+    if (!result.ready) throw new Error("Navigation changed the view but did not complete its visible redraw.");
+    return true;
   };
   const panDistance = (factor = 1) => ({
     dx: canvas.width / zoom * factor,
@@ -642,7 +810,7 @@ async function runBenchmark() {
           if (step % 3 === 0) applyMapInput({ type: "zoom", factor: step % 2 ? 1.5 : 1 / 1.5 });
           else {
             const distance = panDistance(0.18);
-            applyMapInput({ type: "pan-by", dx: step % 2 ? distance.dx : -distance.dx, dy: step % 4 < 2 ? distance.dy : -distance.dy });
+            applyMapInput({ type: "pan-by", dx: distance.dx * 0.25, dy: distance.dy * 0.1 });
           }
         }
         return 12;
@@ -697,6 +865,7 @@ async function runBenchmark() {
       scenarios, cancelled: benchmark.cancelled,
     };
     benchmark.report = renderBenchmarkResults(report);
+    benchmark.jsonReport = JSON.stringify({ schemaVersion: 1, suite: "Deep", ...report }, null, 2);
     $("benchmark-results").textContent = benchmark.report;
     $("benchmark-state").textContent = benchmark.failed ? "FAILED" : benchmark.cancelled ? "STOPPED" : "COMPLETE";
     $("benchmark-status").textContent = benchmark.failed
@@ -729,12 +898,13 @@ async function runBenchmark() {
 async function copyBenchmarkReport() {
   if (!benchmark.report) return;
   const button = $("benchmark-copy");
+  const copyText = benchmark.jsonReport || benchmark.report;
   try {
-    await navigator.clipboard.writeText(benchmark.report);
+    await navigator.clipboard.writeText(copyText);
     button.textContent = "Copied";
   } catch {
     const fallback = document.createElement("textarea");
-    fallback.value = benchmark.report;
+    fallback.value = copyText;
     fallback.setAttribute("readonly", "");
     fallback.style.position = "fixed";
     fallback.style.opacity = "0";
@@ -743,9 +913,10 @@ async function copyBenchmarkReport() {
     button.textContent = document.execCommand("copy") ? "Copied" : "Copy failed";
     fallback.remove();
   }
-  window.setTimeout(() => { button.textContent = "Copy report"; }, 1400);
+  window.setTimeout(() => { button.textContent = "Copy JSON"; }, 1400);
 }
 $("benchmark-run").addEventListener("click", runBenchmark);
+$("benchmark-lab-run").addEventListener("click", runComputeLab);
 $("benchmark-stop").addEventListener("click", () => { benchmark.cancelled = true; $("benchmark-status").textContent = "Stopping after the current action…"; });
 $("benchmark-copy").addEventListener("click", copyBenchmarkReport);
 

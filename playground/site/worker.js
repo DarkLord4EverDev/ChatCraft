@@ -5,6 +5,7 @@ let renderer = null;
 let rendererSeed = null;
 const queue = [];
 let busy = false;
+const workerInitStartedAt = performance.now();
 
 function processNext() {
   if (!initialized || busy || queue.length === 0) return;
@@ -12,11 +13,28 @@ function processNext() {
   const request = queue.shift();
   const startedAt = performance.now();
   try {
-    if (rendererSeed !== request.seed) {
+    if (rendererSeed !== request.seed || request.type === "benchmark-wasm") {
+      const constructorStartedAt = performance.now();
       renderer = new WorldRenderer(BigInt(request.seed));
       rendererSeed = request.seed;
+      if (request.type === "benchmark-wasm") request.constructorMs = performance.now() - constructorStartedAt;
     }
-    if (request.type === "inspect") {
+    if (request.type === "benchmark-wasm") {
+      const samples = [];
+      for (let index = 0; index < request.iterations; index++) {
+        const sampleStartedAt = performance.now();
+        renderer.render_cartographic_chunk(index * 64, (index % 3) * 64, 1, false, true);
+        samples.push(performance.now() - sampleStartedAt);
+      }
+      const elapsedMs = samples.reduce((sum, value) => sum + value, 0);
+      const sorted = [...samples].sort((a, b) => a - b);
+      self.postMessage({ type: "benchmark-result", id: request.id, iterations: samples.length,
+        constructorMs: request.constructorMs ?? 0, elapsedMs,
+        averageMs: samples.length ? elapsedMs / samples.length : 0,
+        p95Ms: sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * .95) - 1)] : 0,
+        chunksPerSecond: elapsedMs > 0 ? samples.length * 1000 / elapsedMs : 0,
+        samples, workerTotalMs: performance.now() - startedAt });
+    } else if (request.type === "inspect") {
       const overview = renderer.inspect_chunk(BigInt(request.cx), BigInt(request.cy));
       self.postMessage({ type: "inspection", id: request.id, key: request.key,
         overview, elapsedMs: performance.now() - startedAt });
@@ -27,9 +45,9 @@ function processNext() {
         scale: request.scale, elapsedMs: performance.now() - startedAt, png: buffer }, [buffer]);
     }
   } catch (error) {
-    self.postMessage({ type: request.type === "inspect" ? "inspection-error" : "chunk-error",
-      id: request.id, key: request.key,
-      message: error instanceof Error ? error.message : String(error) });
+    const message = error instanceof Error ? error.message : String(error);
+    self.postMessage({ type: request.type === "benchmark-wasm" ? "benchmark-error" : request.type === "inspect" ? "inspection-error" : "chunk-error",
+      id: request.id, key: request.key, message });
   }
   busy = false;
   setTimeout(processNext, 0);
@@ -43,7 +61,7 @@ self.addEventListener("message", ({ data }) => {
     }
     return;
   }
-  if (data.type !== "chunk" && data.type !== "inspect") return;
+  if (data.type !== "chunk" && data.type !== "inspect" && data.type !== "benchmark-wasm") return;
   queue.push(data);
   processNext();
 });
@@ -51,7 +69,7 @@ self.addEventListener("message", ({ data }) => {
 try {
   await init();
   initialized = true;
-  self.postMessage({ type: "ready" });
+  self.postMessage({ type: "ready", wasmInitMs: performance.now() - workerInitStartedAt });
 } catch (error) {
   self.postMessage({ type: "init-error", message: error instanceof Error ? error.message : String(error) });
 }
