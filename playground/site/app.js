@@ -613,7 +613,8 @@ async function runBenchmark() {
       }));
     }
   } catch (error) {
-    $("benchmark-status").textContent = error.message || "Benchmark failed.";
+    benchmark.failed = error.message || "Benchmark failed.";
+    $("benchmark-status").textContent = benchmark.failed;
   } finally {
     const report = {
       startedAt, durationMs: performance.now() - started,
