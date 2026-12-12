@@ -391,14 +391,24 @@ impl BiomeRenderer {
             .map_err(|_| MapRenderError::AllocationFailed)?;
         let step = i64::from(scale);
         for y in 0..HYDROLOGY_REGION_SAMPLES {
-            let world_y = origin.y
-                .checked_add(i64::try_from(y).map_err(|_| MapRenderError::CoordinateOverflow)?
-                    .checked_mul(step).ok_or(MapRenderError::CoordinateOverflow)?)
+            let world_y = origin
+                .y
+                .checked_add(
+                    i64::try_from(y)
+                        .map_err(|_| MapRenderError::CoordinateOverflow)?
+                        .checked_mul(step)
+                        .ok_or(MapRenderError::CoordinateOverflow)?,
+                )
                 .ok_or(MapRenderError::CoordinateOverflow)?;
             for x in 0..HYDROLOGY_REGION_SAMPLES {
-                let world_x = origin.x
-                    .checked_add(i64::try_from(x).map_err(|_| MapRenderError::CoordinateOverflow)?
-                        .checked_mul(step).ok_or(MapRenderError::CoordinateOverflow)?)
+                let world_x = origin
+                    .x
+                    .checked_add(
+                        i64::try_from(x)
+                            .map_err(|_| MapRenderError::CoordinateOverflow)?
+                            .checked_mul(step)
+                            .ok_or(MapRenderError::CoordinateOverflow)?,
+                    )
                     .ok_or(MapRenderError::CoordinateOverflow)?;
                 elevations.push(
                     self.terrain
