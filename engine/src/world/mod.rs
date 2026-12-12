@@ -4,6 +4,7 @@ pub mod cache;
 pub mod chunk;
 pub mod coordinates;
 pub mod generator;
+pub mod locations;
 pub mod overview;
 pub mod region;
 pub mod region_storage;
@@ -17,6 +18,11 @@ pub mod structures;
 pub use cache::{CacheConfig, ChunkCache, ChunkHandle, InsertReport, RemoveError};
 pub use chunk::{Chunk, ChunkError, TileId, TileOverride, TileStorageKind};
 pub use coordinates::{CHUNK_SIZE, ChunkCoord, LocalTileCoord, TileCoord};
+pub use locations::{
+    LOCATION_PLACEMENT_VERSION, LocationCatalog, LocationCatalogError, LocationCategory,
+    LocationComponent, LocationFootprint, LocationGenerator, LocationKind, LocationRule,
+    WorldLocation, WorldLocationId, WorldLocationOverview,
+};
 pub use overview::{WorldContentOverview, WorldContentOverviewError};
 pub use region::{LocalChunkCoord, REGION_SIZE_CHUNKS, RegionCoord};
 pub use region_storage::{

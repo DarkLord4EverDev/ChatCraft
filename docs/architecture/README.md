@@ -58,6 +58,7 @@ The paths meet when an action needs world context. Gathering, for example, uses 
 
 <div class="system-topic-grid" markdown>
 <div><strong>World generation</strong><p>How explicit inputs produce terrain, climate and deterministic content.</p><a href="world-generation.md">Read generation →</a></div>
+<div><strong>World locations</strong><p>How meaningful destinations are placed and described independently of visual layouts.</p><a href="world-locations.md">Read locations →</a></div>
 <div><strong>Spatial data</strong><p>How chunks, regions and bounded caches organize a large world.</p><a href="chunks-and-regions.md">Read spatial organization →</a></div>
 <div><strong>Gameplay</strong><p>How characters, inventory and actions obey consistent rules.</p><a href="gameplay.md">Read gameplay logic →</a></div>
 <div><strong>Persistence</strong><p>What must be saved and how durable changes stay safe.</p><a href="resources.md">Read state and resources →</a></div>

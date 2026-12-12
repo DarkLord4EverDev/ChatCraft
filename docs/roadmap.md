@@ -20,15 +20,15 @@ Milestones describe dependency order, not guaranteed delivery dates.
 ## M4.5 — World Playground
 **Implemented foundation; integration expanding.** GitHub Pages viewer backed by Rust compiled to WASM. Chunk navigation, pan/zoom, worker generation, caching, and shareable state exist.
 
-## M4.6 — World content catalog and inspection
-**In progress.** Unify sites, structures, resources, and future points of interest behind engine-owned descriptors and a consolidated per-chunk overview. The frontend should render generic records rather than contain per-kind rules.
+## M4.6 — Unified world locations
+**In progress.** A canonical `WorldLocation` model and deterministic location catalog/generator now exist. Locations describe destinations and logical components without requiring visual structures. The old site and structure catalogs remain during migration.
 
-Expected work:
-- Stable IDs, categories, metadata, footprints, and presentation hints.
-- Separate generated descriptors from mutable player state.
-- Deterministic placement across request order and chunk boundaries.
-- One chunk inspection projection with grouped summaries and locations.
-- Thin WASM serialization and generic browser renderers.
+Remaining work:
+- Build an efficient shared candidate-halo sampler and feed it to the location generator.
+- Expand suitability beyond biome/water to elevation, slope, resources and regional relationships as those fields become authoritative.
+- Migrate gameplay, resource ownership and the Playground to location IDs and location summaries.
+- Classify old structure kinds as locations, location-owned structures, or standalone features; remove duplicate destination catalogs after callers migrate.
+- Add large-area distribution and cross-chunk determinism tests.
 
 ## M5 — Sandbox gameplay
 **Planned expansion.** Gathering and inventory foundations exist. Add crafting, building/destruction, player-owned modifications, tools, progression, and durable transitions.
