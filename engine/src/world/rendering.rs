@@ -5,8 +5,8 @@
 
 use super::coordinates::TileCoord;
 use super::generator::{
-    Biome, ClimateConfig, ClimateConfigError, ClimateGenerator, DrainageGrid, TerrainGenerationError,
-    TerrainGenerator, classify_biome,
+    Biome, ClimateConfig, ClimateConfigError, ClimateGenerator, DrainageGrid,
+    TerrainGenerationError, TerrainGenerator, classify_biome,
 };
 use super::seed::WorldSeed;
 use std::error::Error;
@@ -369,27 +369,55 @@ impl BiomeRenderer {
         let png_height = u32::try_from(height).map_err(|_| MapRenderError::InvalidDimensions)?;
         let halo = i64::from(scale);
         let sample_origin = TileCoord::new(
-            origin.x.checked_sub(halo).ok_or(MapRenderError::CoordinateOverflow)?,
-            origin.y.checked_sub(halo).ok_or(MapRenderError::CoordinateOverflow)?,
+            origin
+                .x
+                .checked_sub(halo)
+                .ok_or(MapRenderError::CoordinateOverflow)?,
+            origin
+                .y
+                .checked_sub(halo)
+                .ok_or(MapRenderError::CoordinateOverflow)?,
         );
-        let sample_width = width.checked_add(2).ok_or(MapRenderError::InvalidDimensions)?;
-        let sample_height = height.checked_add(2).ok_or(MapRenderError::InvalidDimensions)?;
-        let count = sample_width.checked_mul(sample_height).ok_or(MapRenderError::InvalidDimensions)?;
+        let sample_width = width
+            .checked_add(2)
+            .ok_or(MapRenderError::InvalidDimensions)?;
+        let sample_height = height
+            .checked_add(2)
+            .ok_or(MapRenderError::InvalidDimensions)?;
+        let count = sample_width
+            .checked_mul(sample_height)
+            .ok_or(MapRenderError::InvalidDimensions)?;
         let mut elevations = Vec::new();
         let mut continentalness = Vec::new();
         let mut biomes = Vec::new();
-        elevations.try_reserve_exact(count).map_err(|_| MapRenderError::AllocationFailed)?;
-        continentalness.try_reserve_exact(count).map_err(|_| MapRenderError::AllocationFailed)?;
-        biomes.try_reserve_exact(count).map_err(|_| MapRenderError::AllocationFailed)?;
+        elevations
+            .try_reserve_exact(count)
+            .map_err(|_| MapRenderError::AllocationFailed)?;
+        continentalness
+            .try_reserve_exact(count)
+            .map_err(|_| MapRenderError::AllocationFailed)?;
+        biomes
+            .try_reserve_exact(count)
+            .map_err(|_| MapRenderError::AllocationFailed)?;
 
         for row in 0..sample_height {
-            let offset_y = i64::try_from(row).map_err(|_| MapRenderError::CoordinateOverflow)?
-                .checked_mul(halo).ok_or(MapRenderError::CoordinateOverflow)?;
-            let y = sample_origin.y.checked_add(offset_y).ok_or(MapRenderError::CoordinateOverflow)?;
+            let offset_y = i64::try_from(row)
+                .map_err(|_| MapRenderError::CoordinateOverflow)?
+                .checked_mul(halo)
+                .ok_or(MapRenderError::CoordinateOverflow)?;
+            let y = sample_origin
+                .y
+                .checked_add(offset_y)
+                .ok_or(MapRenderError::CoordinateOverflow)?;
             for column in 0..sample_width {
-                let offset_x = i64::try_from(column).map_err(|_| MapRenderError::CoordinateOverflow)?
-                    .checked_mul(halo).ok_or(MapRenderError::CoordinateOverflow)?;
-                let x = sample_origin.x.checked_add(offset_x).ok_or(MapRenderError::CoordinateOverflow)?;
+                let offset_x = i64::try_from(column)
+                    .map_err(|_| MapRenderError::CoordinateOverflow)?
+                    .checked_mul(halo)
+                    .ok_or(MapRenderError::CoordinateOverflow)?;
+                let x = sample_origin
+                    .x
+                    .checked_add(offset_x)
+                    .ok_or(MapRenderError::CoordinateOverflow)?;
                 let terrain = self.terrain.sample_at(x as f64, y as f64);
                 let climate = self.climate.sample_at(x as f64, y as f64, terrain);
                 elevations.push(terrain.elevation);
@@ -402,16 +430,22 @@ impl BiomeRenderer {
         // River accents are therefore deliberately cartographic/local until a
         // cross-region hydrology network is implemented.
         let river_mask = if show_rivers {
-            Some(DrainageGrid::new(sample_width, sample_height, &elevations)
-                .map_err(|_| MapRenderError::InvalidDimensions)?
-                .river_mask(18))
+            Some(
+                DrainageGrid::new(sample_width, sample_height, &elevations)
+                    .map_err(|_| MapRenderError::InvalidDimensions)?
+                    .river_mask(18),
+            )
         } else {
             None
         };
-        let pixel_count = width.checked_mul(height).and_then(|n| n.checked_mul(3))
+        let pixel_count = width
+            .checked_mul(height)
+            .and_then(|n| n.checked_mul(3))
             .ok_or(MapRenderError::InvalidDimensions)?;
         let mut pixels = Vec::new();
-        pixels.try_reserve_exact(pixel_count).map_err(|_| MapRenderError::AllocationFailed)?;
+        pixels
+            .try_reserve_exact(pixel_count)
+            .map_err(|_| MapRenderError::AllocationFailed)?;
 
         for y in 1..(height + 1) {
             for x in 1..(width + 1) {
@@ -430,20 +464,34 @@ impl BiomeRenderer {
                     let base = cartographic_biome_color(biomes[index], elevation);
                     let relief = if elevation > 0.58 {
                         (1.0 + (elevation - 0.58) * 0.38).clamp(1.0, 1.15)
-                    } else { 1.0 };
+                    } else {
+                        1.0
+                    };
                     let mut shaded = scale_rgb(base, illumination * relief);
                     if elevation < -0.12 {
-                        shaded = blend_rgb(shaded, [67.0, 137.0, 143.0], ((-elevation - 0.12) * 1.7).clamp(0.0, 0.34));
+                        shaded = blend_rgb(
+                            shaded,
+                            [67.0, 137.0, 143.0],
+                            ((-elevation - 0.12) * 1.7).clamp(0.0, 0.34),
+                        );
                     }
                     if slope > 0.12 {
-                        shaded = blend_rgb(shaded, [55.0, 62.0, 57.0], ((slope - 0.12) * 0.65).clamp(0.0, 0.16));
+                        shaded = blend_rgb(
+                            shaded,
+                            [55.0, 62.0, 57.0],
+                            ((slope - 0.12) * 0.65).clamp(0.0, 0.16),
+                        );
                     }
                     shaded
                 };
 
                 // Pale shallows and sand-colored beaches soften the coastline.
                 if land && elevation < -0.12 {
-                    color = blend_rgb(color, [196.0, 184.0, 137.0], ((-elevation - 0.12) * 1.6).clamp(0.0, 0.42));
+                    color = blend_rgb(
+                        color,
+                        [196.0, 184.0, 137.0],
+                        ((-elevation - 0.12) * 1.6).clamp(0.0, 0.42),
+                    );
                 }
                 if land && river_mask.as_ref().is_some_and(|mask| mask[index]) {
                     color = blend_rgb(color, [78.0, 166.0, 190.0], 0.84);
@@ -506,7 +554,9 @@ fn cartographic_biome_color(biome: Biome, elevation: f64) -> [f64; 3] {
             base[1] + (222.0 - base[1]) * t,
             base[2] + (207.0 - base[2]) * t,
         ]
-    } else { base }
+    } else {
+        base
+    }
 }
 
 /// One-character legend for BiomeMap::to_ascii.
@@ -633,8 +683,12 @@ mod tests {
     fn cartographic_render_is_deterministic_and_has_requested_dimensions() {
         let renderer = BiomeRenderer::new(WorldSeed::new(42)).unwrap();
         let origin = TileCoord::new(-64, 128);
-        let first = renderer.render_cartographic_png(origin, 64, 64, 2, true, true).unwrap();
-        let second = renderer.render_cartographic_png(origin, 64, 64, 2, true, true).unwrap();
+        let first = renderer
+            .render_cartographic_png(origin, 64, 64, 2, true, true)
+            .unwrap();
+        let second = renderer
+            .render_cartographic_png(origin, 64, 64, 2, true, true)
+            .unwrap();
         assert_eq!(first, second);
         assert_eq!(&first[..8], b"\x89PNG\r\n\x1a\n");
         assert_eq!(u32::from_be_bytes(first[16..20].try_into().unwrap()), 64);
