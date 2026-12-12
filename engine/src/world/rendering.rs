@@ -415,9 +415,15 @@ impl BiomeRenderer {
         let mut elevations = Vec::new();
         let mut humidity = Vec::new();
         let mut continentalness = Vec::new();
-        elevations.try_reserve_exact(count).map_err(|_| MapRenderError::AllocationFailed)?;
-        humidity.try_reserve_exact(count).map_err(|_| MapRenderError::AllocationFailed)?;
-        continentalness.try_reserve_exact(count).map_err(|_| MapRenderError::AllocationFailed)?;
+        elevations
+            .try_reserve_exact(count)
+            .map_err(|_| MapRenderError::AllocationFailed)?;
+        humidity
+            .try_reserve_exact(count)
+            .map_err(|_| MapRenderError::AllocationFailed)?;
+        continentalness
+            .try_reserve_exact(count)
+            .map_err(|_| MapRenderError::AllocationFailed)?;
         let step = i64::from(scale);
         for y in 0..HYDROLOGY_REGION_SAMPLES {
             let world_y = origin
@@ -440,7 +446,9 @@ impl BiomeRenderer {
                     )
                     .ok_or(MapRenderError::CoordinateOverflow)?;
                 let terrain = self.terrain.sample_at(world_x as f64, world_y as f64);
-                let climate = self.climate.sample_at(world_x as f64, world_y as f64, terrain);
+                let climate = self
+                    .climate
+                    .sample_at(world_x as f64, world_y as f64, terrain);
                 elevations.push(terrain.elevation);
                 humidity.push(climate.humidity);
                 continentalness.push(terrain.continentalness);
