@@ -503,20 +503,20 @@ function formatMetric(value) {
   return value === null || value === undefined ? "n/a" : value.toFixed(2) + " ms";
 }
 
-function runWasmBenchmark(iterations = 8) {
+function runWasmBenchmark(iterations = 120, warmupIterations = 12) {
   return new Promise((resolve) => {
     const id = ++wasmBenchmarkId;
     const timeout = window.setTimeout(() => {
       wasmBenchmarkRequests.delete(id);
       resolve({ error: "WASM worker benchmark timed out." });
-    }, 60000);
+    }, 120000);
     const sentAt = performance.now();
     wasmBenchmarkRequests.set(id, (result) => {
       window.clearTimeout(timeout);
       result.roundTripMs = performance.now() - sentAt;
       resolve(result);
     });
-    worker.postMessage({ type: "benchmark-wasm", id, seed: "42424242", iterations });
+    worker.postMessage({ type: "benchmark-wasm", id, seed: "42424242", iterations, warmupIterations });
   });
 }
 
@@ -528,7 +528,7 @@ function readRuntimeMemory() {
 }
 function startFramePacingSampler() {
   const intervals = [];
-  let previous = 0, active = true, rafId = 0;
+  let previous = 0, active = true, rafId = 0, stopped = false;
   const sample = (now) => {
     if (previous) intervals.push(now - previous);
     previous = now;
@@ -537,15 +537,35 @@ function startFramePacingSampler() {
   rafId = requestAnimationFrame(sample);
   return {
     stop() {
+      if (stopped) return result;
+      stopped = true;
       active = false;
       cancelAnimationFrame(rafId);
       const sorted = [...intervals].sort((a, b) => a - b);
       const at = (fraction) => sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * fraction) - 1)] : null;
-      return { samples: intervals.length, medianMs: at(.5), p95Ms: at(.95), maxMs: sorted.length ? sorted[sorted.length - 1] : null,
+      result = { durationMs: intervals.length ? intervals.reduce((sum, value) => sum + value, 0) : 0,
+        samples: intervals.length, medianMs: at(.5), p95Ms: at(.95), maxMs: sorted.length ? sorted[sorted.length - 1] : null,
         over16_7ms: intervals.filter((value) => value > 16.7).length,
         over33_3ms: intervals.filter((value) => value > 33.3).length };
+      return result;
     }
   };
+  var result = null;
+}
+async function waitForFramePacing(durationMs) {
+  const started = performance.now();
+  return new Promise((resolve) => {
+    const tick = () => {
+      const elapsedMs = performance.now() - started;
+      if (benchmark.cancelled || elapsedMs >= durationMs) {
+        resolve({ elapsedMs, cancelled: benchmark.cancelled });
+        return;
+      }
+      $("benchmark-status").textContent = "Sampling frame pacing… " + Math.min(durationMs, elapsedMs).toFixed(0) + " / " + durationMs + " ms";
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
 }
 function runtimeMemorySnapshot() {
   const gpu = gpuRenderer.getInfo();
@@ -561,7 +581,7 @@ async function runComputeLab() {
   benchmark.cancelled = false;
   $("benchmark-run").disabled = true;
   $("benchmark-lab-run").disabled = true;
-  $("benchmark-stop").disabled = true;
+  $("benchmark-stop").disabled = false;
   $("benchmark-copy").disabled = true;
   $("benchmark-state").textContent = "RUNNING";
   $("benchmark-progress-bar").style.width = "0%";
@@ -569,30 +589,38 @@ async function runComputeLab() {
   lockBenchmarkInputs(true);
   const startedAt = new Date().toISOString();
   const started = performance.now();
-  const frameSampler = startFramePacingSampler();
   const memoryBefore = runtimeMemorySnapshot();
+  let frameSampler = null;
   try {
-    $("benchmark-status").textContent = "Measuring Rust/WASM chunk generation in the worker…";
-    const wasm = await runWasmBenchmark(8);
+    $("benchmark-status").textContent = "Warming up, then measuring 120 Rust/WASM chunks…";
+    const wasm = await runWasmBenchmark(120, 12);
     if (wasm.error) throw new Error(wasm.error);
-    $("benchmark-progress-bar").style.width = "35%";
+    $("benchmark-progress-bar").style.width = "30%";
     $("benchmark-status").textContent = "Running matched CPU and GPU shader workloads…";
-    const comparison = await runComputeComparison({ width: 160, height: 160, iterations: 28, samples: 5 });
+    const comparison = await runComputeComparison({ width: 160, height: 160, iterations: 28, samples: 7 });
+    $("benchmark-progress-bar").style.width = "65%";
+    $("benchmark-status").textContent = "Starting a 30-second frame-pacing observation…";
+    frameSampler = startFramePacingSampler();
+    const pacingWindow = await waitForFramePacing(30000);
+    const framePacing = frameSampler.stop();
     const report = {
-      schemaVersion: 1, suite: "CPU vs GPU lab", startedAt,
+      schemaVersion: 2, suite: "CPU vs GPU lab", startedAt,
       durationMs: performance.now() - started,
+      cancelled: pacingWindow.cancelled,
       environment: { userAgent: navigator.userAgent, viewport: canvas.width + "x" + canvas.height,
         dpr: canvas.width / Math.max(1, canvas.getBoundingClientRect().width),
         renderer: gpuRenderer.available ? "WebGL 2" : "Canvas 2D fallback", wasmInitMs },
-      runtimeDiagnostics: { framePacing: frameSampler.stop(), memoryBefore, memoryAfter: runtimeMemorySnapshot() },
+      runtimeDiagnostics: { framePacing: { ...framePacing, targetDurationMs: 30000 }, memoryBefore, memoryAfter: runtimeMemorySnapshot() },
       wasm, comparison,
     };
     benchmark.report = renderComputeLabReport(report);
     benchmark.jsonReport = JSON.stringify(report, null, 2);
     $("benchmark-results").textContent = benchmark.report;
     $("benchmark-progress-bar").style.width = "100%";
-    $("benchmark-state").textContent = "COMPLETE";
-    $("benchmark-status").textContent = "CPU / GPU lab completed. GPU timing availability is reported separately from command submission.";
+    $("benchmark-state").textContent = report.cancelled ? "STOPPED" : "COMPLETE";
+    $("benchmark-status").textContent = report.cancelled
+      ? "Stopped early. Partial frame-pacing results are included."
+      : "CPU / GPU lab completed, including 30 seconds of frame-pacing samples.";
     $("benchmark-copy").disabled = false;
   } catch (error) {
     benchmark.failed = error.message || "CPU / GPU lab failed.";
@@ -600,7 +628,7 @@ async function runComputeLab() {
     $("benchmark-status").textContent = benchmark.failed;
     $("benchmark-results").textContent = benchmark.failed;
   } finally {
-    frameSampler.stop();
+    if (frameSampler) frameSampler.stop();
     lockBenchmarkInputs(false);
     benchmark.running = false;
     $("benchmark-run").disabled = false;
@@ -621,8 +649,10 @@ function renderComputeLabReport(report) {
     "",
     "RUST / WASM WORKER",
     "  Renderer construction: " + formatMetric(wasm.constructorMs),
-    "  Chunk renders: " + wasm.iterations + " · total " + formatMetric(wasm.elapsedMs),
-    "  Per chunk avg / p95: " + formatMetric(wasm.averageMs) + " / " + formatMetric(wasm.p95Ms),
+    "  Warm-up renders (excluded): " + wasm.warmupIterations,
+    "  Measured chunk renders: " + wasm.iterations + " · total " + formatMetric(wasm.elapsedMs),
+    "  Per chunk avg / median / p95: " + formatMetric(wasm.averageMs) + " / " + formatMetric(wasm.medianMs) + " / " + formatMetric(wasm.p95Ms),
+    "  Min / max: " + formatMetric(wasm.minMs) + " / " + formatMetric(wasm.maxMs),
     "  Throughput: " + wasm.chunksPerSecond.toFixed(2) + " chunks/s · message round-trip " + formatMetric(wasm.roundTripMs),
     "",
     "MATCHED CPU JAVASCRIPT SHADER WORKLOAD",
@@ -631,19 +661,21 @@ function renderComputeLabReport(report) {
     "  Throughput: " + cpu.megapixelsPerSecond.toFixed(3) + " MPixel/s · checksum " + cpu.checksum,
     "",
     "GPU WEBGL2 SHADER WORKLOAD",
-    "  Median GPU time: " + formatMetric(gpu.gpuMedianMs),
+    "  Median GPU execution time: " + formatMetric(gpu.gpuMedianMs),
     "  Median CPU submission: " + formatMetric(gpu.submitMedianMs),
-    "  Throughput: " + (gpu.gpuMegapixelsPerSecond === null ? "n/a" : gpu.gpuMegapixelsPerSecond.toFixed(3) + " MPixel/s"),
-    "  Timer queries: " + (gpu.timerQuerySupported ? "supported" : "unavailable; GPU execution time not exposed"),
-    "  Disjoint samples discarded: " + gpu.disjointSamples,
+    "  GPU completion wall latency (fallback only): " + formatMetric(gpu.completionMedianMs),
+    "  GPU throughput: " + (gpu.gpuMegapixelsPerSecond === null ? "n/a" : gpu.gpuMegapixelsPerSecond.toFixed(3) + " MPixel/s"),
+    "  Timer queries: " + (gpu.timerQuerySupported ? "supported" : "unavailable; completion latency is not pure GPU execution time"),
+    "  Completion samples: " + (gpu.completionSamples || 0) + " · disjoint samples discarded: " + gpu.disjointSamples,
     "",
     "RUNTIME DIAGNOSTICS DURING THIS SUITE",
+    "  Frame-pacing window: " + (report.runtimeDiagnostics.framePacing.durationMs / 1000).toFixed(1) + "s observed / " + (report.runtimeDiagnostics.framePacing.targetDurationMs / 1000).toFixed(0) + "s target",
     "  Frame interval median / p95 / max: " + formatMetric(report.runtimeDiagnostics.framePacing.medianMs) + " / " + formatMetric(report.runtimeDiagnostics.framePacing.p95Ms) + " / " + formatMetric(report.runtimeDiagnostics.framePacing.maxMs),
     "  Frame intervals >16.7 / >33.3 ms: " + report.runtimeDiagnostics.framePacing.over16_7ms + " / " + report.runtimeDiagnostics.framePacing.over33_3ms,
     "  Bitmap cache: " + formatBytes(report.runtimeDiagnostics.memoryAfter.bitmapBytes) + " · GPU textures: " + formatBytes(report.runtimeDiagnostics.memoryAfter.gpuTextureBytes),
     "  JS heap before / after: " + (report.runtimeDiagnostics.memoryBefore.jsHeap ? formatBytes(report.runtimeDiagnostics.memoryBefore.jsHeap.usedJSHeapSize) : "unavailable") + " / " + (report.runtimeDiagnostics.memoryAfter.jsHeap ? formatBytes(report.runtimeDiagnostics.memoryAfter.jsHeap.usedJSHeapSize) : "unavailable"),
     "",
-    "GPU timing is hardware query time only when EXT_disjoint_timer_query_webgl2 is supported. CPU submission time is not GPU execution time. CPU and GPU shader work use the same formula and dimensions; WASM chunk rendering is a separate real-engine workload, not a direct CPU/GPU equivalent.",
+    "GPU execution time is hardware query time only when EXT_disjoint_timer_query_webgl2 is supported. Without it, fence completion is wall-clock latency including queueing and is not pure GPU execution time. CPU submission time is not GPU execution time. CPU and GPU shader work use the same formula and dimensions; WASM chunk rendering is a separate real-engine workload, not a direct CPU/GPU equivalent.",
     "Copy report copies the machine-readable JSON report."
   ].join("\n");
 }
