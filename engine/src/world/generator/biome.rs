@@ -142,9 +142,21 @@ mod tests {
     }
 
     #[test]
-    fn thresholds_are_stable_at_boundaries() {
+    fn continental_and_elevation_thresholds_are_stable_at_boundaries() {
+        let coastal_water = TerrainSample {
+            continentalness: -0.16,
+            elevation: -0.179_999,
+        };
+        let coastal_land = TerrainSample {
+            continentalness: -0.159_999,
+            elevation: -0.179_999,
+        };
         assert_eq!(
-            classify_biome(terrain(-0.179_999), climate(0.0, 0.0)),
+            classify_biome(coastal_water, climate(0.0, 0.0)),
+            Biome::Ocean
+        );
+        assert_eq!(
+            classify_biome(coastal_land, climate(0.0, 0.0)),
             Biome::Beach
         );
         assert_eq!(
