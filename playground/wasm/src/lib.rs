@@ -91,6 +91,23 @@ impl WorldRenderer {
             .map_err(|error| JsValue::from_str(&error.to_string()))
     }
 
+    /// Diagnostics from the most recent cartographic chunk render.
+    pub fn last_render_diagnostics_json(&self) -> String {
+        let stats = self.renderer.last_render_diagnostics();
+        format!(
+            "{{\"riverCacheHits\":{},\"riverCacheMisses\":{},\"riverCacheEvictions\":{},\"riverRegionsBuilt\":{},\"hydrologySamplingMs\":{:.4},\"drainageSolveMs\":{:.4},\"terrainSamplingMs\":{:.4},\"colorAndRiverLookupMs\":{:.4},\"pngEncodingMs\":{:.4}}}",
+            stats.river_cache_hits,
+            stats.river_cache_misses,
+            stats.river_cache_evictions,
+            stats.river_regions_built,
+            stats.hydrology_sampling_ms,
+            stats.drainage_solve_ms,
+            stats.terrain_sampling_ms,
+            stats.color_and_river_lookup_ms,
+            stats.png_encoding_ms,
+        )
+    }
+
     /// Return a versioned, deterministic overview of sites and structures in a chunk.
     pub fn inspect_chunk(&self, chunk_x: i64, chunk_y: i64) -> Result<String, JsValue> {
         let coord = ChunkCoord::new(chunk_x, chunk_y);
