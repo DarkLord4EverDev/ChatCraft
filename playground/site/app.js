@@ -595,7 +595,7 @@ async function runComputeLab() {
   const memoryBefore = runtimeMemorySnapshot();
   let frameSampler = null;
   try {
-    $("benchmark-status").textContent = "Warming up, then measuring 120 Rust/WASM chunks…";
+    $("benchmark-status").textContent = "Warming up, then measuring 30 fixed coordinates across 4 passes…";
     const wasm = await runWasmBenchmark(120, 12);
     if (wasm.error) throw new Error(wasm.error);
     $("benchmark-progress-bar").style.width = "30%";
@@ -607,7 +607,7 @@ async function runComputeLab() {
     const pacingWindow = await waitForFramePacing(30000);
     const framePacing = frameSampler.stop();
     const report = {
-      schemaVersion: 2, suite: "CPU vs GPU lab", startedAt,
+      schemaVersion: 3, suite: "CPU vs GPU lab", startedAt,
       durationMs: performance.now() - started,
       cancelled: pacingWindow.cancelled,
       environment: { userAgent: navigator.userAgent, viewport: canvas.width + "x" + canvas.height,
@@ -643,7 +643,7 @@ async function runComputeLab() {
 function renderComputeLabReport(report) {
   const wasm = report.wasm, cpu = report.comparison.cpu, gpu = report.comparison.gpu;
   return [
-    "ChatCraft · CPU vs GPU Lab · schema v2",
+    "ChatCraft · CPU vs GPU Lab · schema v3",
     "Started: " + report.startedAt,
     "Device: " + report.environment.userAgent,
     "Viewport: " + report.environment.viewport + " · DPR " + report.environment.dpr.toFixed(2),
@@ -653,7 +653,10 @@ function renderComputeLabReport(report) {
     "RUST / WASM WORKER",
     "  Renderer construction: " + formatMetric(wasm.constructorMs),
     "  Warm-up renders (excluded): " + wasm.warmupIterations,
+    "  Fixed coordinates / measured passes: " + wasm.coordinateCount + " / " + wasm.repetitions,
     "  Measured chunk renders: " + wasm.iterations + " · total " + formatMetric(wasm.elapsedMs),
+    "  Per-pass avg / p95: " + wasm.passResults.map((pass) => "P" + (pass.pass + 1) + " " + formatMetric(pass.averageMs) + " / " + formatMetric(pass.p95Ms)).join(" · "),
+    "  Slowest coordinate medians: " + [...wasm.coordinateResults].sort((a, b) => b.medianMs - a.medianMs).slice(0, 5).map((item) => "(" + item.x + ", " + item.y + ") " + formatMetric(item.medianMs)).join(" · "),
     "  Per chunk avg / median / p95: " + formatMetric(wasm.averageMs) + " / " + formatMetric(wasm.medianMs) + " / " + formatMetric(wasm.p95Ms),
     "  Min / max: " + formatMetric(wasm.minMs) + " / " + formatMetric(wasm.maxMs),
     "  Throughput: " + wasm.chunksPerSecond.toFixed(2) + " chunks/s · message round-trip " + formatMetric(wasm.roundTripMs),
@@ -666,7 +669,8 @@ function renderComputeLabReport(report) {
     "GPU WEBGL2 SHADER WORKLOAD",
     "  Median GPU execution time: " + formatMetric(gpu.gpuMedianMs),
     "  Median CPU submission: " + formatMetric(gpu.submitMedianMs),
-    "  GPU completion wall latency (fallback only): " + formatMetric(gpu.completionMedianMs),
+    "  GPU completion wall latency (fallback only): " + formatMetric(gpu.completionMedianMs) + " · p95 " + formatMetric(gpu.completionP95Ms),
+    "  Fence poll count median: " + formatMetric(gpu.fencePollMedian),
     "  GPU throughput: " + (gpu.gpuMegapixelsPerSecond === null ? "n/a" : gpu.gpuMegapixelsPerSecond.toFixed(3) + " MPixel/s"),
     "  Timer queries: " + (gpu.timerQuerySupported ? "supported" : "unavailable; completion latency is not pure GPU execution time"),
     "  Completion samples: " + (gpu.completionSamples || 0) + " · disjoint samples discarded: " + gpu.disjointSamples,
@@ -679,6 +683,7 @@ function renderComputeLabReport(report) {
     "  JS heap before / after: " + (report.runtimeDiagnostics.memoryBefore.jsHeap ? formatBytes(report.runtimeDiagnostics.memoryBefore.jsHeap.usedJSHeapSize) : "unavailable") + " / " + (report.runtimeDiagnostics.memoryAfter.jsHeap ? formatBytes(report.runtimeDiagnostics.memoryAfter.jsHeap.usedJSHeapSize) : "unavailable"),
     "",
     "GPU execution time is hardware query time only when EXT_disjoint_timer_query_webgl2 is supported. Without it, fence completion is wall-clock latency including queueing and is not pure GPU execution time. CPU submission time is not GPU execution time. CPU and GPU shader work use the same formula and dimensions; WASM chunk rendering is a separate real-engine workload, not a direct CPU/GPU equivalent.",
+    "WASM v3 records each fixed coordinate and pass; the JSON includes per-coordinate and per-pass distributions. The measured WASM call includes cartographic generation and PNG encoding.",
     "Copy report copies the machine-readable JSON report."
   ].join("\n");
 }

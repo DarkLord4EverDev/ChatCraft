@@ -47,3 +47,14 @@ Reports include browser/device context, frame-interval median/p95/max and missed
 
 
 The CPU / GPU Lab uses a 12-render warm-up followed by 120 measured Rust/WASM chunk renders; warm-up samples are excluded from steady-state statistics. Its frame-pacing observation runs for 30 seconds after the compute workloads and can be stopped early. When WebGL timer queries are unavailable, the lab uses a GPU fence to measure command-completion wall latency; this includes queueing and synchronization and is never labelled as pure GPU execution time.
+
+
+## WASM benchmark methodology (v3)
+
+The CPU / GPU Lab uses a fixed spatial set of 30 world coordinates and repeats that exact set in the same order for four measured passes (120 renders by default). Twelve warm-up renders use separate coordinates and are excluded from measured statistics. Each sample records its pass, coordinate index, world X/Y, elapsed time, and PNG byte length. The JSON report also includes per-coordinate distributions across passes and per-pass distributions across coordinates.
+
+This design helps distinguish repeatably expensive coordinates from broad run-to-run slowdowns. Compare a coordinate's timings across passes: consistently high timings suggest coordinate-dependent workload cost; a pass where many coordinates rise together suggests system scheduling, thermal/power state, or another run-wide influence. These are diagnostic clues, not proof of a particular cause.
+
+The measured call is the complete Rust/WASM `render_cartographic_chunk` operation, including cartographic generation and PNG encoding. It is not a pure terrain-generation timer. The worker's sample timer measures the synchronous call duration; worker total and message round-trip are reported separately. Repeated passes may benefit from engine-internal caches, so pass order is retained rather than combining all samples into one unexplained average.
+
+When WebGL timer queries are unavailable, a GPU fence reports command-completion wall latency, including queueing and synchronization; it is not pure GPU execution time. Fence and query readiness are polled with a task-queue timer rather than animation-frame callbacks, avoiding intentional refresh-rate quantization, though scheduler delays can still affect wall latency.

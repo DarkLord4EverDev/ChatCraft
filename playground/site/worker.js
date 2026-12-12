@@ -7,6 +7,40 @@ const queue = [];
 let busy = false;
 const workerInitStartedAt = performance.now();
 
+function percentile(values, fraction) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * fraction) - 1)];
+}
+
+function summarize(values) {
+  if (!values.length) return { samples: 0, averageMs: null, medianMs: null, p95Ms: null, minMs: null, maxMs: null };
+  const total = values.reduce((sum, value) => sum + value, 0);
+  return {
+    samples: values.length,
+    averageMs: total / values.length,
+    medianMs: percentile(values, 0.5),
+    p95Ms: percentile(values, 0.95),
+    minMs: Math.min(...values),
+    maxMs: Math.max(...values),
+  };
+}
+
+// A fixed, spatially distributed set. Every pass visits the same coordinates
+// in the same order, allowing coordinate cost to be compared across passes.
+function benchmarkCoordinates() {
+  const coordinates = [];
+  for (let row = 0; row < 5; row++) {
+    for (let column = 0; column < 6; column++) {
+      coordinates.push({
+        x: (column - 2) * 4096 + (row % 2) * 128,
+        y: (row - 2) * 4096 + column * 192,
+      });
+    }
+  }
+  return coordinates;
+}
+
 function processNext() {
   if (!initialized || busy || queue.length === 0) return;
   busy = true;
@@ -21,27 +55,73 @@ function processNext() {
     }
     if (request.type === "benchmark-wasm") {
       const warmupIterations = Math.max(0, Math.min(100, Number(request.warmupIterations) || 0));
-      const iterations = Math.max(1, Math.min(1000, Number(request.iterations) || 120));
+      const requestedIterations = Math.max(1, Math.min(1000, Number(request.iterations) || 120));
+      const coordinates = benchmarkCoordinates();
+      const repetitions = Math.ceil(requestedIterations / coordinates.length);
+
+      // Warm up at separate coordinates so measured coordinates begin from a
+      // consistent state. Warm-up timings are deliberately not included.
       for (let index = 0; index < warmupIterations; index++) {
-        renderer.render_cartographic_chunk(BigInt(index * 64), BigInt((index % 3) * 64), 1, false, true);
+        const x = 1_000_000 + index * 4096;
+        const y = -1_000_000 - index * 2048;
+        renderer.render_cartographic_chunk(BigInt(x), BigInt(y), 1, false, true);
       }
+
       const samples = [];
-      for (let index = 0; index < iterations; index++) {
-        const sampleStartedAt = performance.now();
-        const coordinate = warmupIterations + index;
-        renderer.render_cartographic_chunk(BigInt(coordinate * 64), BigInt((coordinate % 3) * 64), 1, false, true);
-        samples.push(performance.now() - sampleStartedAt);
+      const byCoordinate = coordinates.map((coordinate, coordinateIndex) => ({
+        coordinateIndex, ...coordinate, durations: [],
+      }));
+      const byPass = [];
+      for (let pass = 0; pass < repetitions; pass++) {
+        const passStartedAt = performance.now();
+        const passDurations = [];
+        for (let coordinateIndex = 0; coordinateIndex < coordinates.length; coordinateIndex++) {
+          const coordinate = coordinates[coordinateIndex];
+          const sampleStartedAt = performance.now();
+          const png = renderer.render_cartographic_chunk(
+            BigInt(coordinate.x), BigInt(coordinate.y), 1, false, true
+          );
+          const elapsedMs = performance.now() - sampleStartedAt;
+          const sample = {
+            index: samples.length,
+            pass,
+            coordinateIndex,
+            x: coordinate.x,
+            y: coordinate.y,
+            elapsedMs,
+            pngBytes: png.length,
+          };
+          samples.push(sample);
+          passDurations.push(elapsedMs);
+          byCoordinate[coordinateIndex].durations.push(elapsedMs);
+        }
+        byPass.push({ pass, ...summarize(passDurations), wallMs: performance.now() - passStartedAt });
       }
-      const elapsedMs = samples.reduce((sum, value) => sum + value, 0);
-      const sorted = [...samples].sort((a, b) => a - b);
-      const percentile = (fraction) => sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * fraction) - 1)];
-      self.postMessage({ type: "benchmark-result", id: request.id, iterations: samples.length,
-        warmupIterations, constructorMs: request.constructorMs ?? 0, elapsedMs,
-        averageMs: samples.length ? elapsedMs / samples.length : 0,
-        medianMs: percentile(.5), p95Ms: percentile(.95),
-        minMs: sorted[0] ?? null, maxMs: sorted[sorted.length - 1] ?? null,
+
+      const elapsedMs = samples.reduce((sum, sample) => sum + sample.elapsedMs, 0);
+      const durations = samples.map((sample) => sample.elapsedMs);
+      const coordinateResults = byCoordinate.map(({ coordinateIndex, x, y, durations: values }) => ({
+        coordinateIndex, x, y, ...summarize(values), passDurationsMs: values,
+      }));
+      self.postMessage({
+        type: "benchmark-result",
+        id: request.id,
+        benchmarkSchemaVersion: 3,
+        workload: "Rust/WASM cartographic chunk render including PNG encoding",
+        iterations: samples.length,
+        requestedIterations,
+        warmupIterations,
+        coordinateCount: coordinates.length,
+        repetitions,
+        constructorMs: request.constructorMs ?? 0,
+        elapsedMs,
+        ...summarize(durations),
         chunksPerSecond: elapsedMs > 0 ? samples.length * 1000 / elapsedMs : 0,
-        samples, workerTotalMs: performance.now() - startedAt });
+        samples,
+        coordinateResults,
+        passResults: byPass,
+        workerTotalMs: performance.now() - startedAt,
+      });
     } else if (request.type === "inspect") {
       const overview = renderer.inspect_chunk(BigInt(request.cx), BigInt(request.cy));
       self.postMessage({ type: "inspection", id: request.id, key: request.key,
