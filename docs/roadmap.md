@@ -15,7 +15,7 @@ Milestones describe dependency order, not guaranteed delivery dates.
 **Partial.** Bounded LRU cache with dirty and pinned-state protections. Async generation, duplicate-load suppression, and broader concurrency validation remain.
 
 ## M4 — World rendering
-**Partial.** Engine-owned biome map generation and PNG rendering. Elevation, hydrology, resource, structure, and gameplay overlays need stable inspection APIs.
+**Partial.** Engine-owned biome map generation and PNG rendering. Elevation, hydrology, resource, and gameplay overlays need stable inspection APIs; canonical location inspection is now available.
 
 ## M4.5 — World Playground
 **Implemented foundation; integration expanding.** GitHub Pages viewer backed by Rust compiled to WASM. Chunk navigation, pan/zoom, worker generation, caching, and shareable state exist.
