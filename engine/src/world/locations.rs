@@ -138,10 +138,14 @@ impl LocationFootprint {
     }
 
     #[must_use]
-    pub const fn width(self) -> u8 { self.width }
+    pub const fn width(self) -> u8 {
+        self.width
+    }
 
     #[must_use]
-    pub const fn height(self) -> u8 { self.height }
+    pub const fn height(self) -> u8 {
+        self.height
+    }
 }
 
 /// Rules for where and how often a location may be generated.
@@ -199,34 +203,54 @@ impl LocationRule {
     }
 
     #[must_use]
-    pub const fn kind(&self) -> LocationKind { self.kind }
+    pub const fn kind(&self) -> LocationKind {
+        self.kind
+    }
 
     #[must_use]
-    pub const fn category(&self) -> LocationCategory { self.category }
+    pub const fn category(&self) -> LocationCategory {
+        self.category
+    }
 
     #[must_use]
-    pub fn biomes(&self) -> &[Biome] { &self.biomes }
+    pub fn biomes(&self) -> &[Biome] {
+        &self.biomes
+    }
 
     #[must_use]
-    pub const fn water(&self) -> WaterFeature { self.water }
+    pub const fn water(&self) -> WaterFeature {
+        self.water
+    }
 
     #[must_use]
-    pub const fn density_per_million(&self) -> u32 { self.density }
+    pub const fn density_per_million(&self) -> u32 {
+        self.density
+    }
 
     #[must_use]
-    pub const fn priority(&self) -> u8 { self.priority }
+    pub const fn priority(&self) -> u8 {
+        self.priority
+    }
 
     #[must_use]
-    pub const fn minimum_spacing_tiles(&self) -> u16 { self.minimum_spacing }
+    pub const fn minimum_spacing_tiles(&self) -> u16 {
+        self.minimum_spacing
+    }
 
     #[must_use]
-    pub const fn footprint(&self) -> LocationFootprint { self.footprint }
+    pub const fn footprint(&self) -> LocationFootprint {
+        self.footprint
+    }
 
     #[must_use]
-    pub fn activities(&self) -> &[SiteActivity] { &self.activities }
+    pub fn activities(&self) -> &[SiteActivity] {
+        &self.activities
+    }
 
     #[must_use]
-    pub fn components(&self) -> &[LocationComponent] { &self.components }
+    pub fn components(&self) -> &[LocationComponent] {
+        &self.components
+    }
 
     fn matches(&self, environment: SiteEnvironment) -> bool {
         self.biomes.contains(&environment.biome()) && self.water == environment.water()
@@ -234,7 +258,10 @@ impl LocationRule {
 }
 
 fn has_duplicates<T: Eq>(values: &[T]) -> bool {
-    values.iter().enumerate().any(|(index, value)| values[..index].contains(value))
+    values
+        .iter()
+        .enumerate()
+        .any(|(index, value)| values[..index].contains(value))
 }
 
 /// Validated, stable catalog of location-generation rules.
@@ -264,40 +291,356 @@ impl LocationCatalog {
         use SiteActivity as A;
         use WaterFeature::{DeepOcean, Lake, None as Dry, River, ShallowOcean};
         let rules = vec![
-            location_rule(Village, Settlement, vec![Grassland, Forest, Taiga, Desert], Dry, 1_500, 30, 64, (24, 24), vec![A::Trade, A::Quest, A::Craft, A::Rest], vec![C::Residential, C::Trade, C::Agriculture, C::Crafting, C::Rest]),
-            location_rule(Hamlet, Settlement, vec![Grassland, Forest, Taiga, Tundra], Dry, 3_500, 20, 48, (16, 16), vec![A::Trade, A::Rest, A::Craft], vec![C::Residential, C::Trade, C::Crafting, C::Rest]),
-            location_rule(Farmstead, Settlement, vec![Grassland, Forest], Dry, 8_000, 10, 24, (12, 12), vec![A::Farm, A::Gather, A::Trade], vec![C::Residential, C::Agriculture, C::Storage]),
-            location_rule(Ranch, Settlement, vec![Grassland, Taiga], Dry, 3_000, 12, 32, (14, 14), vec![A::Farm, A::Trade], vec![C::Residential, C::Agriculture, C::Storage]),
-            location_rule(LumberCamp, Industry, vec![Forest, Taiga], Dry, 4_000, 14, 32, (12, 12), vec![A::Gather, A::Craft, A::Trade], vec![C::Industry, C::Storage, C::Residential]),
-            location_rule(RangerOutpost, Wilderness, vec![Forest, Taiga, Tundra], Dry, 2_000, 18, 40, (10, 10), vec![A::Hunt, A::Rest, A::Quest], vec![C::Residential, C::Defense, C::Hunting, C::Rest]),
-            location_rule(MiningCamp, Industry, vec![Mountain], Dry, 5_000, 22, 40, (14, 14), vec![A::Mine, A::Craft, A::Trade], vec![C::Industry, C::Mining, C::Storage, C::Residential]),
-            location_rule(Quarry, Industry, vec![Mountain], Dry, 2_500, 16, 32, (12, 12), vec![A::Mine, A::Gather], vec![C::Industry, C::Mining, C::Storage]),
-            location_rule(MountainFortress, Landmark, vec![Mountain], Dry, 500, 45, 64, (28, 28), vec![A::Explore, A::Fight, A::Rest], vec![C::Defense, C::Residential, C::Storage]),
-            location_rule(Watchtower, Wilderness, vec![Grassland, Forest, Taiga, Tundra, Mountain], Dry, 1_500, 15, 40, (8, 8), vec![A::Explore, A::Travel], vec![C::Defense, C::Travel]),
-            location_rule(DesertTemple, Landmark, vec![Desert], Dry, 1_200, 40, 64, (20, 20), vec![A::Explore, A::Fight, A::Loot], vec![C::Worship, C::Exploration]),
-            location_rule(Oasis, Natural, vec![Desert], Lake, 8_000, 35, 48, (16, 16), vec![A::Rest, A::Gather, A::Trade, A::Fish], vec![C::Recreation, C::Gathering, C::Fishing, C::Rest]),
-            location_rule(SwampHut, Wilderness, vec![Swamp], Dry, 2_000, 25, 32, (8, 8), vec![A::Quest, A::Craft, A::Explore], vec![C::Residential, C::Crafting, C::Questing]),
-            location_rule(AncientRuins, Landmark, vec![Grassland, Forest, Desert, Swamp, Taiga], Dry, 2_500, 28, 48, (18, 18), vec![A::Explore, A::Loot, A::Quest], vec![C::Exploration, C::Worship]),
-            location_rule(Dungeon, Landmark, vec![Mountain, Forest, Desert, Swamp, Tundra], Dry, 700, 50, 64, (12, 12), vec![A::Explore, A::Fight, A::Loot], vec![C::Exploration, C::Defense]),
-            location_rule(Cave, Natural, vec![Mountain, Forest, Taiga, Desert, Tundra], Dry, 8_000, 18, 24, (10, 10), vec![A::Explore, A::Mine, A::Fight], vec![C::Exploration, C::Mining]),
-            location_rule(AncientGrove, Natural, vec![Forest], Dry, 1_000, 30, 48, (16, 16), vec![A::Explore, A::Gather, A::Quest], vec![C::Gathering, C::Recreation, C::Worship]),
-            location_rule(OceanMonument, Landmark, vec![Ocean], DeepOcean, 350, 50, 64, (28, 28), vec![A::Dive, A::Explore, A::Fight, A::Loot], vec![C::Diving, C::Exploration]),
-            location_rule(Shipwreck, Maritime, vec![Ocean], DeepOcean, 1_500, 35, 48, (12, 18), vec![A::Dive, A::Salvage, A::Loot], vec![C::Diving, C::Salvage, C::Storage]),
-            location_rule(UnderwaterRuins, Maritime, vec![Ocean], ShallowOcean, 1_200, 30, 40, (12, 12), vec![A::Dive, A::Explore, A::Loot], vec![C::Diving, C::Exploration]),
-            location_rule(Harbor, Maritime, vec![Beach], ShallowOcean, 4_000, 35, 64, (24, 16), vec![A::Trade, A::Fish, A::Salvage], vec![C::Trade, C::Fishing, C::Storage, C::Travel]),
-            location_rule(Lighthouse, Maritime, vec![Beach], ShallowOcean, 1_200, 28, 40, (8, 8), vec![A::Explore, A::Rest, A::Travel], vec![C::Travel, C::Rest]),
-            location_rule(FishingVillage, Settlement, vec![Grassland, Forest, Taiga, Swamp], River, 2_500, 26, 48, (18, 18), vec![A::Fish, A::Trade, A::Rest], vec![C::Residential, C::Fishing, C::Trade, C::Storage]),
-            location_rule(FishingGround, Natural, vec![Grassland, Forest, Taiga, Tundra, Swamp], River, 35_000, 12, 24, (8, 8), vec![A::Fish, A::Gather], vec![C::Fishing, C::Gathering]),
-            location_rule(HuntingGround, Natural, vec![Forest, Taiga, Tundra, Grassland], Dry, 30_000, 10, 24, (12, 12), vec![A::Hunt, A::Gather], vec![C::Hunting, C::Gathering]),
-            location_rule(MountainPass, Natural, vec![Mountain], Dry, 12_000, 18, 32, (12, 8), vec![A::Travel, A::Explore], vec![C::Travel, C::Exploration]),
-            location_rule(RiverFishingCamp, Wilderness, vec![Grassland, Forest, Taiga, Tundra, Swamp], River, 10_000, 15, 32, (10, 10), vec![A::Fish, A::Rest], vec![C::Fishing, C::Rest, C::Storage]),
-            location_rule(RiverDock, Maritime, vec![Grassland, Forest, Taiga, Swamp], River, 5_000, 20, 40, (8, 12), vec![A::Travel, A::Trade, A::Fish], vec![C::Travel, C::Trade, C::Fishing]),
+            location_rule(
+                Village,
+                Settlement,
+                vec![Grassland, Forest, Taiga, Desert],
+                Dry,
+                1_500,
+                30,
+                64,
+                (24, 24),
+                vec![A::Trade, A::Quest, A::Craft, A::Rest],
+                vec![
+                    C::Residential,
+                    C::Trade,
+                    C::Agriculture,
+                    C::Crafting,
+                    C::Rest,
+                ],
+            ),
+            location_rule(
+                Hamlet,
+                Settlement,
+                vec![Grassland, Forest, Taiga, Tundra],
+                Dry,
+                3_500,
+                20,
+                48,
+                (16, 16),
+                vec![A::Trade, A::Rest, A::Craft],
+                vec![C::Residential, C::Trade, C::Crafting, C::Rest],
+            ),
+            location_rule(
+                Farmstead,
+                Settlement,
+                vec![Grassland, Forest],
+                Dry,
+                8_000,
+                10,
+                24,
+                (12, 12),
+                vec![A::Farm, A::Gather, A::Trade],
+                vec![C::Residential, C::Agriculture, C::Storage],
+            ),
+            location_rule(
+                Ranch,
+                Settlement,
+                vec![Grassland, Taiga],
+                Dry,
+                3_000,
+                12,
+                32,
+                (14, 14),
+                vec![A::Farm, A::Trade],
+                vec![C::Residential, C::Agriculture, C::Storage],
+            ),
+            location_rule(
+                LumberCamp,
+                Industry,
+                vec![Forest, Taiga],
+                Dry,
+                4_000,
+                14,
+                32,
+                (12, 12),
+                vec![A::Gather, A::Craft, A::Trade],
+                vec![C::Industry, C::Storage, C::Residential],
+            ),
+            location_rule(
+                RangerOutpost,
+                Wilderness,
+                vec![Forest, Taiga, Tundra],
+                Dry,
+                2_000,
+                18,
+                40,
+                (10, 10),
+                vec![A::Hunt, A::Rest, A::Quest],
+                vec![C::Residential, C::Defense, C::Hunting, C::Rest],
+            ),
+            location_rule(
+                MiningCamp,
+                Industry,
+                vec![Mountain],
+                Dry,
+                5_000,
+                22,
+                40,
+                (14, 14),
+                vec![A::Mine, A::Craft, A::Trade],
+                vec![C::Industry, C::Mining, C::Storage, C::Residential],
+            ),
+            location_rule(
+                Quarry,
+                Industry,
+                vec![Mountain],
+                Dry,
+                2_500,
+                16,
+                32,
+                (12, 12),
+                vec![A::Mine, A::Gather],
+                vec![C::Industry, C::Mining, C::Storage],
+            ),
+            location_rule(
+                MountainFortress,
+                Landmark,
+                vec![Mountain],
+                Dry,
+                500,
+                45,
+                64,
+                (28, 28),
+                vec![A::Explore, A::Fight, A::Rest],
+                vec![C::Defense, C::Residential, C::Storage],
+            ),
+            location_rule(
+                Watchtower,
+                Wilderness,
+                vec![Grassland, Forest, Taiga, Tundra, Mountain],
+                Dry,
+                1_500,
+                15,
+                40,
+                (8, 8),
+                vec![A::Explore, A::Travel],
+                vec![C::Defense, C::Travel],
+            ),
+            location_rule(
+                DesertTemple,
+                Landmark,
+                vec![Desert],
+                Dry,
+                1_200,
+                40,
+                64,
+                (20, 20),
+                vec![A::Explore, A::Fight, A::Loot],
+                vec![C::Worship, C::Exploration],
+            ),
+            location_rule(
+                Oasis,
+                Natural,
+                vec![Desert],
+                Lake,
+                8_000,
+                35,
+                48,
+                (16, 16),
+                vec![A::Rest, A::Gather, A::Trade, A::Fish],
+                vec![C::Recreation, C::Gathering, C::Fishing, C::Rest],
+            ),
+            location_rule(
+                SwampHut,
+                Wilderness,
+                vec![Swamp],
+                Dry,
+                2_000,
+                25,
+                32,
+                (8, 8),
+                vec![A::Quest, A::Craft, A::Explore],
+                vec![C::Residential, C::Crafting, C::Questing],
+            ),
+            location_rule(
+                AncientRuins,
+                Landmark,
+                vec![Grassland, Forest, Desert, Swamp, Taiga],
+                Dry,
+                2_500,
+                28,
+                48,
+                (18, 18),
+                vec![A::Explore, A::Loot, A::Quest],
+                vec![C::Exploration, C::Worship],
+            ),
+            location_rule(
+                Dungeon,
+                Landmark,
+                vec![Mountain, Forest, Desert, Swamp, Tundra],
+                Dry,
+                700,
+                50,
+                64,
+                (12, 12),
+                vec![A::Explore, A::Fight, A::Loot],
+                vec![C::Exploration, C::Defense],
+            ),
+            location_rule(
+                Cave,
+                Natural,
+                vec![Mountain, Forest, Taiga, Desert, Tundra],
+                Dry,
+                8_000,
+                18,
+                24,
+                (10, 10),
+                vec![A::Explore, A::Mine, A::Fight],
+                vec![C::Exploration, C::Mining],
+            ),
+            location_rule(
+                AncientGrove,
+                Natural,
+                vec![Forest],
+                Dry,
+                1_000,
+                30,
+                48,
+                (16, 16),
+                vec![A::Explore, A::Gather, A::Quest],
+                vec![C::Gathering, C::Recreation, C::Worship],
+            ),
+            location_rule(
+                OceanMonument,
+                Landmark,
+                vec![Ocean],
+                DeepOcean,
+                350,
+                50,
+                64,
+                (28, 28),
+                vec![A::Dive, A::Explore, A::Fight, A::Loot],
+                vec![C::Diving, C::Exploration],
+            ),
+            location_rule(
+                Shipwreck,
+                Maritime,
+                vec![Ocean],
+                DeepOcean,
+                1_500,
+                35,
+                48,
+                (12, 18),
+                vec![A::Dive, A::Salvage, A::Loot],
+                vec![C::Diving, C::Salvage, C::Storage],
+            ),
+            location_rule(
+                UnderwaterRuins,
+                Maritime,
+                vec![Ocean],
+                ShallowOcean,
+                1_200,
+                30,
+                40,
+                (12, 12),
+                vec![A::Dive, A::Explore, A::Loot],
+                vec![C::Diving, C::Exploration],
+            ),
+            location_rule(
+                Harbor,
+                Maritime,
+                vec![Beach],
+                ShallowOcean,
+                4_000,
+                35,
+                64,
+                (24, 16),
+                vec![A::Trade, A::Fish, A::Salvage],
+                vec![C::Trade, C::Fishing, C::Storage, C::Travel],
+            ),
+            location_rule(
+                Lighthouse,
+                Maritime,
+                vec![Beach],
+                ShallowOcean,
+                1_200,
+                28,
+                40,
+                (8, 8),
+                vec![A::Explore, A::Rest, A::Travel],
+                vec![C::Travel, C::Rest],
+            ),
+            location_rule(
+                FishingVillage,
+                Settlement,
+                vec![Grassland, Forest, Taiga, Swamp],
+                River,
+                2_500,
+                26,
+                48,
+                (18, 18),
+                vec![A::Fish, A::Trade, A::Rest],
+                vec![C::Residential, C::Fishing, C::Trade, C::Storage],
+            ),
+            location_rule(
+                FishingGround,
+                Natural,
+                vec![Grassland, Forest, Taiga, Tundra, Swamp],
+                River,
+                35_000,
+                12,
+                24,
+                (8, 8),
+                vec![A::Fish, A::Gather],
+                vec![C::Fishing, C::Gathering],
+            ),
+            location_rule(
+                HuntingGround,
+                Natural,
+                vec![Forest, Taiga, Tundra, Grassland],
+                Dry,
+                30_000,
+                10,
+                24,
+                (12, 12),
+                vec![A::Hunt, A::Gather],
+                vec![C::Hunting, C::Gathering],
+            ),
+            location_rule(
+                MountainPass,
+                Natural,
+                vec![Mountain],
+                Dry,
+                12_000,
+                18,
+                32,
+                (12, 8),
+                vec![A::Travel, A::Explore],
+                vec![C::Travel, C::Exploration],
+            ),
+            location_rule(
+                RiverFishingCamp,
+                Wilderness,
+                vec![Grassland, Forest, Taiga, Tundra, Swamp],
+                River,
+                10_000,
+                15,
+                32,
+                (10, 10),
+                vec![A::Fish, A::Rest],
+                vec![C::Fishing, C::Rest, C::Storage],
+            ),
+            location_rule(
+                RiverDock,
+                Maritime,
+                vec![Grassland, Forest, Taiga, Swamp],
+                River,
+                5_000,
+                20,
+                40,
+                (8, 12),
+                vec![A::Travel, A::Trade, A::Fish],
+                vec![C::Travel, C::Trade, C::Fishing],
+            ),
         ];
         Self::new(rules).expect("built-in location catalog is valid")
     }
 
     #[must_use]
-    pub fn rules(&self) -> &[LocationRule] { &self.rules }
+    pub fn rules(&self) -> &[LocationRule] {
+        &self.rules
+    }
 }
 
 fn location_rule(
@@ -313,10 +656,18 @@ fn location_rule(
     components: Vec<LocationComponent>,
 ) -> LocationRule {
     LocationRule::new(
-        kind, category, biomes, water, density, priority, spacing,
+        kind,
+        category,
+        biomes,
+        water,
+        density,
+        priority,
+        spacing,
         LocationFootprint::new(footprint.0, footprint.1).expect("built-in footprint is valid"),
-        activities, components,
-    ).expect("built-in location rule is valid")
+        activities,
+        components,
+    )
+    .expect("built-in location rule is valid")
 }
 
 /// Stable identity of a generated location.
@@ -329,11 +680,17 @@ pub struct WorldLocationId {
 
 impl WorldLocationId {
     #[must_use]
-    pub const fn seed(self) -> WorldSeed { self.seed }
+    pub const fn seed(self) -> WorldSeed {
+        self.seed
+    }
     #[must_use]
-    pub const fn kind(self) -> LocationKind { self.kind }
+    pub const fn kind(self) -> LocationKind {
+        self.kind
+    }
     #[must_use]
-    pub const fn position(self) -> TileCoord { self.position }
+    pub const fn position(self) -> TileCoord {
+        self.position
+    }
 }
 
 /// Immutable logical description of a meaningful place in the world.
@@ -349,21 +706,37 @@ pub struct WorldLocation {
 
 impl WorldLocation {
     #[must_use]
-    pub const fn id(&self) -> WorldLocationId { self.id }
+    pub const fn id(&self) -> WorldLocationId {
+        self.id
+    }
     #[must_use]
-    pub const fn kind(&self) -> LocationKind { self.id.kind }
+    pub const fn kind(&self) -> LocationKind {
+        self.id.kind
+    }
     #[must_use]
-    pub const fn category(&self) -> LocationCategory { self.category }
+    pub const fn category(&self) -> LocationCategory {
+        self.category
+    }
     #[must_use]
-    pub const fn position(&self) -> TileCoord { self.id.position }
+    pub const fn position(&self) -> TileCoord {
+        self.id.position
+    }
     #[must_use]
-    pub const fn environment(&self) -> SiteEnvironment { self.environment }
+    pub const fn environment(&self) -> SiteEnvironment {
+        self.environment
+    }
     #[must_use]
-    pub const fn footprint(&self) -> LocationFootprint { self.footprint }
+    pub const fn footprint(&self) -> LocationFootprint {
+        self.footprint
+    }
     #[must_use]
-    pub fn activities(&self) -> &[SiteActivity] { &self.activities }
+    pub fn activities(&self) -> &[SiteActivity] {
+        &self.activities
+    }
     #[must_use]
-    pub fn components(&self) -> &[LocationComponent] { &self.components }
+    pub fn components(&self) -> &[LocationComponent] {
+        &self.components
+    }
 }
 
 /// Canonical generated-location summary for one chunk.
@@ -375,9 +748,13 @@ pub struct WorldLocationOverview {
 
 impl WorldLocationOverview {
     #[must_use]
-    pub const fn chunk(&self) -> ChunkCoord { self.chunk }
+    pub const fn chunk(&self) -> ChunkCoord {
+        self.chunk
+    }
     #[must_use]
-    pub fn locations(&self) -> &[WorldLocation] { &self.locations }
+    pub fn locations(&self) -> &[WorldLocation] {
+        &self.locations
+    }
     #[must_use]
     pub fn activities(&self) -> Vec<SiteActivity> {
         let mut activities = BTreeSet::new();
@@ -401,10 +778,22 @@ impl fmt::Display for LocationCatalogError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidRule(kind) => write!(formatter, "location rule for {kind:?} is invalid"),
-            Self::InvalidFootprint => formatter.write_str("location footprint must be between 1 and 64 tiles"),
-            Self::DuplicateKind(kind) => write!(formatter, "location kind {kind:?} has multiple rules"),
-            Self::DuplicateCandidate(position) => write!(formatter, "duplicate location candidate at ({}, {})", position.x, position.y),
-            Self::CandidateOutsideHalo(position) => write!(formatter, "location candidate at ({}, {}) is outside the requested chunk's one-chunk halo", position.x, position.y),
+            Self::InvalidFootprint => {
+                formatter.write_str("location footprint must be between 1 and 64 tiles")
+            }
+            Self::DuplicateKind(kind) => {
+                write!(formatter, "location kind {kind:?} has multiple rules")
+            }
+            Self::DuplicateCandidate(position) => write!(
+                formatter,
+                "duplicate location candidate at ({}, {})",
+                position.x, position.y
+            ),
+            Self::CandidateOutsideHalo(position) => write!(
+                formatter,
+                "location candidate at ({}, {}) is outside the requested chunk's one-chunk halo",
+                position.x, position.y
+            ),
         }
     }
 }
@@ -418,7 +807,9 @@ pub struct LocationGenerator {
 
 impl LocationGenerator {
     #[must_use]
-    pub const fn new(seed: WorldSeed, catalog: LocationCatalog) -> Self { Self { seed, catalog } }
+    pub const fn new(seed: WorldSeed, catalog: LocationCatalog) -> Self {
+        Self { seed, catalog }
+    }
 
     /// Generates locations owned by `coord`.
     ///
@@ -432,7 +823,8 @@ impl LocationGenerator {
         candidates: &[SiteCandidate],
     ) -> Result<Vec<WorldLocation>, LocationCatalogError> {
         let mut candidates = candidates.to_vec();
-        candidates.sort_unstable_by_key(|candidate| (candidate.position().y, candidate.position().x));
+        candidates
+            .sort_unstable_by_key(|candidate| (candidate.position().y, candidate.position().x));
 
         let mut seen = BTreeSet::new();
         for candidate in &candidates {
@@ -450,16 +842,29 @@ impl LocationGenerator {
 
         let mut proposed = Vec::new();
         for candidate in candidates {
-            let selected = self.catalog.rules.iter()
+            let selected = self
+                .catalog
+                .rules
+                .iter()
                 .filter(|rule| rule.matches(candidate.environment()))
-                .filter(|rule| passes_density(
-                    hash_location(self.seed, candidate.position(), rule.kind),
-                    rule.density,
-                ))
-                .max_by(|a, b| a.priority.cmp(&b.priority).then_with(|| b.kind.cmp(&a.kind)));
+                .filter(|rule| {
+                    passes_density(
+                        hash_location(self.seed, candidate.position(), rule.kind),
+                        rule.density,
+                    )
+                })
+                .max_by(|a, b| {
+                    a.priority
+                        .cmp(&b.priority)
+                        .then_with(|| b.kind.cmp(&a.kind))
+                });
             if let Some(rule) = selected {
                 let location = WorldLocation {
-                    id: WorldLocationId { seed: self.seed, kind: rule.kind, position: candidate.position() },
+                    id: WorldLocationId {
+                        seed: self.seed,
+                        kind: rule.kind,
+                        position: candidate.position(),
+                    },
                     category: rule.category,
                     environment: candidate.environment(),
                     footprint: rule.footprint,
@@ -476,18 +881,22 @@ impl LocationGenerator {
 
         // A seed-derived global ordering makes the spacing winner independent
         // of candidate enumeration and chunk generation order.
-        proposed.sort_unstable_by_key(|item| (
-            item.rank,
-            item.location.position().y,
-            item.location.position().x,
-            item.location.kind().stable_code(),
-        ));
+        proposed.sort_unstable_by_key(|item| {
+            (
+                item.rank,
+                item.location.position().y,
+                item.location.position().x,
+                item.location.kind().stable_code(),
+            )
+        });
 
         // Resolve each candidate against every better-ranked proposal in
         // its neighborhood, not only previously accepted proposals. This
         // keeps the decision local: a chain of conflicts cannot make a
         // distant candidate outside the halo affect this chunk.
-        let accepted: Vec<_> = proposed.iter().enumerate()
+        let accepted: Vec<_> = proposed
+            .iter()
+            .enumerate()
             .filter(|(index, candidate)| {
                 !proposed.iter().enumerate().any(|(other_index, other)| {
                     if *index == other_index || !proposal_precedes(other, candidate) {
@@ -501,14 +910,17 @@ impl LocationGenerator {
             .map(|(_, candidate)| candidate.location.clone())
             .collect();
 
-        let mut output: Vec<_> = accepted.into_iter()
+        let mut output: Vec<_> = accepted
+            .into_iter()
             .filter(|location| location.position().to_chunk().0 == coord)
             .collect();
-        output.sort_unstable_by_key(|location| (
-            location.position().y,
-            location.position().x,
-            location.kind().stable_code(),
-        ));
+        output.sort_unstable_by_key(|location| {
+            (
+                location.position().y,
+                location.position().x,
+                location.kind().stable_code(),
+            )
+        });
         Ok(output)
     }
 
@@ -559,8 +971,7 @@ fn hash_location(seed: WorldSeed, position: TileCoord, kind: LocationKind) -> u6
 }
 
 fn passes_density(hash: u64, density: u32) -> bool {
-    u128::from(hash) * u128::from(SCALE)
-        < u128::from(density) * (u128::from(u64::MAX) + 1)
+    u128::from(hash) * u128::from(SCALE) < u128::from(density) * (u128::from(u64::MAX) + 1)
 }
 
 #[cfg(test)]
@@ -583,7 +994,8 @@ mod tests {
             LocationFootprint::new(8, 8).unwrap(),
             vec![SiteActivity::Fish],
             vec![LocationComponent::Fishing],
-        ).unwrap();
+        )
+        .unwrap();
         LocationGenerator::new(
             WorldSeed::new(42),
             LocationCatalog::new(vec![rule]).unwrap(),
@@ -593,23 +1005,40 @@ mod tests {
     #[test]
     fn standard_catalog_has_one_vocabulary_for_destinations_and_sites() {
         let catalog = LocationCatalog::standard();
-        assert!(catalog.rules().iter().any(|rule| rule.kind() == LocationKind::Village));
-        assert!(catalog.rules().iter().any(|rule| rule.kind() == LocationKind::FishingGround));
-        assert!(catalog.rules().iter().any(|rule| rule.kind() == LocationKind::Harbor));
+        assert!(
+            catalog
+                .rules()
+                .iter()
+                .any(|rule| rule.kind() == LocationKind::Village)
+        );
+        assert!(
+            catalog
+                .rules()
+                .iter()
+                .any(|rule| rule.kind() == LocationKind::FishingGround)
+        );
+        assert!(
+            catalog
+                .rules()
+                .iter()
+                .any(|rule| rule.kind() == LocationKind::Harbor)
+        );
         assert_eq!(catalog.rules().len(), 28);
     }
 
     #[test]
     fn location_requires_its_declared_environment() {
         let generator = only_rule(0, WaterFeature::River);
-        let locations = generator.generate_chunk(
-            ChunkCoord::new(0, 0),
-            &[
-                candidate(4, 4, Biome::Forest, WaterFeature::River),
-                candidate(12, 4, Biome::Forest, WaterFeature::None),
-                candidate(20, 4, Biome::Desert, WaterFeature::River),
-            ],
-        ).unwrap();
+        let locations = generator
+            .generate_chunk(
+                ChunkCoord::new(0, 0),
+                &[
+                    candidate(4, 4, Biome::Forest, WaterFeature::River),
+                    candidate(12, 4, Biome::Forest, WaterFeature::None),
+                    candidate(20, 4, Biome::Desert, WaterFeature::River),
+                ],
+            )
+            .unwrap();
         assert_eq!(locations.len(), 1);
         assert_eq!(locations[0].position(), TileCoord::new(4, 4));
     }
@@ -624,10 +1053,18 @@ mod tests {
         ];
         let mut reversed = candidates;
         reversed.reverse();
-        let first = generator.generate_chunk(ChunkCoord::new(0, 0), &candidates).unwrap();
-        let second = generator.generate_chunk(ChunkCoord::new(0, 0), &reversed).unwrap();
+        let first = generator
+            .generate_chunk(ChunkCoord::new(0, 0), &candidates)
+            .unwrap();
+        let second = generator
+            .generate_chunk(ChunkCoord::new(0, 0), &reversed)
+            .unwrap();
         assert_eq!(first, second);
-        assert!(first.iter().all(|location| location.position().to_chunk().0 == ChunkCoord::new(0, 0)));
+        assert!(
+            first
+                .iter()
+                .all(|location| location.position().to_chunk().0 == ChunkCoord::new(0, 0))
+        );
     }
 
     #[test]
@@ -637,8 +1074,12 @@ mod tests {
             candidate(60, 16, Biome::Forest, WaterFeature::None),
             candidate(68, 16, Biome::Forest, WaterFeature::None),
         ];
-        let in_left = generator.generate_chunk(ChunkCoord::new(0, 0), &candidates).unwrap();
-        let in_right = generator.generate_chunk(ChunkCoord::new(1, 0), &candidates).unwrap();
+        let in_left = generator
+            .generate_chunk(ChunkCoord::new(0, 0), &candidates)
+            .unwrap();
+        let in_right = generator
+            .generate_chunk(ChunkCoord::new(1, 0), &candidates)
+            .unwrap();
         assert_ne!(in_left.is_empty(), in_right.is_empty());
         assert_eq!(in_left.len() + in_right.len(), 1);
     }
@@ -647,20 +1088,24 @@ mod tests {
     fn rejects_candidates_outside_one_chunk_halo_and_duplicates() {
         let generator = only_rule(8, WaterFeature::None);
         assert_eq!(
-            generator.generate_chunk(
-                ChunkCoord::new(0, 0),
-                &[candidate(128, 0, Biome::Forest, WaterFeature::None)],
-            ).unwrap_err(),
+            generator
+                .generate_chunk(
+                    ChunkCoord::new(0, 0),
+                    &[candidate(128, 0, Biome::Forest, WaterFeature::None)],
+                )
+                .unwrap_err(),
             LocationCatalogError::CandidateOutsideHalo(TileCoord::new(128, 0)),
         );
         assert_eq!(
-            generator.generate_chunk(
-                ChunkCoord::new(0, 0),
-                &[
-                    candidate(4, 4, Biome::Forest, WaterFeature::None),
-                    candidate(4, 4, Biome::Forest, WaterFeature::None),
-                ],
-            ).unwrap_err(),
+            generator
+                .generate_chunk(
+                    ChunkCoord::new(0, 0),
+                    &[
+                        candidate(4, 4, Biome::Forest, WaterFeature::None),
+                        candidate(4, 4, Biome::Forest, WaterFeature::None),
+                    ],
+                )
+                .unwrap_err(),
             LocationCatalogError::DuplicateCandidate(TileCoord::new(4, 4)),
         );
     }
