@@ -285,3 +285,37 @@ button:focus-visible,input:focus-visible,a:focus-visible,#map-viewport:focus-vis
 @media (max-width: 760px) {
   .location-legend { grid-template-columns: repeat(3, minmax(0,1fr)); }
 }
+
+
+/* Compact icon-only project navigation. */
+.topbar nav.header-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.topbar nav.header-links .header-icon-link {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--muted);
+  background: rgba(255,255,255,.025);
+  transition: color .16s ease, border-color .16s ease, background .16s ease;
+}
+.topbar nav.header-links .header-icon-link:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.topbar nav.header-links svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+@media(max-width:430px) {
+  .topbar nav.header-links { gap: 7px; }
+  .topbar nav.header-links .header-icon-link { width: 34px; height: 34px; }
+}
