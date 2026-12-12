@@ -236,7 +236,7 @@ button:focus-visible,input:focus-visible,a:focus-visible,#map-viewport:focus-vis
   .benchmark-icon-button { right:46px; }
   .benchmark-panel { left:8px; right:8px; top:auto; bottom:8px; width:auto; max-height:38%; }
   .benchmark-results { max-height:100px; }
-  .stats-panel { max-height:38%; }
+  #stats-panel { width:calc(100% - 16px); max-height:38%; }
 }
 @media(max-width:430px) {
   .benchmark-icon-button { right:44px; }
