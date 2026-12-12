@@ -24,7 +24,10 @@ pub enum Biome {
 /// against generated world distributions before tile materials are assigned.
 #[must_use]
 pub fn classify_biome(terrain: TerrainSample, climate: ClimateSample) -> Biome {
-    if terrain.elevation <= -0.18 {
+    // Continentalness defines the land/sea boundary; elevation then shapes
+    // beaches and inland relief without allowing a local ridge to become land
+    // in the middle of an ocean basin.
+    if terrain.continentalness <= -0.16 {
         return Biome::Ocean;
     }
 
@@ -65,7 +68,7 @@ mod tests {
 
     fn terrain(elevation: f64) -> TerrainSample {
         TerrainSample {
-            continentalness: 0.0,
+            continentalness: elevation,
             elevation,
         }
     }
@@ -87,6 +90,15 @@ mod tests {
             classify_biome(terrain(-0.08), climate(0.8, 0.2)),
             Biome::Beach
         );
+    }
+
+    #[test]
+    fn ocean_classification_uses_continentalness_not_local_relief() {
+        let offshore_ridge = TerrainSample {
+            continentalness: -0.3,
+            elevation: 0.25,
+        };
+        assert_eq!(classify_biome(offshore_ridge, climate(0.7, 0.2)), Biome::Ocean);
     }
 
     #[test]
