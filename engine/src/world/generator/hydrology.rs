@@ -74,8 +74,8 @@ impl Ord for FloodCell {
 /// A priority-flood drainage solution for a rectangular elevation window.
 ///
 /// Interior cells route to a previously visited neighbor, producing an
-/// acyclic drainage forest rooted at boundary outlets. Flow accumulation is
-/// local to this input window and excludes inflow from outside it.
+/// acyclic drainage forest rooted at the supplied outlets or fallback sink.
+/// Flow accumulation is local to this input window and excludes outside inflow.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DrainageGrid {
     width: usize,
