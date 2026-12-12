@@ -12,7 +12,7 @@ const DETAIL_STREAM: u64 = 0x5445_5252_4445_5441;
 const RIDGE_STREAM: u64 = 0x5249_4447_4553_4947;
 const EROSION_STREAM: u64 = 0x4552_4F53_494F_4E53;
 
-/// Initial terrain generator revision.
+/// Version of the deterministic terrain field generator.
 pub const TERRAIN_GENERATOR_VERSION: u32 = 2;
 
 /// Initial, continuous terrain signals. These are not biomes or tile IDs.
