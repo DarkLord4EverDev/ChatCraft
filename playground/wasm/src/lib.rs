@@ -200,10 +200,7 @@ impl WorldRenderer {
 }
 
 impl WorldRenderer {
-    fn candidates_for_chunk(
-        &mut self,
-        coord: ChunkCoord,
-    ) -> Result<Vec<SiteCandidate>, JsValue> {
+    fn candidates_for_chunk(&mut self, coord: ChunkCoord) -> Result<Vec<SiteCandidate>, JsValue> {
         if let Some(index) = self
             .candidate_cache
             .iter()
@@ -222,8 +219,7 @@ impl WorldRenderer {
             .site_candidates
             .generate_chunk(coord)
             .map_err(|error| JsValue::from_str(&error.to_string()))?;
-        self.candidate_cache
-            .push_back((coord, candidates.clone()));
+        self.candidate_cache.push_back((coord, candidates.clone()));
         if self.candidate_cache.len() > CANDIDATE_CACHE_CAPACITY {
             self.candidate_cache.pop_front();
         }
