@@ -14,7 +14,7 @@ use std::collections::{HashMap, VecDeque};
 use std::error::Error;
 use std::fmt;
 use std::rc::Rc;
-use std::time::Instant;
+use web_time::Instant;
 
 /// Errors returned while generating or encoding a map.
 #[derive(Debug)]
