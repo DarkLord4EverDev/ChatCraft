@@ -282,24 +282,8 @@ mod tests {
             minimum_river_runoff: 1.0,
             ..HydrologyConfig::default()
         };
-        let first = HydrologyGrid::new(
-            5,
-            5,
-            &elevations,
-            &humidity,
-            &land,
-            config,
-        )
-        .unwrap();
-        let second = HydrologyGrid::new(
-            5,
-            5,
-            &elevations,
-            &humidity,
-            &land,
-            config,
-        )
-        .unwrap();
+        let first = HydrologyGrid::new(5, 5, &elevations, &humidity, &land, config).unwrap();
+        let second = HydrologyGrid::new(5, 5, &elevations, &humidity, &land, config).unwrap();
         assert_eq!(first, second);
         assert!(first.features().contains(&WaterFeature::River));
         assert!(first.accumulated_runoff().iter().any(|flow| *flow > 1.0));
@@ -394,15 +378,7 @@ mod tests {
             minimum_wetland_runoff: 0.5,
             ..HydrologyConfig::default()
         };
-        let grid = HydrologyGrid::new(
-            5,
-            5,
-            &elevations,
-            &humidity,
-            &land,
-            config,
-        )
-        .unwrap();
+        let grid = HydrologyGrid::new(5, 5, &elevations, &humidity, &land, config).unwrap();
         assert!(grid.features().contains(&WaterFeature::Wetland));
     }
 
