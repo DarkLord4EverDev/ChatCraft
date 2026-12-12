@@ -97,6 +97,21 @@ function waitForQuery(gl, timer, query) {
     requestAnimationFrame(poll);
   });
 }
+function waitForFence(gl, sync, startedAt) {
+  return new Promise((resolve) => {
+    const poll = () => {
+      const status = gl.clientWaitSync(sync, 0, 0);
+      if (status === gl.ALREADY_SIGNALED || status === gl.CONDITION_SATISFIED) {
+        gl.deleteSync(sync);
+        resolve(performance.now() - startedAt);
+      } else if (status === gl.WAIT_FAILED || performance.now() - startedAt > 10000) {
+        gl.deleteSync(sync);
+        resolve(null);
+      } else requestAnimationFrame(poll);
+    };
+    requestAnimationFrame(poll);
+  });
+}
 async function gpuShader(width, height, iterations, samples) {
   let context;
   try { context = createGpuContext(width, height, iterations); }
@@ -105,7 +120,7 @@ async function gpuShader(width, height, iterations, samples) {
   const { gl, timer } = context;
   gl.bindFramebuffer(gl.FRAMEBUFFER, context.framebuffer);
   gl.viewport(0, 0, width, height);
-  const gpuTimes = [], submitTimes = [];
+  const gpuTimes = [], submitTimes = [], completionTimes = [];
   let disjointSamples = 0;
   for (let index = 0; index < samples + 2; index++) {
     let query = null;
@@ -113,17 +128,23 @@ async function gpuShader(width, height, iterations, samples) {
     if (timer) { query = gl.createQuery(); gl.beginQuery(timer.TIME_ELAPSED_EXT, query); }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (timer) gl.endQuery(timer.TIME_ELAPSED_EXT);
+    const fence = timer ? null : gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
     const submittedAt = performance.now();
     if (index >= 2) submitTimes.push(submittedAt - started);
     if (query) {
       const elapsed = await waitForQuery(gl, timer, query);
       if (index >= 2) { if (elapsed === null) disjointSamples++; else gpuTimes.push(elapsed); }
+    } else if (fence) {
+      const elapsed = await waitForFence(gl, fence, started);
+      if (index >= 2 && elapsed !== null) completionTimes.push(elapsed);
     }
   }
   gl.deleteFramebuffer(context.framebuffer); gl.deleteTexture(context.texture); gl.deleteProgram(context.program); gl.deleteVertexArray(context.vao);
   const gpuMedianMs = percentile(gpuTimes, .5);
   return { available: true, reason: null, timerQuerySupported: !!timer, gpuMedianMs,
     submitMedianMs: percentile(submitTimes, .5), gpuSamples: gpuTimes.length,
+    completionMedianMs: percentile(completionTimes, .5), completionSamples: completionTimes.length,
     disjointSamples, gpuMegapixelsPerSecond: gpuMedianMs > 0 ? width * height / gpuMedianMs / 1000 : null };
 }
 export async function runComputeComparison({ width = 160, height = 160, iterations = 28, samples = 5 } = {}) {

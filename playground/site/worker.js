@@ -20,18 +20,26 @@ function processNext() {
       if (request.type === "benchmark-wasm") request.constructorMs = performance.now() - constructorStartedAt;
     }
     if (request.type === "benchmark-wasm") {
-      const samples = [];
-      for (let index = 0; index < request.iterations; index++) {
-        const sampleStartedAt = performance.now();
+      const warmupIterations = Math.max(0, Math.min(100, Number(request.warmupIterations) || 0));
+      const iterations = Math.max(1, Math.min(1000, Number(request.iterations) || 120));
+      for (let index = 0; index < warmupIterations; index++) {
         renderer.render_cartographic_chunk(BigInt(index * 64), BigInt((index % 3) * 64), 1, false, true);
+      }
+      const samples = [];
+      for (let index = 0; index < iterations; index++) {
+        const sampleStartedAt = performance.now();
+        const coordinate = warmupIterations + index;
+        renderer.render_cartographic_chunk(BigInt(coordinate * 64), BigInt((coordinate % 3) * 64), 1, false, true);
         samples.push(performance.now() - sampleStartedAt);
       }
       const elapsedMs = samples.reduce((sum, value) => sum + value, 0);
       const sorted = [...samples].sort((a, b) => a - b);
+      const percentile = (fraction) => sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * fraction) - 1)];
       self.postMessage({ type: "benchmark-result", id: request.id, iterations: samples.length,
-        constructorMs: request.constructorMs ?? 0, elapsedMs,
+        warmupIterations, constructorMs: request.constructorMs ?? 0, elapsedMs,
         averageMs: samples.length ? elapsedMs / samples.length : 0,
-        p95Ms: sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * .95) - 1)] : 0,
+        medianMs: percentile(.5), p95Ms: percentile(.95),
+        minMs: sorted[0] ?? null, maxMs: sorted[sorted.length - 1] ?? null,
         chunksPerSecond: elapsedMs > 0 ? samples.length * 1000 / elapsedMs : 0,
         samples, workerTotalMs: performance.now() - startedAt });
     } else if (request.type === "inspect") {
