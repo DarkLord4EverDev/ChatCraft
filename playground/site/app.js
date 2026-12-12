@@ -502,6 +502,104 @@ function benchmarkSnapshot() {
 function formatMetric(value) {
   return value === null || value === undefined ? "n/a" : value.toFixed(2) + " ms";
 }
+
+function runWasmBenchmark(iterations = 8) {
+  return new Promise((resolve) => {
+    const id = ++wasmBenchmarkId;
+    const timeout = window.setTimeout(() => {
+      wasmBenchmarkRequests.delete(id);
+      resolve({ error: "WASM worker benchmark timed out." });
+    }, 60000);
+    wasmBenchmarkRequests.set(id, (result) => { window.clearTimeout(timeout); resolve(result); });
+    worker.postMessage({ type: "benchmark-wasm", id, seed: "42424242", iterations });
+  });
+}
+async function runComputeLab() {
+  if (benchmark.running || !workerReady) {
+    if (!workerReady) $("benchmark-status").textContent = "World engine is still starting.";
+    return;
+  }
+  benchmark.running = true;
+  benchmark.cancelled = false;
+  $("benchmark-run").disabled = true;
+  $("benchmark-lab-run").disabled = true;
+  $("benchmark-stop").disabled = true;
+  $("benchmark-copy").disabled = true;
+  $("benchmark-state").textContent = "RUNNING";
+  $("benchmark-progress-bar").style.width = "0%";
+  $("benchmark-results").textContent = "CPU / GPU lab in progress…";
+  lockBenchmarkInputs(true);
+  const startedAt = new Date().toISOString();
+  const started = performance.now();
+  try {
+    $("benchmark-status").textContent = "Measuring Rust/WASM chunk generation in the worker…";
+    const wasm = await runWasmBenchmark(8);
+    if (wasm.error) throw new Error(wasm.error);
+    $("benchmark-progress-bar").style.width = "35%";
+    $("benchmark-status").textContent = "Running matched CPU and GPU shader workloads…";
+    const comparison = await runComputeComparison({ width: 160, height: 160, iterations: 28, samples: 5 });
+    const report = {
+      schemaVersion: 1, suite: "CPU vs GPU lab", startedAt,
+      durationMs: performance.now() - started,
+      environment: { userAgent: navigator.userAgent, viewport: canvas.width + "x" + canvas.height,
+        dpr: canvas.width / Math.max(1, canvas.getBoundingClientRect().width),
+        renderer: gpuRenderer.available ? "WebGL 2" : "Canvas 2D fallback", wasmInitMs },
+      wasm, comparison,
+    };
+    benchmark.report = renderComputeLabReport(report);
+    benchmark.jsonReport = JSON.stringify(report, null, 2);
+    $("benchmark-results").textContent = benchmark.report;
+    $("benchmark-progress-bar").style.width = "100%";
+    $("benchmark-state").textContent = "COMPLETE";
+    $("benchmark-status").textContent = "CPU / GPU lab completed. GPU timing availability is reported separately from command submission.";
+    $("benchmark-copy").disabled = false;
+  } catch (error) {
+    benchmark.failed = error.message || "CPU / GPU lab failed.";
+    $("benchmark-state").textContent = "FAILED";
+    $("benchmark-status").textContent = benchmark.failed;
+    $("benchmark-results").textContent = benchmark.failed;
+  } finally {
+    lockBenchmarkInputs(false);
+    benchmark.running = false;
+    $("benchmark-run").disabled = false;
+    $("benchmark-lab-run").disabled = false;
+    $("benchmark-stop").disabled = true;
+    updateStats();
+  }
+}
+function renderComputeLabReport(report) {
+  const wasm = report.wasm, cpu = report.comparison.cpu, gpu = report.comparison.gpu;
+  return [
+    "ChatCraft · CPU vs GPU Lab · schema v1",
+    "Started: " + report.startedAt,
+    "Device: " + report.environment.userAgent,
+    "Viewport: " + report.environment.viewport + " · DPR " + report.environment.dpr.toFixed(2),
+    "Map backend: " + report.environment.renderer,
+    "WASM module initialization: " + formatMetric(report.environment.wasmInitMs),
+    "",
+    "RUST / WASM WORKER",
+    "  Renderer construction: " + formatMetric(wasm.constructorMs),
+    "  Chunk renders: " + wasm.iterations + " · total " + formatMetric(wasm.elapsedMs),
+    "  Per chunk avg / p95: " + formatMetric(wasm.averageMs) + " / " + formatMetric(wasm.p95Ms),
+    "  Throughput: " + wasm.chunksPerSecond.toFixed(2) + " chunks/s · message round-trip " + formatMetric(wasm.roundTripMs),
+    "",
+    "MATCHED CPU JAVASCRIPT SHADER WORKLOAD",
+    "  Resolution: " + cpu.width + " × " + cpu.height + " · " + cpu.iterations + " iterations/pixel",
+    "  Median / p95: " + formatMetric(cpu.medianMs) + " / " + formatMetric(cpu.p95Ms),
+    "  Throughput: " + cpu.megapixelsPerSecond.toFixed(3) + " MPixel/s · checksum " + cpu.checksum,
+    "",
+    "GPU WEBGL2 SHADER WORKLOAD",
+    "  Median GPU time: " + formatMetric(gpu.gpuMedianMs),
+    "  Median CPU submission: " + formatMetric(gpu.submitMedianMs),
+    "  Throughput: " + (gpu.gpuMegapixelsPerSecond === null ? "n/a" : gpu.gpuMegapixelsPerSecond.toFixed(3) + " MPixel/s"),
+    "  Timer queries: " + (gpu.timerQuerySupported ? "supported" : "unavailable; GPU execution time not exposed"),
+    "  Disjoint samples discarded: " + gpu.disjointSamples,
+    "",
+    "GPU timing is hardware query time only when EXT_disjoint_timer_query_webgl2 is supported. CPU submission time is not GPU execution time. CPU and GPU shader work use the same formula and dimensions; WASM chunk rendering is a separate real-engine workload, not a direct CPU/GPU equivalent.",
+    "Copy report copies the machine-readable JSON report."
+  ].join("\n");
+}
+
 async function runBenchmarkScenario(name, action) {
   benchmark.scenario = name;
   $("benchmark-status").textContent = name + " · waiting for map to settle";
