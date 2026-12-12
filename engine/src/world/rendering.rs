@@ -5,8 +5,8 @@
 
 use super::coordinates::TileCoord;
 use super::generator::{
-    Biome, ClimateConfig, ClimateConfigError, ClimateGenerator, DrainageGrid,
-    TerrainGenerationError, TerrainGenerator, classify_biome,
+    Biome, ClimateConfig, ClimateConfigError, ClimateGenerator, HydrologyConfig, HydrologyGrid,
+    TerrainGenerationError, TerrainGenerator, WaterFeature, classify_biome,
 };
 use super::seed::WorldSeed;
 use std::cell::RefCell;
@@ -296,7 +296,7 @@ pub struct CartographicRenderDiagnostics {
 struct RiverRegion {
     origin: TileCoord,
     scale: u32,
-    mask: Rc<[bool]>,
+    mask: Rc<[WaterFeature]>,
 }
 
 /// Reusable renderer for bounded biome-map regions.
@@ -394,7 +394,7 @@ impl BiomeRenderer {
         &self,
         origin: TileCoord,
         scale: u32,
-    ) -> Result<Rc<[bool]>, MapRenderError> {
+    ) -> Result<Rc<[WaterFeature]>, MapRenderError> {
         {
             let mut cache = self.river_cache.borrow_mut();
             if let Some(index) = cache
@@ -413,9 +413,11 @@ impl BiomeRenderer {
         let count = HYDROLOGY_REGION_SAMPLES * HYDROLOGY_REGION_SAMPLES;
         let sampling_started = Instant::now();
         let mut elevations = Vec::new();
-        elevations
-            .try_reserve_exact(count)
-            .map_err(|_| MapRenderError::AllocationFailed)?;
+        let mut humidity = Vec::new();
+        let mut continentalness = Vec::new();
+        elevations.try_reserve_exact(count).map_err(|_| MapRenderError::AllocationFailed)?;
+        humidity.try_reserve_exact(count).map_err(|_| MapRenderError::AllocationFailed)?;
+        continentalness.try_reserve_exact(count).map_err(|_| MapRenderError::AllocationFailed)?;
         let step = i64::from(scale);
         for y in 0..HYDROLOGY_REGION_SAMPLES {
             let world_y = origin
@@ -437,28 +439,32 @@ impl BiomeRenderer {
                             .ok_or(MapRenderError::CoordinateOverflow)?,
                     )
                     .ok_or(MapRenderError::CoordinateOverflow)?;
-                elevations.push(
-                    self.terrain
-                        .sample_at(world_x as f64, world_y as f64)
-                        .elevation,
-                );
+                let terrain = self.terrain.sample_at(world_x as f64, world_y as f64);
+                let climate = self.climate.sample_at(world_x as f64, world_y as f64, terrain);
+                elevations.push(terrain.elevation);
+                humidity.push(climate.humidity);
+                continentalness.push(terrain.continentalness);
             }
         }
 
         self.last_render_diagnostics
             .borrow_mut()
             .hydrology_sampling_ms += sampling_started.elapsed().as_secs_f64() * 1000.0;
-        // A relative catchment threshold avoids the previous very low fixed
-        // cutoff, which marked large portions of the map as rivers.
-        let threshold = ((count / 512).max(48)) as u64;
+        // Runoff depends on climate water availability, while depressions and
+        // accumulated upstream flow distinguish rivers, lakes, wetlands and
+        // dry basins. The regional outlet contract remains explicit.
         let solve_started = Instant::now();
-        let mask = DrainageGrid::new(
+        let mask = HydrologyGrid::new(
             HYDROLOGY_REGION_SAMPLES,
             HYDROLOGY_REGION_SAMPLES,
             &elevations,
+            &humidity,
+            &continentalness,
+            HydrologyConfig::default(),
         )
         .map_err(|_| MapRenderError::InvalidDimensions)?
-        .river_mask(threshold);
+        .features()
+        .to_vec();
         {
             let mut diagnostics = self.last_render_diagnostics.borrow_mut();
             diagnostics.drainage_solve_ms += solve_started.elapsed().as_secs_f64() * 1000.0;
@@ -657,11 +663,14 @@ impl BiomeRenderer {
                     let local_y = usize::try_from((world_y - region_origin.y) / halo)
                         .map_err(|_| MapRenderError::CoordinateOverflow)?;
                     let river_index = local_y * HYDROLOGY_REGION_SAMPLES + local_x;
-                    if river_regions
-                        .get(&key)
-                        .is_some_and(|mask| mask[river_index])
-                    {
-                        color = blend_rgb(color, [78.0, 166.0, 190.0], 0.84);
+                    if let Some(features) = river_regions.get(&key) {
+                        color = match features[river_index] {
+                            WaterFeature::River => blend_rgb(color, [78.0, 166.0, 190.0], 0.84),
+                            WaterFeature::Lake => blend_rgb(color, [45.0, 132.0, 174.0], 0.78),
+                            WaterFeature::Wetland => blend_rgb(color, [68.0, 139.0, 124.0], 0.48),
+                            WaterFeature::DryBasin => blend_rgb(color, [191.0, 158.0, 104.0], 0.24),
+                            WaterFeature::None => color,
+                        };
                     }
                 }
                 if show_biome_edges
