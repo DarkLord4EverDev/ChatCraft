@@ -128,7 +128,10 @@ impl HydrologyGrid {
             return Err(HydrologyError::LengthMismatch { expected: count, actual: humidity.len() });
         }
         if continentalness.len() != count {
-            return Err(HydrologyError::LengthMismatch { expected: count, actual: continentalness.len() });
+            return Err(HydrologyError::LengthMismatch {
+                expected: count,
+                actual: continentalness.len(),
+            });
         }
         if !config.minimum_river_runoff.is_finite()
             || config.minimum_river_runoff <= 0.0
@@ -239,8 +242,12 @@ mod tests {
         ];
         let humidity = [0.9; 25];
         let land = [0.5; 25];
-        let first = HydrologyGrid::new(5, 5, &elevations, &humidity, &land, HydrologyConfig::default()).unwrap();
-        let second = HydrologyGrid::new(5, 5, &elevations, &humidity, &land, HydrologyConfig::default()).unwrap();
+        let config = HydrologyConfig {
+            minimum_river_runoff: 1.0,
+            ..HydrologyConfig::default()
+        };
+        let first = HydrologyGrid::new(5, 5, &elevations, &humidity, &land, config).unwrap();
+        let second = HydrologyGrid::new(5, 5, &elevations, &humidity, &land, config).unwrap();
         assert_eq!(first, second);
         assert!(first.features().contains(&WaterFeature::River));
         assert!(first.accumulated_runoff().iter().any(|flow| *flow > 18.0));
@@ -250,8 +257,14 @@ mod tests {
     fn dry_and_wet_climates_produce_different_runoff() {
         let elevations = [1.0; 9];
         let land = [0.5; 9];
-        let dry = HydrologyGrid::new(3, 3, &elevations, &[0.0; 9], &land, HydrologyConfig::default()).unwrap();
-        let wet = HydrologyGrid::new(3, 3, &elevations, &[1.0; 9], &land, HydrologyConfig::default()).unwrap();
+        let dry = HydrologyGrid::new(
+            3, 3, &elevations, &[0.0; 9], &land, HydrologyConfig::default(),
+        )
+        .unwrap();
+        let wet = HydrologyGrid::new(
+            3, 3, &elevations, &[1.0; 9], &land, HydrologyConfig::default(),
+        )
+        .unwrap();
         assert!(wet.accumulated_runoff()[4] > dry.accumulated_runoff()[4]);
     }
 
@@ -260,7 +273,10 @@ mod tests {
         let elevations = [0.0; 9];
         let humidity = [1.0; 9];
         let ocean = [-0.8; 9];
-        let grid = HydrologyGrid::new(3, 3, &elevations, &humidity, &ocean, HydrologyConfig::default()).unwrap();
+        let grid = HydrologyGrid::new(
+            3, 3, &elevations, &humidity, &ocean, HydrologyConfig::default(),
+        )
+        .unwrap();
         assert!(grid.features().iter().all(|feature| *feature == WaterFeature::None));
         assert!(grid.runoff().iter().all(|runoff| *runoff == 0.0));
     }
@@ -275,8 +291,14 @@ mod tests {
         }
         elevations[4 * 9 + 4] = 0.0;
         let land = [0.5; 81];
-        let wet = HydrologyGrid::new(9, 9, &elevations, &[0.9; 81], &land, HydrologyConfig::default()).unwrap();
-        let dry = HydrologyGrid::new(9, 9, &elevations, &[0.1; 81], &land, HydrologyConfig::default()).unwrap();
+        let wet = HydrologyGrid::new(
+            9, 9, &elevations, &[0.9; 81], &land, HydrologyConfig::default(),
+        )
+        .unwrap();
+        let dry = HydrologyGrid::new(
+            9, 9, &elevations, &[0.1; 81], &land, HydrologyConfig::default(),
+        )
+        .unwrap();
         assert!(wet.features().contains(&WaterFeature::Lake));
         assert!(dry.features().contains(&WaterFeature::DryBasin));
     }
@@ -286,13 +308,26 @@ mod tests {
         let elevations = [1.0; 25];
         let humidity = [0.9; 25];
         let land = [0.5; 25];
-        let grid = HydrologyGrid::new(5, 5, &elevations, &humidity, &land, HydrologyConfig::default()).unwrap();
+        let config = HydrologyConfig {
+            minimum_river_runoff: 100.0,
+            minimum_wetland_runoff: 0.5,
+            ..HydrologyConfig::default()
+        };
+        let grid = HydrologyGrid::new(5, 5, &elevations, &humidity, &land, config).unwrap();
         assert!(grid.features().contains(&WaterFeature::Wetland));
     }
 
     #[test]
     fn rejects_non_finite_climate_inputs() {
-        let error = HydrologyGrid::new(1, 1, &[0.0], &[f64::NAN], &[0.5], HydrologyConfig::default()).unwrap_err();
+        let error = HydrologyGrid::new(
+            1,
+            1,
+            &[0.0],
+            &[f64::NAN],
+            &[0.5],
+            HydrologyConfig::default(),
+        )
+        .unwrap_err();
         assert_eq!(error, HydrologyError::NonFiniteInput { index: 0 });
     }
 }
