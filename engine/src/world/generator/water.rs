@@ -77,7 +77,10 @@ impl fmt::Display for HydrologyError {
         match self {
             Self::InvalidConfiguration => formatter.write_str("invalid hydrology thresholds"),
             Self::LengthMismatch { expected, actual } => {
-                write!(formatter, "expected {expected} climate samples, received {actual}")
+                write!(
+                    formatter,
+                    "expected {expected} climate samples, received {actual}"
+                )
             }
             Self::NonFiniteInput { index } => {
                 write!(formatter, "hydrology input at index {index} is not finite")
@@ -126,9 +129,14 @@ impl HydrologyGrid {
         continentalness: &[f64],
         config: HydrologyConfig,
     ) -> Result<Self, HydrologyError> {
-        let count = width.checked_mul(height).ok_or(HydrologyError::InvalidConfiguration)?;
+        let count = width
+            .checked_mul(height)
+            .ok_or(HydrologyError::InvalidConfiguration)?;
         if humidity.len() != count {
-            return Err(HydrologyError::LengthMismatch { expected: count, actual: humidity.len() });
+            return Err(HydrologyError::LengthMismatch {
+                expected: count,
+                actual: humidity.len(),
+            });
         }
         if continentalness.len() != count {
             return Err(HydrologyError::LengthMismatch {
@@ -219,23 +227,39 @@ impl HydrologyGrid {
             };
         }
 
-        Ok(Self { width, height, runoff, accumulated_runoff, features })
+        Ok(Self {
+            width,
+            height,
+            runoff,
+            accumulated_runoff,
+            features,
+        })
     }
 
     #[must_use]
-    pub const fn width(&self) -> usize { self.width }
+    pub const fn width(&self) -> usize {
+        self.width
+    }
 
     #[must_use]
-    pub const fn height(&self) -> usize { self.height }
+    pub const fn height(&self) -> usize {
+        self.height
+    }
 
     #[must_use]
-    pub fn runoff(&self) -> &[f64] { &self.runoff }
+    pub fn runoff(&self) -> &[f64] {
+        &self.runoff
+    }
 
     #[must_use]
-    pub fn accumulated_runoff(&self) -> &[f64] { &self.accumulated_runoff }
+    pub fn accumulated_runoff(&self) -> &[f64] {
+        &self.accumulated_runoff
+    }
 
     #[must_use]
-    pub fn features(&self) -> &[WaterFeature] { &self.features }
+    pub fn features(&self) -> &[WaterFeature] {
+        &self.features
+    }
 
     #[must_use]
     pub fn feature(&self, index: usize) -> Option<WaterFeature> {
@@ -270,11 +294,21 @@ mod tests {
         let elevations = [1.0; 9];
         let land = [0.5; 9];
         let dry = HydrologyGrid::new(
-            3, 3, &elevations, &[0.0; 9], &land, HydrologyConfig::default(),
+            3,
+            3,
+            &elevations,
+            &[0.0; 9],
+            &land,
+            HydrologyConfig::default(),
         )
         .unwrap();
         let wet = HydrologyGrid::new(
-            3, 3, &elevations, &[1.0; 9], &land, HydrologyConfig::default(),
+            3,
+            3,
+            &elevations,
+            &[1.0; 9],
+            &land,
+            HydrologyConfig::default(),
         )
         .unwrap();
         assert!(wet.accumulated_runoff()[4] > dry.accumulated_runoff()[4]);
@@ -286,10 +320,19 @@ mod tests {
         let humidity = [1.0; 9];
         let ocean = [-0.8; 9];
         let grid = HydrologyGrid::new(
-            3, 3, &elevations, &humidity, &ocean, HydrologyConfig::default(),
+            3,
+            3,
+            &elevations,
+            &humidity,
+            &ocean,
+            HydrologyConfig::default(),
         )
         .unwrap();
-        assert!(grid.features().iter().all(|feature| *feature == WaterFeature::None));
+        assert!(
+            grid.features()
+                .iter()
+                .all(|feature| *feature == WaterFeature::None)
+        );
         assert!(grid.runoff().iter().all(|runoff| *runoff == 0.0));
     }
 
@@ -304,11 +347,21 @@ mod tests {
         elevations[4 * 9 + 4] = 0.0;
         let land = [0.5; 81];
         let wet = HydrologyGrid::new(
-            9, 9, &elevations, &[0.9; 81], &land, HydrologyConfig::default(),
+            9,
+            9,
+            &elevations,
+            &[0.9; 81],
+            &land,
+            HydrologyConfig::default(),
         )
         .unwrap();
         let dry = HydrologyGrid::new(
-            9, 9, &elevations, &[0.1; 81], &land, HydrologyConfig::default(),
+            9,
+            9,
+            &elevations,
+            &[0.1; 81],
+            &land,
+            HydrologyConfig::default(),
         )
         .unwrap();
         assert!(wet.features().contains(&WaterFeature::Lake));
