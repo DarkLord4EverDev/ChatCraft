@@ -23,7 +23,7 @@ function processNext() {
       const samples = [];
       for (let index = 0; index < request.iterations; index++) {
         const sampleStartedAt = performance.now();
-        renderer.render_cartographic_chunk(index * 64, (index % 3) * 64, 1, false, true);
+        renderer.render_cartographic_chunk(BigInt(index * 64), BigInt((index % 3) * 64), 1, false, true);
         samples.push(performance.now() - sampleStartedAt);
       }
       const elapsedMs = samples.reduce((sum, value) => sum + value, 0);
