@@ -41,7 +41,7 @@ let statsLastUpdate = 0;
 let statsWindowStart = 0;
 let statsWindowFrames = 0;
 let displayFps = 0;
-const benchmark = { running: false, cancelled: false, report: "", scenario: "" };
+const benchmark = { running: false, cancelled: false, report: "", scenario: "", generationSamples: [], latencySamples: [] };
 let benchmarkLockedControls = [];
 
 function validSeed() {
@@ -273,13 +273,16 @@ function handleWorker({ data }) {
   if (pending.get(data.key) === data.id) pending.delete(data.key);
   const startedAt = requestStarted.get(data.id);
   if (startedAt !== undefined && (data.type === "chunk" || data.type === "chunk-error")) {
-    chunkLatencySamples.push(performance.now() - startedAt);
+    const latency = performance.now() - startedAt;
+    chunkLatencySamples.push(latency);
+    if (benchmark.running) benchmark.latencySamples.push(latency);
     if (chunkLatencySamples.length > 30) chunkLatencySamples.shift();
     requestStarted.delete(data.id);
   }
   if (data.type === "chunk") {
     if (Number.isFinite(data.elapsedMs)) {
       chunkGenerationSamples.push(data.elapsedMs);
+      if (benchmark.running) benchmark.generationSamples.push(data.elapsedMs);
       if (chunkGenerationSamples.length > 30) chunkGenerationSamples.shift();
     }
     const current = new URLSearchParams(location.search).get("seed") || $("seed").value;
@@ -331,7 +334,7 @@ function updateStats() {
   const dpr = canvas.width / Math.max(1, canvas.getBoundingClientRect().width);
   setStat("stat-renderer", gpuInfo.available ? "WebGL 2 · textured tiles" : "Canvas 2D fallback");
   setStat("stat-gpu", gpuInfo.renderer || "Not exposed by browser");
-  setStat("stat-fps", displayFps ? displayFps + " FPS (display)" : "Sampling…");
+  setStat("stat-fps", displayFps ? displayFps + " FPS (requestAnimationFrame)" : "Sampling…");
   setStat("stat-frame-time", lastMapDrawMs ? lastMapDrawMs.toFixed(2) + " ms" : "No redraw yet");
   setStat("stat-draw-calls", gpuInfo.frameDrawCalls);
   setStat("stat-redraws", mapRedraws);
@@ -387,7 +390,8 @@ async function copyStats() {
   updateStats();
   const rows = [...$("stats-panel").querySelectorAll("dl dt")].map((label) =>
     label.textContent + ": " + (label.nextElementSibling?.textContent || "—"));
-  const text = ["ChatCraft · Stats for nerds", ...rows].join("\n");
+  const text = ["ChatCraft · Stats for nerds", ...rows,
+    ...(benchmark.report ? ["", benchmark.report] : [])].join("\n");
   const button = $("stats-copy");
   try {
     await navigator.clipboard.writeText(text);
@@ -465,7 +469,7 @@ function average(values) {
 function benchmarkSnapshot() {
   const gpu = gpuRenderer.getInfo();
   return { generated: chunksGenerated, uploads: gpu.textureUploads, redraws: mapRedraws,
-    generation: [...chunkGenerationSamples], latency: [...chunkLatencySamples] };
+    generation: [...benchmark.generationSamples], latency: [...benchmark.latencySamples] };
 }
 function formatMetric(value) {
   return value === null || value === undefined ? "n/a" : value.toFixed(2) + " ms";
@@ -555,8 +559,8 @@ async function runBenchmark() {
     worker.postMessage({ type: "cancel-pending", seed: fixedSeed });
     updateUrl();
     markDirty();
-    const initial = await waitForVisibleChunks();
-    if (!initial.ready) throw new Error(initial.timedOut ? "Initial generation timed out." : "Benchmark stopped.");
+    benchmark.generationSamples = [];
+    benchmark.latencySamples = [];
     scenarios.push(await runBenchmarkScenario("Default generation", null));
     $("benchmark-progress-bar").style.width = "25%";
     if (!benchmark.cancelled) {
