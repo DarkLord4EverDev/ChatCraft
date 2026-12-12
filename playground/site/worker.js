@@ -58,7 +58,6 @@ function processNext() {
       const requestedIterations = Math.max(1, Math.min(1000, Number(request.iterations) || 120));
       const coordinates = benchmarkCoordinates();
       const repetitions = Math.ceil(requestedIterations / coordinates.length);
-      const measuredCount = coordinates.length * repetitions;
 
       // Warm up at separate coordinates so measured coordinates begin from a
       // consistent state. Warm-up timings are deliberately not included.
