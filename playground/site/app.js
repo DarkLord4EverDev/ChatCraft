@@ -356,7 +356,8 @@ function toggleStats() {
   const panel = $("stats-panel");
   panel.hidden = !panel.hidden;
   $("stats-toggle").setAttribute("aria-expanded", String(!panel.hidden));
-  $("stats-toggle").textContent = panel.hidden ? "Stats for nerds" : "Hide stats";
+  $("stats-toggle").setAttribute("aria-label", panel.hidden ? "Show performance statistics" : "Hide performance statistics");
+  $("stats-toggle").setAttribute("aria-pressed", String(!panel.hidden));
   if (!panel.hidden) {
     statsWindowStart = 0;
     statsWindowFrames = 0;
@@ -367,6 +368,29 @@ function toggleStats() {
     cancelAnimationFrame(statsRaf);
     statsRaf = 0;
   }
+}
+async function copyStats() {
+  updateStats();
+  const rows = [...$("stats-panel").querySelectorAll("dl dt")].map((label) =>
+    label.textContent + ": " + (label.nextElementSibling?.textContent || "—"));
+  const text = ["ChatCraft · Stats for nerds", ...rows].join("\n");
+  const button = $("stats-copy");
+  try {
+    await navigator.clipboard.writeText(text);
+    button.textContent = "Copied";
+  } catch {
+    const fallback = document.createElement("textarea");
+    fallback.value = text;
+    fallback.setAttribute("readonly", "");
+    fallback.style.position = "fixed";
+    fallback.style.opacity = "0";
+    document.body.append(fallback);
+    fallback.select();
+    const copied = document.execCommand("copy");
+    fallback.remove();
+    button.textContent = copied ? "Copied" : "Copy failed";
+  }
+  window.setTimeout(() => { button.textContent = "Copy"; }, 1400);
 }
 
 function inspectWorldAt(x, y) {
@@ -487,6 +511,13 @@ function loadUrl() {
   $("goto-x").value = Math.round(centerX); $("goto-y").value = Math.round(centerY);
 }
 $("stats-toggle").addEventListener("click", toggleStats);
+$("stats-copy").addEventListener("click", copyStats);
+// Keep overlay controls from turning their pointer gestures into map gestures.
+for (const id of ["stats-toggle", "stats-copy"]) {
+  for (const type of ["pointerdown", "pointerup", "click"]) {
+    $(id).addEventListener(type, (event) => event.stopPropagation());
+  }
+}
 $("go-to").addEventListener("click", () => {
   const x = Number($("goto-x").value), y = Number($("goto-y").value);
   if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) { $("map-error").textContent = "Coordinates must be safe whole numbers."; $("map-error").hidden = false; return; }
