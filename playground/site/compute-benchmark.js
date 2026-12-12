@@ -104,7 +104,7 @@ function waitForFence(gl, sync, startedAt) {
       if (status === gl.ALREADY_SIGNALED || status === gl.CONDITION_SATISFIED) {
         gl.deleteSync(sync);
         resolve(performance.now() - startedAt);
-      } else if (status === gl.WAIT_FAILED || performance.now() - started > 10000) {
+      } else if (status === gl.WAIT_FAILED || performance.now() - startedAt > 10000) {
         gl.deleteSync(sync);
         resolve(null);
       } else requestAnimationFrame(poll);
