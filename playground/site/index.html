@@ -33,7 +33,7 @@
         <div class="panel-note">More layers will appear as gameplay systems expose their world data.</div>
       </aside>
       <section class="map-column">
-        <div class="map-heading"><div><span class="eyebrow">PROCEDURAL WORLD</span><h1>World explorer</h1></div><div class="map-tools"><button id="zoom-out" aria-label="Zoom out">−</button><span id="zoom-label">1×</span><button id="zoom-in" aria-label="Zoom in">+</button><button id="recenter" title="Recenter" aria-label="Recenter map">◎</button></div></div>
+        <div class="map-heading"><div><span class="eyebrow">PROCEDURAL WORLD</span><h1>World explorer</h1></div><div class="map-tools"><button id="zoom-out" aria-label="Zoom out by 1.5 times" title="Zoom out · ÷1.5">−</button><span id="zoom-label" aria-live="polite" title="Zoom range and step size">1×</span><button id="zoom-in" aria-label="Zoom in by 1.5 times" title="Zoom in · ×1.5">+</button><button id="recenter" title="Recenter" aria-label="Recenter map">◎</button></div></div>
         <div id="map-viewport" class="map-viewport" tabindex="0" role="region" aria-label="Interactive world map" aria-describedby="map-help">
           <canvas id="world-map-gpu" aria-hidden="true"></canvas>
           <canvas id="world-map" aria-hidden="true"></canvas>
@@ -72,9 +72,9 @@
           </section>
           <section id="benchmark-panel" class="stats-panel benchmark-panel" aria-label="Interactive benchmark" hidden>
             <header><strong>Benchmark</strong><div><span id="benchmark-state">READY</span></div></header>
-            <p class="benchmark-intro">Replays a fixed navigation sequence through the normal map input pipeline. The live map and Stats viewer remain active.</p>
+            <p class="benchmark-intro">Runs a deeper workload suite: cold and warm cache, zoom/LOD sweeps, pan traversal, rapid input, cache churn and layer invalidation. The live map and Stats viewer remain active.</p>
             <div class="benchmark-progress" aria-hidden="true"><span id="benchmark-progress-bar"></span></div>
-            <p id="benchmark-status" class="benchmark-status" role="status" aria-live="polite">Ready to run the standard suite.</p>
+            <p id="benchmark-status" class="benchmark-status" role="status" aria-live="polite">Ready to run the deep workload suite.</p>
             <pre id="benchmark-results" class="benchmark-results">No benchmark results yet.</pre>
             <footer><button id="benchmark-run" class="stats-copy-button" type="button">Run suite</button><button id="benchmark-stop" class="stats-copy-button" type="button" disabled>Stop</button><button id="benchmark-copy" class="stats-copy-button" type="button" disabled>Copy report</button></footer>
           </section>

@@ -44,7 +44,7 @@ let statsLastUpdate = 0;
 let statsWindowStart = 0;
 let statsWindowFrames = 0;
 let displayFps = 0;
-const benchmark = { running: false, cancelled: false, failed: "", report: "", scenario: "", generationSamples: [], latencySamples: [] };
+const benchmark = { running: false, cancelled: false, failed: "", report: "", scenario: "", generationSamples: [], latencySamples: [], maxPending: 0, maxQueue: 0 };
 let benchmarkLockedControls = [];
 
 function validSeed() {
@@ -108,6 +108,7 @@ function enqueueVisible() {
     queue.push({ ...item, id: ++requestId });
   }
   queue.sort((a, b) => a.distance - b.distance);
+  if (benchmark.running) benchmark.maxQueue = Math.max(benchmark.maxQueue, queue.length);
   dispatch();
   $("chunk-count").textContent = visible.length + " chunks in view";
   $("render-readout").textContent = cache.size + " chunks cached";
@@ -117,6 +118,7 @@ function dispatch() {
   while (workerReady && pending.size < 2 && queue.length) {
     const item = queue.shift();
     pending.set(item.key, item.id);
+    if (benchmark.running) benchmark.maxPending = Math.max(benchmark.maxPending, pending.size);
     requestStarted.set(item.id, performance.now());
     worker.postMessage({ type: "chunk", id: item.id, key: item.key, seed, x: item.x, y: item.y, scale: item.scale, contours: item.contours, rivers: riversEnabled });
   }
@@ -125,6 +127,10 @@ function dispatch() {
 function markDirty() {
   dirty = true;
   if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); enqueueVisible(); });
+}
+function formatZoom(value) {
+  if (value >= 1) return Number(value.toFixed(2)).toString() + "×";
+  return Number(value.toPrecision(3)).toString() + "×";
 }
 function draw() {
   if (!dirty) return;
@@ -185,7 +191,8 @@ function draw() {
   const center = worldAt(cursor.x, cursor.y);
   $("cursor-readout").textContent = "X " + Math.floor(center.x) + " · Y " + Math.floor(center.y);
   $("center-readout").textContent = "Center: " + Math.round(centerX) + ", " + Math.round(centerY);
-  $("zoom-label").textContent = zoom.toFixed(zoom % 1 ? 1 : 0) + "×";
+  $("zoom-label").textContent = formatZoom(zoom);
+  $("zoom-label").title = "Range " + formatZoom(minimumZoom()) + "–8× · +/− changes zoom by 1.5× per tap";
   lastMapDrawMs = performance.now() - drawStartedAt;
   mapRedraws++;
 }
@@ -478,7 +485,8 @@ function benchmarkSnapshot() {
   const gpu = gpuRenderer.getInfo();
   return { generated: chunksGenerated, uploads: gpu.textureUploads, redraws: mapRedraws,
     generation: [...benchmark.generationSamples], latency: [...benchmark.latencySamples],
-    uploadMs: gpu.totalUploadMs || 0, bitmapMs: totalBitmapMs, bitmapCreates };
+    uploadMs: gpu.totalUploadMs || 0, bitmapMs: totalBitmapMs, bitmapCreates,
+    cacheEntries: cache.size, pending: pending.size, queued: queue.length };
 }
 function formatMetric(value) {
   return value === null || value === undefined ? "n/a" : value.toFixed(2) + " ms";
@@ -486,6 +494,7 @@ function formatMetric(value) {
 async function runBenchmarkScenario(name, action) {
   benchmark.scenario = name;
   $("benchmark-status").textContent = name + " · waiting for map to settle";
+  benchmark.maxPending = 0; benchmark.maxQueue = 0;
   const before = benchmarkSnapshot();
   const started = performance.now();
   if (action) await action();
@@ -509,14 +518,17 @@ async function runBenchmarkScenario(name, action) {
     bitmapAvgMs: after.bitmapCreates > before.bitmapCreates
       ? (after.bitmapMs - before.bitmapMs) / (after.bitmapCreates - before.bitmapCreates) : null,
     redraws: after.redraws - before.redraws,
-    visibleChunks: settled.visible, completed: settled.ready, timedOut: !!settled.timedOut,
+    cacheStart: before.cacheEntries, cacheEnd: after.cacheEntries,
+    peakPending: benchmark.maxPending, peakQueued: benchmark.maxQueue,
+    workerSamples: generationSamples.length, visibleChunks: settled.visible,
+    completed: settled.ready, timedOut: !!settled.timedOut,
   };
   return result;
 }
 function renderBenchmarkResults(report) {
   const lines = [
     "ChatCraft · Interactive benchmark",
-    "Suite: 1 · Seed: 42424242 · Input path: shared map controls",
+    "Suite: Deep · Seed: 42424242 · Input path: shared map controls + layer controls",
     "User agent: " + navigator.userAgent,
     "Viewport: " + canvas.width + " × " + canvas.height + " · DPR " + (canvas.width / Math.max(1, canvas.getBoundingClientRect().width)).toFixed(2),
     "Renderer: " + (gpuRenderer.available ? "WebGL 2" : "Canvas 2D fallback"),
@@ -532,14 +544,18 @@ function renderBenchmarkResults(report) {
       "  Bitmap creation: " + item.bitmapCreates + " · avg " + formatMetric(item.bitmapAvgMs),
       "  Texture uploads: " + item.textureUploads + " · upload time " + formatMetric(item.textureUploadMs),
       "  Map redraws: " + item.redraws + " · Visible chunks: " + item.visibleChunks,
+      "  Cache entries: " + item.cacheStart + " → " + item.cacheEnd + " · Peak worker slots / queued: " + item.peakPending + " / " + item.peakQueued,
+      "  Worker samples: " + item.workerSamples + " · Completed: " + item.completed,
     ]),
     "",
-    "Note: actions use the same normalized input handlers as map controls; timings include normal worker, bitmap, cache and renderer work.",
+    "Zoom: +/− buttons change scale by 1.5× per tap; zoom range is viewport-dependent (minimum shown on the map) to 8×. " +
+      "Workloads cover cold/warm cache, zoom and LOD transitions, pan traversal, burst input, cache churn, layer invalidation and return navigation. " +
+      "Timings include normal worker, bitmap, cache and renderer work.",
   ];
   return lines.join("\n");
 }
 async function runBenchmark() {
-  if ( (benchmark.running) || !workerReady) {
+  if (benchmark.running || !workerReady) {
     if (!workerReady) $("benchmark-status").textContent = "World engine is still starting.";
     return;
   }
@@ -555,19 +571,32 @@ async function runBenchmark() {
   benchmark.running = true;
   benchmark.cancelled = false;
   benchmark.failed = "";
+  benchmark.generationSamples = [];
+  benchmark.latencySamples = [];
   $("benchmark-run").disabled = true;
   $("benchmark-stop").disabled = false;
   $("benchmark-copy").disabled = true;
   $("benchmark-state").textContent = "RUNNING";
   $("benchmark-progress-bar").style.width = "0%";
-  $("benchmark-results").textContent = "Benchmark in progress…";
+  $("benchmark-results").textContent = "Deep benchmark in progress…";
   lockBenchmarkInputs(true);
   const startedAt = new Date().toISOString();
   const started = performance.now();
   const scenarios = [];
   const fixedSeed = "42424242";
+  const settle = async (action) => {
+    if (benchmark.cancelled) return false;
+    applyMapInput(action);
+    const result = await waitForVisibleChunks();
+    if (result.timedOut) throw new Error("A navigation step timed out while waiting for visible chunks.");
+    return result.ready;
+  };
+  const panDistance = (factor = 1) => ({
+    dx: canvas.width / zoom * factor,
+    dy: canvas.height / zoom * factor,
+  });
   try {
-    $("benchmark-status").textContent = "Preparing clean benchmark world…";
+    $("benchmark-status").textContent = "Preparing clean world and renderer cache…";
     $("seed").value = fixedSeed;
     seed = fixedSeed;
     centerX = 0; centerY = 0; zoom = 1;
@@ -575,42 +604,81 @@ async function runBenchmark() {
     worker.postMessage({ type: "cancel-pending", seed: fixedSeed });
     updateUrl();
     markDirty();
-    benchmark.generationSamples = [];
-    benchmark.latencySamples = [];
-    scenarios.push(await runBenchmarkScenario("Default generation", null));
-    $("benchmark-progress-bar").style.width = "20%";
-    if (!benchmark.cancelled && !benchmark.failed) {
-      scenarios.push(await runBenchmarkScenario("Zoom in", async () => {
-        applyMapInput({ type: "zoom", factor: 2 });
-      }));
-      $("benchmark-progress-bar").style.width = "50%";
-    }
-    if (!benchmark.cancelled && !benchmark.failed) {
-      scenarios.push(await runBenchmarkScenario("Zoom out", async () => {
-        applyMapInput({ type: "zoom", factor: .5 });
-      }));
-      $("benchmark-progress-bar").style.width = "75%";
-    }
-    if (!benchmark.cancelled && !benchmark.failed) {
-      scenarios.push(await runBenchmarkScenario("Pan around", async () => {
-        const dx = canvas.width / zoom * .32, dy = canvas.height / zoom * .22;
-        applyMapInput({ type: "pan-by", dx, dy });
-        const first = await waitForVisibleChunks();
-        if (!first.ready || benchmark.cancelled) return;
-        applyMapInput({ type: "pan-by", dx: -dx * 1.7, dy: -dy * 1.4 });
-      }));
-      $("benchmark-progress-bar").style.width = "100%";
-    }
-    if (!benchmark.cancelled && !benchmark.failed) {
-      scenarios.push(await runBenchmarkScenario("Combined navigation", async () => {
-        applyMapInput({ type: "zoom", factor: 1.5 });
-        const first = await waitForVisibleChunks();
-        if (!first.ready || benchmark.cancelled) return;
-        applyMapInput({ type: "pan-by", dx: canvas.width / zoom * .2, dy: -canvas.height / zoom * .18 });
-        const second = await waitForVisibleChunks();
-        if (!second.ready || benchmark.cancelled) return;
-        applyMapInput({ type: "zoom", factor: 1 / 1.5 });
-      }));
+    const suite = [
+      ["Cold generation · 1×", null],
+      ["Warm redraw · cached 1× view", async () => {
+        markDirty();
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      }],
+      ["Zoom ladder · 1× → 8×", async () => {
+        for (let step = 0; step < 6 && !benchmark.cancelled; step++) {
+          const ready = await settle({ type: "zoom", factor: 1.5 });
+          if (!ready) break;
+        }
+      }],
+      ["Zoom-out / LOD sweep · 8× → minimum", async () => {
+        let steps = 0;
+        while (zoom > minimumZoom() * 1.001 && steps < 16 && !benchmark.cancelled) {
+          const ready = await settle({ type: "zoom", factor: 0.5 });
+          if (!ready) break;
+          steps++;
+        }
+      }],
+      ["Pan traversal · 3×3 neighborhood", async () => {
+        const offsets = [
+          [1.1, 0], [0, 1.1], [-1.1, 0], [-1.1, 0],
+          [0, -1.1], [1.1, 0], [0, -1.1], [1.1, 1.1],
+        ];
+        for (const [x, y] of offsets) {
+          if (benchmark.cancelled) break;
+          const ready = await settle({ type: "pan-by", dx: canvas.width / zoom * x, dy: canvas.height / zoom * y });
+          if (!ready) break;
+        }
+      }],
+      ["Rapid input burst · pan and zoom", async () => {
+        for (let step = 0; step < 12 && !benchmark.cancelled; step++) {
+          if (step % 3 === 0) applyMapInput({ type: "zoom", factor: step % 2 ? 1.5 : 1 / 1.5 });
+          else {
+            const distance = panDistance(0.18);
+            applyMapInput({ type: "pan-by", dx: step % 2 ? distance.dx : -distance.dx, dy: step % 4 < 2 ? distance.dy : -distance.dy });
+          }
+        }
+      }],
+      ["Cache churn · distant world jumps", async () => {
+        const jumps = [[4, 0], [0, 4], [-4, 0], [0, -4], [3, 3], [-3, -3]];
+        for (const [x, y] of jumps) {
+          if (benchmark.cancelled) break;
+          const ready = await settle({ type: "pan-by", dx: canvas.width / zoom * x, dy: canvas.height / zoom * y });
+          if (!ready) break;
+        }
+      }],
+      ["Layer invalidation · contours and rivers", async () => {
+        if (benchmark.cancelled) return;
+        const contours = $("layer-biome-contours");
+        contours.checked = !contours.checked;
+        contours.dispatchEvent(new Event("change"));
+        if (!(await waitForVisibleChunks()).ready || benchmark.cancelled) return;
+        contours.checked = !contours.checked;
+        contours.dispatchEvent(new Event("change"));
+        if (!(await waitForVisibleChunks()).ready || benchmark.cancelled) return;
+        const rivers = $("layer-rivers");
+        rivers.checked = !rivers.checked;
+        rivers.dispatchEvent(new Event("change"));
+        if (!(await waitForVisibleChunks()).ready || benchmark.cancelled) return;
+        rivers.checked = !rivers.checked;
+        rivers.dispatchEvent(new Event("change"));
+      }],
+      ["Return navigation · origin and 1×", async () => {
+        if (!(await settle({ type: "view", zoom: 1, centerX: 0, centerY: 0 }))) return;
+        await settle({ type: "zoom", factor: 1.5 });
+        await settle({ type: "zoom", factor: 1 / 1.5 });
+      }],
+    ];
+    for (let index = 0; index < suite.length && !benchmark.cancelled && !benchmark.failed; index++) {
+      const [name, action] = suite[index];
+      scenarios.push(await runBenchmarkScenario(name, action));
+      $("benchmark-progress-bar").style.width = ((index + 1) / suite.length * 100).toFixed(0) + "%";
+      $("benchmark-status").textContent = (index + 1) + " / " + suite.length + " workloads complete";
     }
   } catch (error) {
     benchmark.failed = error.message || "Benchmark failed.";
@@ -626,8 +694,7 @@ async function runBenchmark() {
     $("benchmark-status").textContent = benchmark.failed
       ? benchmark.failed + " Original map view restored."
       : benchmark.cancelled ? "Stopped. The original map view has been restored."
-      : "Finished. The original map view has been restored.";
-    // Restore the original world and controls; benchmark cache contents are discarded.
+      : "Deep suite finished. The original map view has been restored.";
     $("seed").value = original.seed;
     seed = original.seed;
     riversEnabled = original.riversEnabled;
