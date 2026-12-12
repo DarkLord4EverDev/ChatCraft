@@ -115,9 +115,9 @@ pub struct HydrologyGrid {
 impl HydrologyGrid {
     /// Builds a hydrology field from terrain, humidity and continentalness.
     ///
-    /// The drainage primitive currently treats the supplied window perimeter
-    /// as an outlet. Callers should therefore use stable, world-aligned
-    /// windows; this result is regional context, not a global river basin.
+    /// Ocean samples are explicit outlets. If a region contains no ocean,
+    /// its lowest cell becomes a terminal inland sink. This remains regional
+    /// context rather than a globally connected river basin.
     pub fn new(
         width: usize,
         height: usize,
