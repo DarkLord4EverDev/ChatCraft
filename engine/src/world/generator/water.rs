@@ -32,7 +32,7 @@ pub enum WaterFeature {
 pub struct HydrologyConfig {
     /// Minimum accumulated runoff for a river channel.
     pub minimum_river_runoff: f64,
-    /// Minimum humidity proxy for an inland sink to retain a lake.
+    /// Minimum mean catchment water availability for a lake.
     pub minimum_lake_water_availability: f64,
     /// Minimum accumulated runoff required to fill an inland sink.
     pub minimum_lake_runoff: f64,
@@ -203,12 +203,15 @@ impl HydrologyGrid {
             }
             let depression = drainage.depression_depth(index).unwrap_or(0.0);
             let flow = accumulated_runoff[index];
+            let contributing_cells = drainage.flow_accumulation(index).unwrap_or(1) as f64;
+            let mean_water_availability = ((flow / contributing_cells - 0.05) / 0.85)
+                .clamp(0.0, 1.0);
             let inland_sink = drainage.downstream(index).is_none();
             let wet_sink = inland_sink
                 && flow >= config.minimum_lake_runoff
-                && humidity[index] >= config.minimum_lake_water_availability;
+                && mean_water_availability >= config.minimum_lake_water_availability;
             features[index] = if (depression >= config.minimum_lake_depth
-                && humidity[index] >= config.minimum_lake_water_availability)
+                && mean_water_availability >= config.minimum_lake_water_availability)
                 || wet_sink
             {
                 WaterFeature::Lake
