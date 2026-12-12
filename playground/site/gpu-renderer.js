@@ -14,6 +14,7 @@ export class WebGlMapRenderer {
     this.textureUploads = 0;
     this.textureBytes = 0;
     this.lastUploadMs = 0;
+    this.totalUploadMs = 0;
     this.initialize();
   }
 
@@ -125,6 +126,7 @@ export class WebGlMapRenderer {
       this.textureBytes += bytes - (this.textureSizes.get(key) || 0);
       this.textureSizes.set(key, bytes);
       this.lastUploadMs = performance.now() - uploadStartedAt;
+      this.totalUploadMs += this.lastUploadMs;
       return true;
     } catch {
       return false;
@@ -187,6 +189,7 @@ export class WebGlMapRenderer {
       totalDrawCalls: this.totalDrawCalls,
       textureUploads: this.textureUploads,
       lastUploadMs: this.lastUploadMs,
+      totalUploadMs: this.totalUploadMs,
     };
   }
 
