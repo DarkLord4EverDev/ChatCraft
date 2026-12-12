@@ -35,6 +35,7 @@ let mapRedraws = 0;
 let chunksGenerated = 0;
 const requestStarted = new Map();
 let chunkLatencySamples = [];
+let chunkGenerationSamples = [];
 let statsRaf = 0;
 let statsLastUpdate = 0;
 let statsWindowStart = 0;
@@ -263,6 +264,10 @@ function handleWorker({ data }) {
     requestStarted.delete(data.id);
   }
   if (data.type === "chunk") {
+    if (Number.isFinite(data.elapsedMs)) {
+      chunkGenerationSamples.push(data.elapsedMs);
+      if (chunkGenerationSamples.length > 30) chunkGenerationSamples.shift();
+    }
     const current = new URLSearchParams(location.search).get("seed") || $("seed").value;
     if (data.key.startsWith(current + ":")) {
       const blob = new Blob([data.png], { type: "image/png" });
@@ -306,6 +311,9 @@ function updateStats() {
   const averageLatency = chunkLatencySamples.length
     ? chunkLatencySamples.reduce((sum, value) => sum + value, 0) / chunkLatencySamples.length
     : null;
+  const averageGeneration = chunkGenerationSamples.length
+    ? chunkGenerationSamples.reduce((sum, value) => sum + value, 0) / chunkGenerationSamples.length
+    : null;
   const dpr = canvas.width / Math.max(1, canvas.getBoundingClientRect().width);
   setStat("stat-renderer", gpuInfo.available ? "WebGL 2 · textured tiles" : "Canvas 2D fallback");
   setStat("stat-gpu", gpuInfo.renderer || "Not exposed by browser");
@@ -321,7 +329,8 @@ function updateStats() {
   setStat("stat-gpu-memory", formatBytes(gpuInfo.textureBytes));
   setStat("stat-queue", pending.size + " active · " + queue.length + " waiting");
   setStat("stat-generated", chunksGenerated);
-  setStat("stat-generation-time", averageLatency === null ? "Waiting for chunks" : averageLatency.toFixed(1) + " ms");
+  setStat("stat-generation-time", averageGeneration === null ? "Waiting for chunks" : averageGeneration.toFixed(1) + " ms");
+  setStat("stat-roundtrip", averageLatency === null ? "Waiting for chunks" : averageLatency.toFixed(1) + " ms");
   setStat("stat-world", "Seed " + seed + " · " + Math.round(centerX) + ", " + Math.round(centerY) + " · Zoom " + zoom.toFixed(2) + "×");
 }
 function sampleStats(now) {
