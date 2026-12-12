@@ -7,6 +7,7 @@ export class WebGlMapRenderer {
     this.program = null;
     this.buffer = null;
     this.textures = new Map();
+    this.textureSizes = new Map();
     this.available = false;
     this.frameDrawCalls = 0;
     this.totalDrawCalls = 0;
@@ -81,6 +82,8 @@ export class WebGlMapRenderer {
       event.preventDefault();
       this.available = false;
       this.textures.clear();
+      this.textureSizes.clear();
+      this.textureBytes = 0;
     });
   }
 
@@ -118,7 +121,9 @@ export class WebGlMapRenderer {
         return false;
       }
       this.textureUploads++;
-      this.textureBytes += bitmap.width * bitmap.height * 4;
+      const bytes = bitmap.width * bitmap.height * 4;
+      this.textureBytes += bytes - (this.textureSizes.get(key) || 0);
+      this.textureSizes.set(key, bytes);
       this.lastUploadMs = performance.now() - uploadStartedAt;
       return true;
     } catch {
@@ -130,6 +135,8 @@ export class WebGlMapRenderer {
     if (!this.available) return;
     const texture = this.textures.get(key);
     if (texture) this.gl.deleteTexture(texture);
+    this.textureBytes = Math.max(0, this.textureBytes - (this.textureSizes.get(key) || 0));
+    this.textureSizes.delete(key);
     this.textures.delete(key);
   }
 
@@ -190,6 +197,8 @@ export class WebGlMapRenderer {
       this.gl.deleteProgram(this.program);
     }
     this.textures.clear();
+    this.textureSizes.clear();
+    this.textureBytes = 0;
     this.available = false;
   }
 }
