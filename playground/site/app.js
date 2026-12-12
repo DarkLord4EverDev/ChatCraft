@@ -528,6 +528,7 @@ function readRuntimeMemory() {
 }
 function startFramePacingSampler({ redrawMap = false } = {}) {
   const intervals = [];
+  const drawDurations = [];
   let previous = 0, active = true, rafId = 0, stopped = false, result = null;
   const sample = (now) => {
     if (previous) intervals.push(now - previous);
@@ -535,6 +536,7 @@ function startFramePacingSampler({ redrawMap = false } = {}) {
     if (redrawMap) {
       dirty = true;
       draw();
+      drawDurations.push(lastMapDrawMs);
     }
     if (active) rafId = requestAnimationFrame(sample);
   };
@@ -546,11 +548,18 @@ function startFramePacingSampler({ redrawMap = false } = {}) {
       active = false;
       cancelAnimationFrame(rafId);
       const sorted = [...intervals].sort((a, b) => a - b);
-      const at = (fraction) => sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * fraction) - 1)] : null;
+      const sortedDraws = [...drawDurations].sort((a, b) => a - b);
+      const at = (values, fraction) => values.length ? values[Math.min(values.length - 1, Math.ceil(values.length * fraction) - 1)] : null;
       result = { durationMs: intervals.length ? intervals.reduce((sum, value) => sum + value, 0) : 0,
-        samples: intervals.length, medianMs: at(.5), p95Ms: at(.95), maxMs: sorted.length ? sorted[sorted.length - 1] : null,
+        samples: intervals.length, medianMs: at(sorted, .5), p95Ms: at(sorted, .95), maxMs: sorted.length ? sorted[sorted.length - 1] : null,
         over16_7ms: intervals.filter((value) => value > 16.7).length,
-        over33_3ms: intervals.filter((value) => value > 33.3).length };
+        over33_3ms: intervals.filter((value) => value > 33.3).length,
+        drawDuration: { samples: drawDurations.length,
+          averageMs: drawDurations.length ? drawDurations.reduce((sum, value) => sum + value, 0) / drawDurations.length : null,
+          medianMs: at(sortedDraws, .5), p95Ms: at(sortedDraws, .95),
+          maxMs: sortedDraws.length ? sortedDraws[sortedDraws.length - 1] : null,
+          over8ms: drawDurations.filter((value) => value > 8).length,
+          over16_7ms: drawDurations.filter((value) => value > 16.7).length } };
       return result;
     }
   };
@@ -607,7 +616,7 @@ async function runComputeLab() {
     const pacingWindow = await waitForFramePacing(30000);
     const framePacing = frameSampler.stop();
     const report = {
-      schemaVersion: 3, suite: "CPU vs GPU lab", startedAt,
+      schemaVersion: 4, suite: "CPU vs GPU lab", startedAt,
       durationMs: performance.now() - started,
       cancelled: pacingWindow.cancelled,
       environment: { userAgent: navigator.userAgent, viewport: canvas.width + "x" + canvas.height,
@@ -643,7 +652,7 @@ async function runComputeLab() {
 function renderComputeLabReport(report) {
   const wasm = report.wasm, cpu = report.comparison.cpu, gpu = report.comparison.gpu;
   return [
-    "ChatCraft · CPU vs GPU Lab · schema v3",
+    "ChatCraft · CPU vs GPU Lab · schema v4",
     "Started: " + report.startedAt,
     "Device: " + report.environment.userAgent,
     "Viewport: " + report.environment.viewport + " · DPR " + report.environment.dpr.toFixed(2),
@@ -660,6 +669,10 @@ function renderComputeLabReport(report) {
     "  Per chunk avg / median / p95: " + formatMetric(wasm.averageMs) + " / " + formatMetric(wasm.medianMs) + " / " + formatMetric(wasm.p95Ms),
     "  Min / max: " + formatMetric(wasm.minMs) + " / " + formatMetric(wasm.maxMs),
     "  Throughput: " + wasm.chunksPerSecond.toFixed(2) + " chunks/s · message round-trip " + formatMetric(wasm.roundTripMs),
+    "  River cache hits / misses / evictions: " + wasm.renderDiagnostics.riverCacheHits + " / " + wasm.renderDiagnostics.riverCacheMisses + " / " + wasm.renderDiagnostics.riverCacheEvictions,
+    "  Hydrology regions built: " + wasm.renderDiagnostics.riverRegionsBuilt,
+    "  Avg terrain sampling / hydrology sampling / drainage solve: " + formatMetric(wasm.renderDiagnostics.averageTerrainSamplingMs) + " / " + formatMetric(wasm.renderDiagnostics.averageHydrologySamplingMs) + " / " + formatMetric(wasm.renderDiagnostics.averageDrainageSolveMs),
+    "  Avg color + river lookup / PNG encoding: " + formatMetric(wasm.renderDiagnostics.averageColorAndRiverLookupMs) + " / " + formatMetric(wasm.renderDiagnostics.averagePngEncodingMs),
     "",
     "MATCHED CPU JAVASCRIPT SHADER WORKLOAD",
     "  Resolution: " + cpu.width + " × " + cpu.height + " · " + cpu.iterations + " iterations/pixel",
@@ -679,6 +692,8 @@ function renderComputeLabReport(report) {
     "  Frame-pacing window: " + (report.runtimeDiagnostics.framePacing.durationMs / 1000).toFixed(1) + "s observed / " + (report.runtimeDiagnostics.framePacing.targetDurationMs / 1000).toFixed(0) + "s target",
     "  Frame interval median / p95 / max: " + formatMetric(report.runtimeDiagnostics.framePacing.medianMs) + " / " + formatMetric(report.runtimeDiagnostics.framePacing.p95Ms) + " / " + formatMetric(report.runtimeDiagnostics.framePacing.maxMs),
     "  Frame intervals >16.7 / >33.3 ms: " + report.runtimeDiagnostics.framePacing.over16_7ms + " / " + report.runtimeDiagnostics.framePacing.over33_3ms,
+    "  Map draw duration avg / median / p95 / max: " + formatMetric(report.runtimeDiagnostics.framePacing.drawDuration.averageMs) + " / " + formatMetric(report.runtimeDiagnostics.framePacing.drawDuration.medianMs) + " / " + formatMetric(report.runtimeDiagnostics.framePacing.drawDuration.p95Ms) + " / " + formatMetric(report.runtimeDiagnostics.framePacing.drawDuration.maxMs),
+    "  Map draws >8 / >16.7 ms: " + report.runtimeDiagnostics.framePacing.drawDuration.over8ms + " / " + report.runtimeDiagnostics.framePacing.drawDuration.over16_7ms,
     "  Bitmap cache: " + formatBytes(report.runtimeDiagnostics.memoryAfter.bitmapBytes) + " · GPU textures: " + formatBytes(report.runtimeDiagnostics.memoryAfter.gpuTextureBytes),
     "  JS heap before / after: " + (report.runtimeDiagnostics.memoryBefore.jsHeap ? formatBytes(report.runtimeDiagnostics.memoryBefore.jsHeap.usedJSHeapSize) : "unavailable") + " / " + (report.runtimeDiagnostics.memoryAfter.jsHeap ? formatBytes(report.runtimeDiagnostics.memoryAfter.jsHeap.usedJSHeapSize) : "unavailable"),
     "",
