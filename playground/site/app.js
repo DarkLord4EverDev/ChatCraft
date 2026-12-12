@@ -519,6 +519,39 @@ function runWasmBenchmark(iterations = 8) {
     worker.postMessage({ type: "benchmark-wasm", id, seed: "42424242", iterations });
   });
 }
+
+function readRuntimeMemory() {
+  try {
+    const memory = performance.memory;
+    return memory ? { usedJSHeapSize: memory.usedJSHeapSize, totalJSHeapSize: memory.totalJSHeapSize, jsHeapSizeLimit: memory.jsHeapSizeLimit } : null;
+  } catch { return null; }
+}
+function startFramePacingSampler() {
+  const intervals = [];
+  let previous = 0, active = true, rafId = 0;
+  const sample = (now) => {
+    if (previous) intervals.push(now - previous);
+    previous = now;
+    if (active) rafId = requestAnimationFrame(sample);
+  };
+  rafId = requestAnimationFrame(sample);
+  return {
+    stop() {
+      active = false;
+      cancelAnimationFrame(rafId);
+      const sorted = [...intervals].sort((a, b) => a - b);
+      const at = (fraction) => sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * fraction) - 1)] : null;
+      return { samples: intervals.length, medianMs: at(.5), p95Ms: at(.95), maxMs: sorted.length ? sorted[sorted.length - 1] : null,
+        over16_7ms: intervals.filter((value) => value > 16.7).length,
+        over33_3ms: intervals.filter((value) => value > 33.3).length };
+    }
+  };
+}
+function runtimeMemorySnapshot() {
+  const gpu = gpuRenderer.getInfo();
+  const bitmapBytes = [...cache.values()].reduce((total, bitmap) => total + bitmap.width * bitmap.height * 4, 0);
+  return { jsHeap: readRuntimeMemory(), bitmapBytes, gpuTextureBytes: gpu.textureBytes, cachedChunks: cache.size };
+}
 async function runComputeLab() {
   if (benchmark.running || !workerReady) {
     if (!workerReady) $("benchmark-status").textContent = "World engine is still starting.";
@@ -536,6 +569,8 @@ async function runComputeLab() {
   lockBenchmarkInputs(true);
   const startedAt = new Date().toISOString();
   const started = performance.now();
+  const frameSampler = startFramePacingSampler();
+  const memoryBefore = runtimeMemorySnapshot();
   try {
     $("benchmark-status").textContent = "Measuring Rust/WASM chunk generation in the worker…";
     const wasm = await runWasmBenchmark(8);
@@ -549,6 +584,7 @@ async function runComputeLab() {
       environment: { userAgent: navigator.userAgent, viewport: canvas.width + "x" + canvas.height,
         dpr: canvas.width / Math.max(1, canvas.getBoundingClientRect().width),
         renderer: gpuRenderer.available ? "WebGL 2" : "Canvas 2D fallback", wasmInitMs },
+      runtimeDiagnostics: { framePacing: frameSampler.stop(), memoryBefore, memoryAfter: runtimeMemorySnapshot() },
       wasm, comparison,
     };
     benchmark.report = renderComputeLabReport(report);
@@ -599,6 +635,12 @@ function renderComputeLabReport(report) {
     "  Throughput: " + (gpu.gpuMegapixelsPerSecond === null ? "n/a" : gpu.gpuMegapixelsPerSecond.toFixed(3) + " MPixel/s"),
     "  Timer queries: " + (gpu.timerQuerySupported ? "supported" : "unavailable; GPU execution time not exposed"),
     "  Disjoint samples discarded: " + gpu.disjointSamples,
+    "",
+    "RUNTIME DIAGNOSTICS DURING THIS SUITE",
+    "  Frame interval median / p95 / max: " + formatMetric(report.runtimeDiagnostics.framePacing.medianMs) + " / " + formatMetric(report.runtimeDiagnostics.framePacing.p95Ms) + " / " + formatMetric(report.runtimeDiagnostics.framePacing.maxMs),
+    "  Frame intervals >16.7 / >33.3 ms: " + report.runtimeDiagnostics.framePacing.over16_7ms + " / " + report.runtimeDiagnostics.framePacing.over33_3ms,
+    "  Bitmap cache: " + formatBytes(report.runtimeDiagnostics.memoryAfter.bitmapBytes) + " · GPU textures: " + formatBytes(report.runtimeDiagnostics.memoryAfter.gpuTextureBytes),
+    "  JS heap before / after: " + (report.runtimeDiagnostics.memoryBefore.jsHeap ? formatBytes(report.runtimeDiagnostics.memoryBefore.jsHeap.usedJSHeapSize) : "unavailable") + " / " + (report.runtimeDiagnostics.memoryAfter.jsHeap ? formatBytes(report.runtimeDiagnostics.memoryAfter.jsHeap.usedJSHeapSize) : "unavailable"),
     "",
     "GPU timing is hardware query time only when EXT_disjoint_timer_query_webgl2 is supported. CPU submission time is not GPU execution time. CPU and GPU shader work use the same formula and dimensions; WASM chunk rendering is a separate real-engine workload, not a direct CPU/GPU equivalent.",
     "Copy report copies the machine-readable JSON report."
