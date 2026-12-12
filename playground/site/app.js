@@ -189,7 +189,7 @@ function invalidateSeed() {
     gpuRenderer.remove(key);
     bitmap.close();
   }
-  cache.clear(); sitesByChunk.clear(); structuresByChunk.clear(); pending.clear(); queue = [];
+  cache.clear(); sitesByChunk.clear(); structuresByChunk.clear(); pending.clear(); requestStarted.clear(); queue = [];
   markDirty();
 }
 function updateUrl() {
@@ -477,6 +477,7 @@ function loadUrl() {
   seed = validSeed();
   $("goto-x").value = Math.round(centerX); $("goto-y").value = Math.round(centerY);
 }
+$("stats-toggle").addEventListener("click", toggleStats);
 $("go-to").addEventListener("click", () => {
   const x = Number($("goto-x").value), y = Number($("goto-y").value);
   if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) { $("map-error").textContent = "Coordinates must be safe whole numbers."; $("map-error").hidden = false; return; }
