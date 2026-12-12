@@ -385,6 +385,35 @@ mod tests {
     }
 
     #[test]
+    fn weighted_contributions_follow_the_same_drainage_order() {
+        let elevations = [1.0; 9];
+        let mut outlets = [false; 9];
+        outlets[4] = true;
+        let grid = DrainageGrid::with_outlets(3, 3, &elevations, &outlets).unwrap();
+        let accumulated = grid
+            .accumulate_weighted(&[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0])
+            .unwrap();
+        assert_eq!(accumulated[4], 45.0);
+        assert_eq!(accumulated.len(), 9);
+    }
+
+    #[test]
+    fn weighted_accumulation_rejects_invalid_contributions() {
+        let grid = DrainageGrid::new(2, 2, &[1.0; 4]).unwrap();
+        assert_eq!(
+            grid.accumulate_weighted(&[1.0, 2.0]),
+            Err(DrainageError::LengthMismatch {
+                expected: 4,
+                actual: 2,
+            })
+        );
+        assert_eq!(
+            grid.accumulate_weighted(&[1.0, f64::NAN, 2.0, 3.0]),
+            Err(DrainageError::NonFiniteContribution { index: 1 })
+        );
+    }
+
+    #[test]
     fn no_explicit_outlets_create_a_deterministic_lowest_cell_sink() {
         let elevations = [9.0, 8.0, 7.0, 8.0, 6.0, 5.0, 7.0, 5.0, 0.0];
         let grid = DrainageGrid::with_outlets(3, 3, &elevations, &[false; 9]).unwrap();
