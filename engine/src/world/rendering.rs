@@ -599,9 +599,10 @@ impl BiomeRenderer {
                         .ok_or(MapRenderError::CoordinateOverflow)?;
                     let region_origin = river_region_origin(world_x, world_y, scale)?;
                     let key = (region_origin.x, region_origin.y);
-                    if !river_regions.contains_key(&key) {
-                        river_regions
-                            .insert(key, self.river_mask_for_region(region_origin, scale)?);
+                    if let std::collections::hash_map::Entry::Vacant(entry) =
+                        river_regions.entry(key)
+                    {
+                        entry.insert(self.river_mask_for_region(region_origin, scale)?);
                     }
                     let local_x = usize::try_from((world_x - region_origin.x) / halo)
                         .map_err(|_| MapRenderError::CoordinateOverflow)?;
