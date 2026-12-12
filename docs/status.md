@@ -7,7 +7,7 @@
 | Rust engine | Implemented foundation | One platform-independent engine crate; no production server |
 | Noise and terrain | Implemented foundation | Multi-scale prototype; coordinate precision and calibration remain |
 | Climate and biomes | Partial | Nine initial classes; moisture proxy and provisional thresholds |
-| Drainage and water features | Partial | Deterministic D8 routing, climate-weighted runoff and regional river/lake/wetland/dry-basin classification; no region-to-region flow transfer or continent-scale continuity |
+| Drainage and water features | Partial | Deterministic D8 routing with explicit ocean outlets, closed regional sinks, climate-weighted runoff and river/lake/wetland/dry-basin classification; no region-to-region flow transfer or continent-scale continuity |
 | Chunks and regions | Partial persistence foundation | 64×64 tiles; 32×32 chunk regions; versioned sparse tile-override snapshots; filesystem adapter and mutable gameplay persistence remain |
 | Chunk cache | Partial | Bounded LRU with dirty/pinned protections; async load suppression remains |
 | Map rendering | Implemented foundation | Biome map/PNG; renderer is not gameplay state |
@@ -21,7 +21,7 @@
 ## Known limitations
 
 - Sea level and biome distribution need calibration.
-- Hydrology still treats each finite analysis window's perimeter as an outlet. Rivers are stable within world-aligned regions but are not yet connected through global catchments; lakes are regional depression classifications, not complete lake surfaces or shorelines.
+- Hydrology uses ocean cells as outlets and a lowest-elevation terminal sink when a region has no ocean. The regional sink can still be an artifact of the analysis window; catchment flow is not transferred between regions, and lakes are classifications rather than complete surfaces or shorelines.
 - Humidity is a water-availability proxy, not a physical precipitation, evaporation or water-budget model.
 - Resource placement is not fully conditioned on elevation, caves, or structures.
 - Location catalog density and spacing values are provisional; biome and water are the only suitability facts consumed by the initial location generator.
