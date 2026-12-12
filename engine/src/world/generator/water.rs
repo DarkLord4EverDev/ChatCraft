@@ -33,7 +33,7 @@ pub struct HydrologyConfig {
     /// Minimum accumulated runoff for a river channel.
     pub minimum_river_runoff: f64,
     /// Minimum accumulated runoff for a depression to retain a lake.
-    pub minimum_lake_runoff: f64,
+    pub minimum_lake_water_availability: f64,
     /// Minimum accumulated runoff for a wetland.
     pub minimum_wetland_runoff: f64,
     /// Minimum humidity proxy for wetland classification.
@@ -50,7 +50,7 @@ impl Default for HydrologyConfig {
     fn default() -> Self {
         Self {
             minimum_river_runoff: 18.0,
-            minimum_lake_runoff: 10.0,
+            minimum_lake_water_availability: 0.58,
             minimum_wetland_runoff: 6.0,
             minimum_wetland_humidity: 0.68,
             minimum_lake_depth: 0.018,
@@ -132,8 +132,8 @@ impl HydrologyGrid {
         }
         if !config.minimum_river_runoff.is_finite()
             || config.minimum_river_runoff <= 0.0
-            || !config.minimum_lake_runoff.is_finite()
-            || config.minimum_lake_runoff <= 0.0
+            || !config.minimum_lake_water_availability.is_finite()
+            || !(0.0..=1.0).contains(&config.minimum_lake_water_availability)
             || !config.minimum_wetland_runoff.is_finite()
             || config.minimum_wetland_runoff <= 0.0
             || !config.minimum_wetland_humidity.is_finite()
@@ -184,7 +184,7 @@ impl HydrologyGrid {
             let depression = drainage.depression_depth(index).unwrap_or(0.0);
             let flow = accumulated_runoff[index];
             features[index] = if depression >= config.minimum_lake_depth
-                && flow >= config.minimum_lake_runoff
+                && humidity[index] >= config.minimum_lake_water_availability
             {
                 WaterFeature::Lake
             } else if flow >= config.minimum_river_runoff {
