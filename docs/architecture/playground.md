@@ -28,3 +28,10 @@ The client may cache immutable generated summaries and image results. It must no
 ## Current delivery choice
 
 The published Playground currently runs the Rust world engine in a browser through WebAssembly and is deployed as a static GitHub Pages site. Cached map tiles are composited with WebGL 2 when available; Canvas 2D remains the fallback and draws interaction overlays. These are replaceable delivery choices, not requirements of the world model. Build and deployment procedures belong in the developer reference.
+
+
+## Performance diagnostics
+
+The Playground includes an opt-in **Stats for nerds** panel inspired by video-player diagnostics. It reports the active map presentation backend, display refresh sampling, last map redraw duration, GPU tile draw calls, viewport resolution and device-pixel ratio, visible/cached chunks, approximate bitmap and texture memory, worker queue depth, generated chunk count, worker-reported chunk generation time, request round-trip latency, and current world coordinates.
+
+The panel is diagnostic rather than a benchmark: display refresh is sampled while the panel is open, map redraw time measures the JavaScript-side redraw submission path, worker generation time comes from the worker's own timer, request round-trip includes queue and message overhead, and memory figures are estimates based on decoded RGBA dimensions. Browser GPU privacy controls may hide renderer identifiers. No telemetry is transmitted or persisted.

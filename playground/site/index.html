@@ -33,7 +33,7 @@
         <div class="panel-note">More layers will appear as gameplay systems expose their world data.</div>
       </aside>
       <section class="map-column">
-        <div class="map-heading"><div><span class="eyebrow">PROCEDURAL WORLD</span><h1>World explorer</h1></div><div class="map-tools"><button id="zoom-out" aria-label="Zoom out">−</button><span id="zoom-label">1×</span><button id="zoom-in" aria-label="Zoom in">+</button><button id="recenter" title="Recenter" aria-label="Recenter map">◎</button></div></div>
+        <div class="map-heading"><div><span class="eyebrow">PROCEDURAL WORLD</span><h1>World explorer</h1></div><div class="map-tools"><button id="stats-toggle" aria-controls="stats-panel" aria-expanded="false" title="Show performance statistics">Stats for nerds</button><button id="zoom-out" aria-label="Zoom out">−</button><span id="zoom-label">1×</span><button id="zoom-in" aria-label="Zoom in">+</button><button id="recenter" title="Recenter" aria-label="Recenter map">◎</button></div></div>
         <div id="map-viewport" class="map-viewport" tabindex="0" role="region" aria-label="Interactive world map" aria-describedby="map-help">
           <canvas id="world-map-gpu" aria-hidden="true"></canvas>
           <canvas id="world-map" aria-hidden="true"></canvas>
@@ -41,6 +41,29 @@
           <div class="map-overlay top-left"><span id="chunk-count">Loading visible chunks…</span></div>
           <div class="map-overlay bottom-left" id="cursor-readout">X 0 · Y 0</div>
           <div class="map-overlay bottom-right">Drag to pan · Wheel to zoom</div>
+          <section id="stats-panel" class="stats-panel" aria-label="Map performance statistics" hidden>
+            <header><strong>Stats for nerds</strong><span>LIVE</span></header>
+            <dl>
+              <dt>Renderer</dt><dd id="stat-renderer">—</dd>
+              <dt>GPU</dt><dd id="stat-gpu">—</dd>
+              <dt>Display refresh</dt><dd id="stat-fps">—</dd>
+              <dt>Last map redraw</dt><dd id="stat-frame-time">—</dd>
+              <dt>Draw calls (last redraw)</dt><dd id="stat-draw-calls">—</dd>
+              <dt>Total map redraws</dt><dd id="stat-redraws">—</dd>
+              <dt>Texture uploads (total · last)</dt><dd id="stat-uploads">—</dd>
+              <dt>Viewport / DPR</dt><dd id="stat-resolution">—</dd>
+              <dt>Visible chunks</dt><dd id="stat-visible">—</dd>
+              <dt>Cached chunks / GPU textures</dt><dd id="stat-cache">—</dd>
+              <dt>Bitmap memory (estimated)</dt><dd id="stat-bitmap-memory">—</dd>
+              <dt>GPU texture memory (estimated)</dt><dd id="stat-gpu-memory">—</dd>
+              <dt>Worker / queued</dt><dd id="stat-queue">—</dd>
+              <dt>Chunks generated this session</dt><dd id="stat-generated">—</dd>
+              <dt>Worker generation time (avg)</dt><dd id="stat-generation-time">—</dd>
+              <dt>Request round-trip (avg)</dt><dd id="stat-roundtrip">—</dd>
+              <dt>World</dt><dd id="stat-world">—</dd>
+            </dl>
+            <p>Memory values are estimates, not browser-reported allocations. GPU details may be masked by the browser.</p>
+          </section>
           <div id="map-loading" class="map-loading" role="status" aria-live="polite" hidden><span class="spinner"></span><span>Generating nearby chunks…</span></div>
           <div id="map-error" class="map-error" role="alert" hidden></div>
         </div>
