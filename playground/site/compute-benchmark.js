@@ -66,6 +66,8 @@ function createGpuContext(width, height, iterations) {
   canvas.width = width; canvas.height = height;
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "high-performance" });
   if (!gl) return null;
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
   const program = gl.createProgram();
   const vertex = compile(gl, gl.VERTEX_SHADER, vertexSource);
   const fragment = compile(gl, gl.FRAGMENT_SHADER, shaderSource);
@@ -81,7 +83,7 @@ function createGpuContext(width, height, iterations) {
   if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error("GPU benchmark framebuffer is incomplete.");
   gl.useProgram(program);
   gl.uniform1f(gl.getUniformLocation(program, "u_iterations"), iterations);
-  return { gl, program, texture, framebuffer, timer: gl.getExtension("EXT_disjoint_timer_query_webgl2") };
+  return { gl, vao, program, texture, framebuffer, timer: gl.getExtension("EXT_disjoint_timer_query_webgl2") };
 }
 function waitForQuery(gl, timer, query) {
   return new Promise((resolve) => {
@@ -118,7 +120,7 @@ async function gpuShader(width, height, iterations, samples) {
       if (index >= 2) { if (elapsed === null) disjointSamples++; else gpuTimes.push(elapsed); }
     }
   }
-  gl.deleteFramebuffer(context.framebuffer); gl.deleteTexture(context.texture); gl.deleteProgram(context.program);
+  gl.deleteFramebuffer(context.framebuffer); gl.deleteTexture(context.texture); gl.deleteProgram(context.program); gl.deleteVertexArray(context.vao);
   const gpuMedianMs = percentile(gpuTimes, .5);
   return { available: true, reason: null, timerQuerySupported: !!timer, gpuMedianMs,
     submitMedianMs: percentile(submitTimes, .5), gpuSamples: gpuTimes.length,
