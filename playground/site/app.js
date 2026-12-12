@@ -623,7 +623,7 @@ async function runBenchmarkScenario(name, action) {
   const requiresViewChange = /Zoom ladder|Zoom-out|Pan traversal|Rapid input burst|Cache churn|Return navigation/.test(name);
   const valid = settled.ready && (!requiresViewChange || viewChanged);
   if (settled.timedOut) benchmark.failed = name + " timed out while waiting for visible chunks.";
-  else if (!valid) benchmark.failed = name + " did not produce the expected visible view change.";
+  else if (!benchmark.cancelled && !valid) benchmark.failed = name + " did not produce the expected visible view change.";
   const result = {
     name, elapsedMs: elapsed, chunks: generated,
     inputEvents: Number.isFinite(actionResult) ? actionResult : 0,
