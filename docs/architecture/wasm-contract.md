@@ -6,7 +6,7 @@
 
 The world engine owns generation and game meaning. An adapter translates requests and results between the engine and a client protocol. The client owns interaction and presentation.
 
-Clients must not duplicate terrain, climate, biome, site, resource or structure placement rules. They may format and cache returned information, but cached generated facts are not mutable player state.
+Clients must not duplicate terrain, climate, biome, location or resource placement rules. They may format and cache returned information, but cached generated facts are not mutable player state.
 
 ## Chunk inspection response
 
