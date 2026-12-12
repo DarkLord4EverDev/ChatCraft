@@ -1,20 +1,26 @@
 //! Thin WebAssembly adapter for the browser playground.
 //!
 //! World fields and content generators are retained per seed across worker jobs.
+//! Candidate chunks are cached in a small LRU so location inspection can include
+//! a complete one-chunk halo without repeatedly rebuilding nearby environments.
 
 use engine::world::generator::Biome;
 use engine::world::{
-    BiomeRenderer, ChunkCoord, SiteCandidateGenerator, SiteCatalog, SiteGenerator,
-    StructureCatalog, StructureGenerator, TileCoord, WorldContentOverview, WorldSeed,
+    BiomeRenderer, ChunkCoord, LocationCatalog, LocationGenerator, SiteCandidate,
+    SiteCandidateGenerator, TileCoord, WorldSeed,
 };
+use std::collections::VecDeque;
+use std::fmt::{Debug, Write as _};
 use wasm_bindgen::prelude::*;
+
+const CANDIDATE_CACHE_CAPACITY: usize = 32;
 
 #[wasm_bindgen]
 pub struct WorldRenderer {
     renderer: BiomeRenderer,
     site_candidates: SiteCandidateGenerator,
-    site_generator: SiteGenerator,
-    structure_generator: StructureGenerator,
+    location_generator: LocationGenerator,
+    candidate_cache: VecDeque<(ChunkCoord, Vec<SiteCandidate>)>,
 }
 
 #[wasm_bindgen]
@@ -26,13 +32,12 @@ impl WorldRenderer {
             BiomeRenderer::new(seed).map_err(|error| JsValue::from_str(&error.to_string()))?;
         let site_candidates = SiteCandidateGenerator::new(seed)
             .map_err(|error| JsValue::from_str(&error.to_string()))?;
-        let site_generator = SiteGenerator::new(seed, SiteCatalog::standard());
-        let structure_generator = StructureGenerator::new(seed, StructureCatalog::standard());
+        let location_generator = LocationGenerator::new(seed, LocationCatalog::standard());
         Ok(Self {
             renderer,
             site_candidates,
-            site_generator,
-            structure_generator,
+            location_generator,
+            candidate_cache: VecDeque::new(),
         })
     }
 
@@ -108,8 +113,8 @@ impl WorldRenderer {
         )
     }
 
-    /// Return a versioned, deterministic overview of sites and structures in a chunk.
-    pub fn inspect_chunk(&self, chunk_x: i64, chunk_y: i64) -> Result<String, JsValue> {
+    /// Return a versioned, deterministic overview of canonical locations in a chunk.
+    pub fn inspect_chunk(&mut self, chunk_x: i64, chunk_y: i64) -> Result<String, JsValue> {
         let coord = ChunkCoord::new(chunk_x, chunk_y);
         let origin = coord
             .origin()
@@ -140,78 +145,117 @@ impl WorldRenderer {
                 biome_counts.push((format!("{biome:?}"), count));
             }
         }
-        let candidates = self
-            .site_candidates
-            .generate_chunk(coord)
-            .map_err(|error| JsValue::from_str(&error.to_string()))?;
-        let world = self
-            .site_generator
+
+        let candidates = self.candidate_halo(coord)?;
+        let overview = self
+            .location_generator
             .generate_overview(coord, &candidates)
-            .map_err(|error| JsValue::from_str(&error.to_string()))?;
-        let structures = self
-            .structure_generator
-            .generate_chunk(coord, &candidates)
-            .map_err(|error| JsValue::from_str(&error.to_string()))?;
-        let overview = WorldContentOverview::new(world, structures)
             .map_err(|error| JsValue::from_str(&error.to_string()))?;
 
         let mut output = format!(
-            "{{\"schema_version\":1,\"chunk\":[{},{}],\"biomes\":{{",
+            "{{\"schema_version\":2,\"chunk\":[{},{}],\"biomes\":{{",
             chunk_x, chunk_y
         );
         for (index, (biome, count)) in biome_counts.iter().enumerate() {
             if index > 0 {
                 output.push(',');
             }
-            output.push_str(&format!("\"{biome}\":{count}"));
+            let _ = write!(output, "\"{biome}\":{count}");
         }
-        output.push_str("},\"sites\":[");
-        for (index, site) in overview.sites().iter().enumerate() {
+        output.push_str("},\"locations\":[");
+        for (index, location) in overview.locations().iter().enumerate() {
             if index > 0 {
                 output.push(',');
             }
-            output.push_str(&format!(
-                "{{\"kind\":\"{:?}\",\"category\":\"{:?}\",\"x\":{},\"y\":{},\"activities\":[",
-                site.kind(),
-                site.category(),
-                site.position().x,
-                site.position().y
-            ));
-            for (activity_index, activity) in site.activities().iter().enumerate() {
-                if activity_index > 0 {
-                    output.push(',');
-                }
-                output.push_str(&format!("\"{:?}\"", activity));
-            }
-            output.push_str("]}");
+            let id = location.id();
+            let footprint = location.footprint();
+            let environment = location.environment();
+            let _ = write!(
+                output,
+                "{{\"id\":{{\"seed\":\"{}\",\"kind\":\"{:?}\",\"x\":{},\"y\":{}}},\"kind\":\"{:?}\",\"category\":\"{:?}\",\"x\":{},\"y\":{},\"width\":{},\"height\":{},\"biome\":\"{:?}\",\"water\":\"{:?}\",\"activities\":",
+                id.seed().value(),
+                id.kind(),
+                id.position().x,
+                id.position().y,
+                location.kind(),
+                location.category(),
+                location.position().x,
+                location.position().y,
+                footprint.width(),
+                footprint.height(),
+                environment.biome(),
+                environment.water(),
+            );
+            push_debug_array(&mut output, location.activities());
+            output.push_str(",\"components\":");
+            push_debug_array(&mut output, location.components());
+            output.push('}');
         }
-        output.push_str("],\"structures\":[");
-        for (index, structure) in overview.structures().iter().enumerate() {
-            if index > 0 {
-                output.push(',');
-            }
-            output.push_str(&format!(
-                "{{\"kind\":\"{:?}\",\"category\":\"{:?}\",\"x\":{},\"y\":{},\"width\":{},\"height\":{},\"biome\":\"{:?}\",\"water\":\"{:?}\"}}",
-                structure.kind(),
-                structure.category(),
-                structure.position().x,
-                structure.position().y,
-                structure.footprint().width(),
-                structure.footprint().height(),
-                structure.biome(),
-                structure.water()
-            ));
-        }
-        output.push_str("],\"activities\":[");
-        for (index, activity) in overview.activities().iter().enumerate() {
-            if index > 0 {
-                output.push(',');
-            }
-            output.push_str(&format!("\"{:?}\"", activity));
-        }
-        output.push_str("]}");
+        output.push_str("],\"activities\":");
+        let activities = overview.activities();
+        push_debug_array(&mut output, &activities);
+        output.push('}');
         Ok(output)
     }
+}
+
+impl WorldRenderer {
+    fn candidates_for_chunk(&mut self, coord: ChunkCoord) -> Result<Vec<SiteCandidate>, JsValue> {
+        if let Some(index) = self
+            .candidate_cache
+            .iter()
+            .position(|(cached_coord, _)| *cached_coord == coord)
+        {
+            let (cached_coord, candidates) = self
+                .candidate_cache
+                .remove(index)
+                .expect("candidate cache index was found");
+            self.candidate_cache
+                .push_back((cached_coord, candidates.clone()));
+            return Ok(candidates);
+        }
+
+        let candidates = self
+            .site_candidates
+            .generate_chunk(coord)
+            .map_err(|error| JsValue::from_str(&error.to_string()))?;
+        self.candidate_cache.push_back((coord, candidates.clone()));
+        if self.candidate_cache.len() > CANDIDATE_CACHE_CAPACITY {
+            self.candidate_cache.pop_front();
+        }
+        Ok(candidates)
+    }
+
+    /// Gather candidates generated by each owning chunk so halo environments
+    /// match the values that those chunks produce when inspected independently.
+    fn candidate_halo(&mut self, coord: ChunkCoord) -> Result<Vec<SiteCandidate>, JsValue> {
+        let mut candidates = Vec::with_capacity(9 * 64);
+        for offset_y in -1..=1 {
+            for offset_x in -1..=1 {
+                let neighbor = ChunkCoord::new(
+                    coord.x.checked_add(offset_x).ok_or_else(|| {
+                        JsValue::from_str("location candidate halo exceeds chunk coordinates")
+                    })?,
+                    coord.y.checked_add(offset_y).ok_or_else(|| {
+                        JsValue::from_str("location candidate halo exceeds chunk coordinates")
+                    })?,
+                );
+                candidates.extend(self.candidates_for_chunk(neighbor)?);
+            }
+        }
+        Ok(candidates)
+    }
+}
+
+fn push_debug_array<T: Debug>(output: &mut String, values: &[T]) {
+    output.push('[');
+    for (index, value) in values.iter().enumerate() {
+        if index > 0 {
+            output.push(',');
+        }
+        let _ = write!(output, "\"{value:?}\"");
+    }
+    output.push(']');
 }
 
 #[cfg(test)]
@@ -232,13 +276,16 @@ mod tests {
     }
 
     #[test]
-    fn chunk_overview_is_stable_and_contains_generic_content_collections() {
-        let renderer = WorldRenderer::new(42).unwrap();
+    fn chunk_inspection_uses_canonical_locations_and_is_stable() {
+        let mut renderer = WorldRenderer::new(42).unwrap();
         let first = renderer.inspect_chunk(-1, 2).unwrap();
-        assert_eq!(first, renderer.inspect_chunk(-1, 2).unwrap());
-        assert!(first.starts_with("{\"schema_version\":1,\"chunk\":[-1,2],\"biomes\":{"));
-        assert!(first.contains("\"sites\":["));
-        assert!(first.contains("\"structures\":["));
+        let second = renderer.inspect_chunk(-1, 2).unwrap();
+        assert_eq!(first, second);
+        assert!(first.starts_with("{\"schema_version\":2,\"chunk\":[-1,2],\"biomes\":{"));
+        assert!(first.contains("\"locations\":["));
         assert!(first.contains("\"activities\":["));
+        assert!(!first.contains("\"sites\":["));
+        assert!(!first.contains("\"structures\":["));
+        assert_eq!(renderer.candidate_cache.len(), 9);
     }
 }

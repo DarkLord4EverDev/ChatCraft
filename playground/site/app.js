@@ -26,8 +26,7 @@ let requestId = 0;
 let queue = [];
 let pending = new Map();
 const cache = new Map();
-const sitesByChunk = new Map();
-const structuresByChunk = new Map();
+const locationsByChunk = new Map();
 const activePointers = new Map();
 let pinch = null;
 let dirty = true;
@@ -167,28 +166,21 @@ function draw() {
       ctx.strokeRect(Math.round(sx) + .5, Math.round(sy) + .5, size, size);
     }
   }
-  if ($("layer-sites").checked) {
-    for (const sites of sitesByChunk.values()) for (const site of sites) {
-      const markerX = (site.x - left) * zoom, markerY = (site.y - top) * zoom;
-      ctx.fillStyle = "#f5e7a1"; ctx.strokeStyle = "#263326"; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(markerX, markerY, Math.max(3, Math.min(7, 5 * zoom)), 0, Math.PI * 2);
-      ctx.fill(); ctx.stroke();
-    }
-  }
-  if ($("layer-structures").checked) {
+  if ($("layer-locations").checked) {
     const categoryColors = {
       Settlement: "#f0c66e", Industry: "#d69b68", Maritime: "#78c8df",
-      Landmark: "#c2a1ed", Dungeon: "#e58b8b", Wilderness: "#a7c98a"
+      Landmark: "#c2a1ed", Dungeon: "#e58b8b", Wilderness: "#a7c98a",
+      Natural: "#b6d69a"
     };
-    for (const structures of structuresByChunk.values()) for (const structure of structures) {
-      const x = (structure.x - left) * zoom, y = (structure.y - top) * zoom;
-      const width = Math.max(4, Math.min(28, structure.width * zoom));
-      const height = Math.max(4, Math.min(28, structure.height * zoom));
-      const color = categoryColors[structure.category] || "#d5d9d1";
-      ctx.fillStyle = color + "35"; ctx.strokeStyle = color; ctx.lineWidth = Math.max(1, Math.min(2, zoom));
-      ctx.fillRect(x, y, width, height); ctx.strokeRect(x, y, width, height);
-      ctx.fillStyle = color;
-      ctx.beginPath(); ctx.arc(x + width / 2, y + height / 2, Math.max(2, Math.min(4, 3 * zoom)), 0, Math.PI * 2);
+    for (const locations of locationsByChunk.values()) for (const location of locations) {
+      const markerX = (location.x - left) * zoom, markerY = (location.y - top) * zoom;
+      const color = categoryColors[location.category] || "#d5d9d1";
+      const radius = Math.max(3, Math.min(7, 4.5 * zoom));
+      ctx.fillStyle = color; ctx.strokeStyle = "#172319"; ctx.lineWidth = Math.max(1, Math.min(2, zoom));
+      ctx.beginPath(); ctx.arc(markerX, markerY, radius, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#f2f6ed";
+      ctx.beginPath(); ctx.arc(markerX, markerY, Math.max(1, radius * .28), 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -206,7 +198,7 @@ function invalidateSeed() {
     gpuRenderer.remove(key);
     bitmap.close();
   }
-  cache.clear(); sitesByChunk.clear(); structuresByChunk.clear(); pending.clear(); requestStarted.clear(); queue = [];
+  cache.clear(); locationsByChunk.clear(); pending.clear(); requestStarted.clear(); queue = [];
   markDirty();
 }
 function updateUrl() {
@@ -264,28 +256,28 @@ function handleWorker({ data }) {
     try {
       const overview = JSON.parse(data.overview);
       const chunkKey = overview.chunk.join(":");
-      sitesByChunk.delete(chunkKey);
-      sitesByChunk.set(chunkKey, overview.sites);
-      structuresByChunk.delete(chunkKey);
-      structuresByChunk.set(chunkKey, overview.structures || []);
-      while (sitesByChunk.size > 64) {
-        const oldest = sitesByChunk.keys().next().value;
-        sitesByChunk.delete(oldest);
-        structuresByChunk.delete(oldest);
+      locationsByChunk.delete(chunkKey);
+      locationsByChunk.set(chunkKey, overview.locations || []);
+      while (locationsByChunk.size > 64) {
+        const oldest = locationsByChunk.keys().next().value;
+        locationsByChunk.delete(oldest);
       }
       $("inspect-title").textContent = "Chunk (" + overview.chunk.join(", ") + ")";
       const biomeSummary = Object.entries(overview.biomes)
         .map(([biome, count]) => biome + " " + count)
         .join(" · ");
-      const siteSummary = overview.sites.length === 0
-        ? "No generated sites"
-        : overview.sites.map(site => site.kind + " [" + site.category + "] · (" + site.x + ", " + site.y + ") · " + site.activities.join(", ")).join(" | ");
-      const structureSummary = (overview.structures || []).length === 0
-        ? "No generated structures"
-        : overview.structures.map(item => item.kind + " [" + item.category + "] · (" + item.x + ", " + item.y + ") · " + item.width + "×" + item.height).join(" | ");
+      const locationSummary = (overview.locations || []).length === 0
+        ? "No generated locations"
+        : overview.locations.map(location =>
+          location.kind + " [" + location.category + "] · (" + location.x + ", " + location.y + ")" +
+          " · " + location.biome + " / " + location.water +
+          " · " + location.components.join(", ") +
+          " · Activities: " + location.activities.join(", ") +
+          " · Logical footprint: " + location.width + "×" + location.height
+        ).join(" | ");
       const activitySummary = (overview.activities || []).join(", ") || "None";
-      $("inspect-description").textContent = "Biomes: " + biomeSummary + ". Sites: " + siteSummary +
-        ". Structures: " + structureSummary + ". Activities: " + activitySummary + ".";
+      $("inspect-description").textContent = "Biomes: " + biomeSummary + ". Locations: " + locationSummary +
+        ". Available activities: " + activitySummary + ".";
       markDirty();
     } catch (error) { $("inspect-description").textContent = "Could not read chunk overview: " + error.message; }
     return;
@@ -463,8 +455,7 @@ function clearChunkCache() {
     bitmap.close();
   }
   cache.clear();
-  sitesByChunk.clear();
-  structuresByChunk.clear();
+  locationsByChunk.clear();
   pending.clear();
   requestStarted.clear();
   queue = [];
@@ -783,8 +774,7 @@ async function runBenchmark() {
     seed, centerX, centerY, zoom, riversEnabled,
     contours: $("layer-biome-contours").checked,
     chunks: $("layer-chunks").checked,
-    sites: $("layer-sites").checked,
-    structures: $("layer-structures").checked,
+    locations: $("layer-locations").checked,
     inspectTitle: $("inspect-title").textContent,
     inspectDescription: $("inspect-description").textContent,
   };
@@ -933,8 +923,7 @@ async function runBenchmark() {
     $("layer-rivers").checked = original.riversEnabled;
     $("layer-biome-contours").checked = original.contours;
     $("layer-chunks").checked = original.chunks;
-    $("layer-sites").checked = original.sites;
-    $("layer-structures").checked = original.structures;
+    $("layer-locations").checked = original.locations;
     centerX = original.centerX; centerY = original.centerY; zoom = original.zoom;
     clearChunkCache();
     worker.postMessage({ type: "cancel-pending", seed: original.seed });
@@ -982,7 +971,7 @@ function inspectWorldAt(x, y) {
   }
   const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK);
   $("inspect-title").textContent = "Chunk (" + cx + ", " + cy + ")";
-  $("inspect-description").textContent = "Generating deterministic biome, hydrology, and site overview…";
+  $("inspect-description").textContent = "Generating deterministic biome, hydrology, and location overview…";
   worker.postMessage({ type: "inspect", id: ++requestId, key: seed + ":inspect:" + cx + ":" + cy, seed, cx, cy });
 }
 function keyboardMap(event) {
@@ -1117,8 +1106,7 @@ $("recenter").addEventListener("click", () => { if (!benchmark.running) applyMap
 $("layer-biome-contours").addEventListener("change", () => { if (!benchmark.running) markDirty(); });
 $("layer-rivers").addEventListener("change", (event) => { if (benchmark.running) return; riversEnabled = event.target.checked; invalidateSeed(); });
 $("layer-chunks").addEventListener("change", () => { if (!benchmark.running) markDirty(); });
-$("layer-sites").addEventListener("change", () => { if (!benchmark.running) markDirty(); });
-$("layer-structures").addEventListener("change", () => { if (!benchmark.running) markDirty(); });
+$("layer-locations").addEventListener("change", () => { if (!benchmark.running) markDirty(); });
 $("copy-link").addEventListener("click", async () => {
   updateUrl();
   try { await navigator.clipboard.writeText(location.href); $("copy-link").textContent = "Copied"; setTimeout(() => $("copy-link").textContent = "Share view", 1400); }
