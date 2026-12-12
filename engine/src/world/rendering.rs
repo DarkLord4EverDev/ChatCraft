@@ -13,6 +13,8 @@ use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::error::Error;
 use std::fmt;
+use std::rc::Rc;
+use std::time::Instant;
 
 /// Errors returned while generating or encoding a map.
 #[derive(Debug)]
@@ -271,7 +273,22 @@ impl BiomeMap {
 }
 
 const HYDROLOGY_REGION_SAMPLES: usize = 256;
-const HYDROLOGY_CACHE_CAPACITY: usize = 8;
+// Retain the 18-region benchmark working set without unbounded growth.
+// A 256x256 bool mask is about 64 KiB; 32 entries cap this near 2 MiB.
+const HYDROLOGY_CACHE_CAPACITY: usize = 32;
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct CartographicRenderDiagnostics {
+    pub river_cache_hits: u32,
+    pub river_cache_misses: u32,
+    pub river_cache_evictions: u32,
+    pub river_regions_built: u32,
+    pub hydrology_sampling_ms: f64,
+    pub drainage_solve_ms: f64,
+    pub terrain_sampling_ms: f64,
+    pub color_and_river_lookup_ms: f64,
+    pub png_encoding_ms: f64,
+}
 
 /// Cached drainage for a globally aligned sample region. Every viewport chunk
 /// inside the same region uses the same flow solution, so rivers do not change
@@ -279,7 +296,7 @@ const HYDROLOGY_CACHE_CAPACITY: usize = 8;
 struct RiverRegion {
     origin: TileCoord,
     scale: u32,
-    mask: Vec<bool>,
+    mask: Rc<[bool]>,
 }
 
 /// Reusable renderer for bounded biome-map regions.
@@ -291,6 +308,7 @@ pub struct BiomeRenderer {
     terrain: TerrainGenerator,
     climate: ClimateGenerator,
     river_cache: RefCell<VecDeque<RiverRegion>>,
+    last_render_diagnostics: RefCell<CartographicRenderDiagnostics>,
 }
 
 impl BiomeRenderer {
@@ -299,6 +317,7 @@ impl BiomeRenderer {
             terrain: TerrainGenerator::new(seed)?,
             climate: ClimateGenerator::new(seed, ClimateConfig::default())?,
             river_cache: RefCell::new(VecDeque::new()),
+            last_render_diagnostics: RefCell::new(CartographicRenderDiagnostics::default()),
         })
     }
 
@@ -366,11 +385,16 @@ impl BiomeRenderer {
         })
     }
 
+    #[must_use]
+    pub fn last_render_diagnostics(&self) -> CartographicRenderDiagnostics {
+        *self.last_render_diagnostics.borrow()
+    }
+
     fn river_mask_for_region(
         &self,
         origin: TileCoord,
         scale: u32,
-    ) -> Result<Vec<bool>, MapRenderError> {
+    ) -> Result<Rc<[bool]>, MapRenderError> {
         {
             let mut cache = self.river_cache.borrow_mut();
             if let Some(index) = cache
@@ -378,13 +402,16 @@ impl BiomeRenderer {
                 .position(|entry| entry.origin == origin && entry.scale == scale)
             {
                 let entry = cache.remove(index).expect("cache index was found");
-                let mask = entry.mask.clone();
+                let mask = Rc::clone(&entry.mask);
                 cache.push_front(entry);
+                self.last_render_diagnostics.borrow_mut().river_cache_hits += 1;
                 return Ok(mask);
             }
         }
 
+        self.last_render_diagnostics.borrow_mut().river_cache_misses += 1;
         let count = HYDROLOGY_REGION_SAMPLES * HYDROLOGY_REGION_SAMPLES;
+        let sampling_started = Instant::now();
         let mut elevations = Vec::new();
         elevations
             .try_reserve_exact(count)
@@ -418,9 +445,11 @@ impl BiomeRenderer {
             }
         }
 
+        self.last_render_diagnostics.borrow_mut().hydrology_sampling_ms += sampling_started.elapsed().as_secs_f64() * 1000.0;
         // A relative catchment threshold avoids the previous very low fixed
         // cutoff, which marked large portions of the map as rivers.
         let threshold = ((count / 512).max(48)) as u64;
+        let solve_started = Instant::now();
         let mask = DrainageGrid::new(
             HYDROLOGY_REGION_SAMPLES,
             HYDROLOGY_REGION_SAMPLES,
@@ -428,13 +457,17 @@ impl BiomeRenderer {
         )
         .map_err(|_| MapRenderError::InvalidDimensions)?
         .river_mask(threshold);
-
+        {
+            let mut diagnostics = self.last_render_diagnostics.borrow_mut();
+            diagnostics.drainage_solve_ms += solve_started.elapsed().as_secs_f64() * 1000.0;
+            diagnostics.river_regions_built += 1;
+        }
+        let mask: Rc<[bool]> = mask.into();
         let mut cache = self.river_cache.borrow_mut();
-        cache.push_front(RiverRegion {
-            origin,
-            scale,
-            mask: mask.clone(),
-        });
+        if cache.len() >= HYDROLOGY_CACHE_CAPACITY {
+            self.last_render_diagnostics.borrow_mut().river_cache_evictions += 1;
+        }
+        cache.push_front(RiverRegion { origin, scale, mask: Rc::clone(&mask) });
         cache.truncate(HYDROLOGY_CACHE_CAPACITY);
         Ok(mask)
     }
@@ -451,6 +484,7 @@ impl BiomeRenderer {
         show_biome_edges: bool,
         show_rivers: bool,
     ) -> Result<Vec<u8>, MapRenderError> {
+        *self.last_render_diagnostics.borrow_mut() = CartographicRenderDiagnostics::default();
         if width == 0 || height == 0 || scale == 0 {
             return Err(MapRenderError::InvalidDimensions);
         }
@@ -489,6 +523,7 @@ impl BiomeRenderer {
             .try_reserve_exact(count)
             .map_err(|_| MapRenderError::AllocationFailed)?;
 
+        let terrain_sampling_started = Instant::now();
         for row in 0..sample_height {
             let offset_y = i64::try_from(row)
                 .map_err(|_| MapRenderError::CoordinateOverflow)?
@@ -515,10 +550,13 @@ impl BiomeRenderer {
             }
         }
 
+        self.last_render_diagnostics.borrow_mut().terrain_sampling_ms = terrain_sampling_started.elapsed().as_secs_f64() * 1000.0;
+
         // Resolve rivers from fixed, world-aligned hydrology regions rather
         // than the current viewport. Adjacent chunks therefore share one
         // drainage solution and cannot invent different outlet boundaries.
-        let mut river_regions: HashMap<(i64, i64), Vec<bool>> = HashMap::new();
+        let color_started = Instant::now();
+        let mut river_regions: HashMap<(i64, i64), Rc<[bool]>> = HashMap::new();
         let pixel_count = width
             .checked_mul(height)
             .and_then(|n| n.checked_mul(3))
@@ -626,6 +664,8 @@ impl BiomeRenderer {
             }
         }
 
+        self.last_render_diagnostics.borrow_mut().color_and_river_lookup_ms = color_started.elapsed().as_secs_f64() * 1000.0;
+        let png_started = Instant::now();
         let mut output = Vec::new();
         {
             let mut encoder = png::Encoder::new(&mut output, png_width, png_height);
@@ -634,6 +674,7 @@ impl BiomeRenderer {
             let mut writer = encoder.write_header()?;
             writer.write_image_data(&pixels)?;
         }
+        self.last_render_diagnostics.borrow_mut().png_encoding_ms = png_started.elapsed().as_secs_f64() * 1000.0;
         Ok(output)
     }
 }
