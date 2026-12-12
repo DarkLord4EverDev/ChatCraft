@@ -526,12 +526,16 @@ function readRuntimeMemory() {
     return memory ? { usedJSHeapSize: memory.usedJSHeapSize, totalJSHeapSize: memory.totalJSHeapSize, jsHeapSizeLimit: memory.jsHeapSizeLimit } : null;
   } catch { return null; }
 }
-function startFramePacingSampler() {
+function startFramePacingSampler({ redrawMap = false } = {}) {
   const intervals = [];
-  let previous = 0, active = true, rafId = 0, stopped = false;
+  let previous = 0, active = true, rafId = 0, stopped = false, result = null;
   const sample = (now) => {
     if (previous) intervals.push(now - previous);
     previous = now;
+    if (redrawMap) {
+      dirty = true;
+      draw();
+    }
     if (active) rafId = requestAnimationFrame(sample);
   };
   rafId = requestAnimationFrame(sample);
@@ -550,7 +554,6 @@ function startFramePacingSampler() {
       return result;
     }
   };
-  var result = null;
 }
 async function waitForFramePacing(durationMs) {
   const started = performance.now();
@@ -600,7 +603,7 @@ async function runComputeLab() {
     const comparison = await runComputeComparison({ width: 160, height: 160, iterations: 28, samples: 7 });
     $("benchmark-progress-bar").style.width = "65%";
     $("benchmark-status").textContent = "Starting a 30-second frame-pacing observation…";
-    frameSampler = startFramePacingSampler();
+    frameSampler = startFramePacingSampler({ redrawMap: true });
     const pacingWindow = await waitForFramePacing(30000);
     const framePacing = frameSampler.stop();
     const report = {
@@ -640,7 +643,7 @@ async function runComputeLab() {
 function renderComputeLabReport(report) {
   const wasm = report.wasm, cpu = report.comparison.cpu, gpu = report.comparison.gpu;
   return [
-    "ChatCraft · CPU vs GPU Lab · schema v1",
+    "ChatCraft · CPU vs GPU Lab · schema v2",
     "Started: " + report.startedAt,
     "Device: " + report.environment.userAgent,
     "Viewport: " + report.environment.viewport + " · DPR " + report.environment.dpr.toFixed(2),
