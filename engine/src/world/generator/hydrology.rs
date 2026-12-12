@@ -16,6 +16,7 @@ pub enum DrainageError {
     EmptyDimensions,
     DimensionOverflow,
     LengthMismatch { expected: usize, actual: usize },
+    OutletLengthMismatch { expected: usize, actual: usize },
     NonFiniteElevation { index: usize },
     AccumulationOverflow { index: usize },
 }
@@ -28,6 +29,10 @@ impl fmt::Display for DrainageError {
             Self::LengthMismatch { expected, actual } => write!(
                 formatter,
                 "expected {expected} elevations, received {actual}"
+            ),
+            Self::OutletLengthMismatch { expected, actual } => write!(
+                formatter,
+                "expected {expected} outlet flags, received {actual}"
             ),
             Self::NonFiniteElevation { index } => {
                 write!(formatter, "elevation at index {index} is not finite")
@@ -93,10 +98,44 @@ impl DrainageGrid {
         let count = width
             .checked_mul(height)
             .ok_or(DrainageError::DimensionOverflow)?;
+        let mut outlets = vec![false; count];
+        for y in 0..height {
+            for x in 0..width {
+                if x == 0 || x + 1 == width || y == 0 || y + 1 == height {
+                    outlets[y * width + x] = true;
+                }
+            }
+        }
+        Self::with_outlets(width, height, elevations, &outlets)
+    }
+
+    /// Builds drainage toward explicit outlet cells.
+    ///
+    /// Ocean cells can be supplied as outlets by the hydrology layer. If no
+    /// outlet is supplied, the lowest cell becomes a deterministic inland
+    /// terminal sink, allowing a closed regional basin.
+    pub fn with_outlets(
+        width: usize,
+        height: usize,
+        elevations: &[f64],
+        outlets: &[bool],
+    ) -> Result<Self, DrainageError> {
+        if width == 0 || height == 0 {
+            return Err(DrainageError::EmptyDimensions);
+        }
+        let count = width
+            .checked_mul(height)
+            .ok_or(DrainageError::DimensionOverflow)?;
         if elevations.len() != count {
             return Err(DrainageError::LengthMismatch {
                 expected: count,
                 actual: elevations.len(),
+            });
+        }
+        if outlets.len() != count {
+            return Err(DrainageError::OutletLengthMismatch {
+                expected: count,
+                actual: outlets.len(),
             });
         }
         for (index, elevation) in elevations.iter().enumerate() {
@@ -110,21 +149,30 @@ impl DrainageGrid {
         let mut visited = vec![false; count];
         let mut frontier = BinaryHeap::new();
 
-        for y in 0..height {
-            for x in 0..width {
-                if x != 0 && x + 1 != width && y != 0 && y + 1 != height {
-                    continue;
-                }
-                let index = y * width + x;
-                if !visited[index] {
-                    visited[index] = true;
-                    filled_elevation[index] = elevations[index];
-                    frontier.push(FloodCell {
-                        elevation: elevations[index],
-                        index,
-                    });
-                }
+        for (index, &is_outlet) in outlets.iter().enumerate() {
+            if is_outlet {
+                visited[index] = true;
+                filled_elevation[index] = elevations[index];
+                frontier.push(FloodCell {
+                    elevation: elevations[index],
+                    index,
+                });
             }
+        }
+        if frontier.is_empty() {
+            let root = (0..count)
+                .min_by(|&left, &right| {
+                    elevations[left]
+                        .total_cmp(&elevations[right])
+                        .then_with(|| left.cmp(&right))
+                })
+                .expect("non-empty dimensions guarantee at least one cell");
+            visited[root] = true;
+            filled_elevation[root] = elevations[root];
+            frontier.push(FloodCell {
+                elevation: elevations[root],
+                index: root,
+            });
         }
 
         // Parents are popped before children. Reversing this order forwards
