@@ -490,7 +490,7 @@ impl LocationGenerator {
         let accepted: Vec<_> = proposed.iter().enumerate()
             .filter(|(index, candidate)| {
                 !proposed.iter().enumerate().any(|(other_index, other)| {
-                    if *index == other_index || other.rank >= candidate.rank {
+                    if *index == other_index || !proposal_precedes(other, candidate) {
                         return false;
                     }
                     let spacing = i128::from(candidate.spacing.max(other.spacing));
@@ -528,6 +528,20 @@ struct ProposedLocation {
     location: WorldLocation,
     spacing: u16,
     rank: u64,
+}
+
+fn proposal_precedes(a: &ProposedLocation, b: &ProposedLocation) -> bool {
+    (
+        a.rank,
+        a.location.position().y,
+        a.location.position().x,
+        a.location.kind().stable_code(),
+    ) < (
+        b.rank,
+        b.location.position().y,
+        b.location.position().x,
+        b.location.kind().stable_code(),
+    )
 }
 
 fn distance_squared(a: TileCoord, b: TileCoord) -> i128 {
