@@ -4,6 +4,7 @@ pub mod cache;
 pub mod chunk;
 pub mod coordinates;
 pub mod generator;
+pub mod locations;
 pub mod overview;
 pub mod region;
 pub mod region_storage;
@@ -28,6 +29,11 @@ pub use resources::{
     ResourceRule, ResourceSpawn,
 };
 pub use seed::WorldSeed;
+pub use locations::{
+    LOCATION_PLACEMENT_VERSION, LocationCatalog, LocationCatalogError, LocationCategory,
+    LocationComponent, LocationFootprint, LocationGenerator, LocationKind, LocationRule,
+    WorldLocation, WorldLocationId, WorldLocationOverview,
+};
 pub use site_candidates::{SiteCandidateError, SiteCandidateGenerator};
 pub use sites::{
     SITE_PLACEMENT_VERSION, SiteActivity, SiteCandidate, SiteCatalog, SiteCatalogError,
