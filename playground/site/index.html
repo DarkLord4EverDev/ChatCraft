@@ -33,7 +33,7 @@
         <div class="panel-note">More layers will appear as gameplay systems expose their world data.</div>
       </aside>
       <section class="map-column">
-        <div class="map-heading"><div><span class="eyebrow">PROCEDURAL WORLD</span><h1>World explorer</h1></div><div class="map-tools"><button id="stats-toggle" aria-controls="stats-panel" aria-expanded="false" title="Show performance statistics">Stats for nerds</button><button id="zoom-out" aria-label="Zoom out">−</button><span id="zoom-label">1×</span><button id="zoom-in" aria-label="Zoom in">+</button><button id="recenter" title="Recenter" aria-label="Recenter map">◎</button></div></div>
+        <div class="map-heading"><div><span class="eyebrow">PROCEDURAL WORLD</span><h1>World explorer</h1></div><div class="map-tools"><button id="zoom-out" aria-label="Zoom out">−</button><span id="zoom-label">1×</span><button id="zoom-in" aria-label="Zoom in">+</button><button id="recenter" title="Recenter" aria-label="Recenter map">◎</button></div></div>
         <div id="map-viewport" class="map-viewport" tabindex="0" role="region" aria-label="Interactive world map" aria-describedby="map-help">
           <canvas id="world-map-gpu" aria-hidden="true"></canvas>
           <canvas id="world-map" aria-hidden="true"></canvas>
@@ -41,8 +41,11 @@
           <div class="map-overlay top-left"><span id="chunk-count">Loading visible chunks…</span></div>
           <div class="map-overlay bottom-left" id="cursor-readout">X 0 · Y 0</div>
           <div class="map-overlay bottom-right">Drag to pan · Wheel to zoom</div>
+          <button id="stats-toggle" class="map-icon-button" type="button" aria-controls="stats-panel" aria-expanded="false" aria-label="Show performance statistics" title="Stats for nerds">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h17M8 16v-4m4 4V8m4 8v-6m4 6V4" /></svg>
+          </button>
           <section id="stats-panel" class="stats-panel" aria-label="Map performance statistics" hidden>
-            <header><strong>Stats for nerds</strong><span>LIVE</span></header>
+            <header><strong>Stats for nerds</strong><div><span>LIVE</span><button id="stats-copy" class="stats-copy-button" type="button" title="Copy all statistics">Copy</button></div></header>
             <dl>
               <dt>Renderer</dt><dd id="stat-renderer">—</dd>
               <dt>GPU</dt><dd id="stat-gpu">—</dd>
