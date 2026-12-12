@@ -33,6 +33,9 @@ let raf = 0;
 let lastMapDrawMs = 0;
 let mapRedraws = 0;
 let chunksGenerated = 0;
+let lastBitmapMs = 0;
+let totalBitmapMs = 0;
+let bitmapCreates = 0;
 const requestStarted = new Map();
 let chunkLatencySamples = [];
 let chunkGenerationSamples = [];
@@ -41,7 +44,7 @@ let statsLastUpdate = 0;
 let statsWindowStart = 0;
 let statsWindowFrames = 0;
 let displayFps = 0;
-const benchmark = { running: false, cancelled: false, report: "", scenario: "", generationSamples: [], latencySamples: [] };
+const benchmark = { running: false, cancelled: false, failed: "", report: "", scenario: "", generationSamples: [], latencySamples: [] };
 let benchmarkLockedControls = [];
 
 function validSeed() {
@@ -288,7 +291,11 @@ function handleWorker({ data }) {
     const current = new URLSearchParams(location.search).get("seed") || $("seed").value;
     if (data.key.startsWith(current + ":")) {
       const blob = new Blob([data.png], { type: "image/png" });
+      const bitmapStartedAt = performance.now();
       createImageBitmap(blob).then((bitmap) => {
+        lastBitmapMs = performance.now() - bitmapStartedAt;
+        totalBitmapMs += lastBitmapMs;
+        bitmapCreates++;
         if (data.key.startsWith(seed + ":")) {
           const old = cache.get(data.key);
           if (old) { gpuRenderer.remove(data.key); old.close(); }
@@ -413,6 +420,7 @@ async function copyStats() {
 
 
 function toggleBenchmark() {
+  if (benchmark.running) return;
   const panel = $("benchmark-panel");
   panel.hidden = !panel.hidden;
   $("benchmark-toggle").setAttribute("aria-expanded", String(!panel.hidden));
@@ -469,7 +477,8 @@ function average(values) {
 function benchmarkSnapshot() {
   const gpu = gpuRenderer.getInfo();
   return { generated: chunksGenerated, uploads: gpu.textureUploads, redraws: mapRedraws,
-    generation: [...benchmark.generationSamples], latency: [...benchmark.latencySamples] };
+    generation: [...benchmark.generationSamples], latency: [...benchmark.latencySamples],
+    uploadMs: gpu.totalUploadMs || 0, bitmapMs: totalBitmapMs, bitmapCreates };
 }
 function formatMetric(value) {
   return value === null || value === undefined ? "n/a" : value.toFixed(2) + " ms";
@@ -486,6 +495,7 @@ async function runBenchmarkScenario(name, action) {
   const generationSamples = after.generation.slice(Math.min(before.generation.length, after.generation.length));
   const latencySamples = after.latency.slice(Math.min(before.latency.length, after.latency.length));
   const generated = after.generated - before.generated;
+  if (settled.timedOut) benchmark.failed = name + " timed out while waiting for visible chunks.";
   const result = {
     name, elapsedMs: elapsed, chunks: generated,
     chunksPerSecond: elapsed > 0 ? generated * 1000 / elapsed : 0,
@@ -494,6 +504,10 @@ async function runBenchmarkScenario(name, action) {
     roundTripAvgMs: average(latencySamples) ?? average(after.latency),
     roundTripP95Ms: percentile(latencySamples.length ? latencySamples : after.latency, .95),
     textureUploads: after.uploads - before.uploads,
+    textureUploadMs: after.uploadMs - before.uploadMs,
+    bitmapCreates: after.bitmapCreates - before.bitmapCreates,
+    bitmapAvgMs: after.bitmapCreates > before.bitmapCreates
+      ? (after.bitmapMs - before.bitmapMs) / (after.bitmapCreates - before.bitmapCreates) : null,
     redraws: after.redraws - before.redraws,
     visibleChunks: settled.visible, completed: settled.ready, timedOut: !!settled.timedOut,
   };
@@ -515,8 +529,9 @@ function renderBenchmarkResults(report) {
         " · Throughput: " + item.chunksPerSecond.toFixed(2) + " chunks/s",
       "  Generation avg / p95: " + formatMetric(item.generationAvgMs) + " / " + formatMetric(item.generationP95Ms),
       "  Round-trip avg / p95: " + formatMetric(item.roundTripAvgMs) + " / " + formatMetric(item.roundTripP95Ms),
-      "  Texture uploads: " + item.textureUploads + " · Map redraws: " + item.redraws +
-        " · Visible chunks: " + item.visibleChunks,
+      "  Bitmap creation: " + item.bitmapCreates + " · avg " + formatMetric(item.bitmapAvgMs),
+      "  Texture uploads: " + item.textureUploads + " · upload time " + formatMetric(item.textureUploadMs),
+      "  Map redraws: " + item.redraws + " · Visible chunks: " + item.visibleChunks,
     ]),
     "",
     "Note: actions use the same normalized input handlers as map controls; timings include normal worker, bitmap, cache and renderer work.",
@@ -539,6 +554,7 @@ async function runBenchmark() {
   };
   benchmark.running = true;
   benchmark.cancelled = false;
+  benchmark.failed = "";
   $("benchmark-run").disabled = true;
   $("benchmark-stop").disabled = false;
   $("benchmark-copy").disabled = true;
@@ -562,20 +578,20 @@ async function runBenchmark() {
     benchmark.generationSamples = [];
     benchmark.latencySamples = [];
     scenarios.push(await runBenchmarkScenario("Default generation", null));
-    $("benchmark-progress-bar").style.width = "25%";
-    if (!benchmark.cancelled) {
+    $("benchmark-progress-bar").style.width = "20%";
+    if (!benchmark.cancelled && !benchmark.failed) {
       scenarios.push(await runBenchmarkScenario("Zoom in", async () => {
         applyMapInput({ type: "zoom", factor: 2 });
       }));
       $("benchmark-progress-bar").style.width = "50%";
     }
-    if (!benchmark.cancelled) {
+    if (!benchmark.cancelled && !benchmark.failed) {
       scenarios.push(await runBenchmarkScenario("Zoom out", async () => {
         applyMapInput({ type: "zoom", factor: .5 });
       }));
       $("benchmark-progress-bar").style.width = "75%";
     }
-    if (!benchmark.cancelled) {
+    if (!benchmark.cancelled && !benchmark.failed) {
       scenarios.push(await runBenchmarkScenario("Pan around", async () => {
         const dx = canvas.width / zoom * .32, dy = canvas.height / zoom * .22;
         applyMapInput({ type: "pan-by", dx, dy });
@@ -585,7 +601,7 @@ async function runBenchmark() {
       }));
       $("benchmark-progress-bar").style.width = "100%";
     }
-    if (!benchmark.cancelled) {
+    if (!benchmark.cancelled && !benchmark.failed) {
       scenarios.push(await runBenchmarkScenario("Combined navigation", async () => {
         applyMapInput({ type: "zoom", factor: 1.5 });
         const first = await waitForVisibleChunks();
@@ -605,9 +621,10 @@ async function runBenchmark() {
     };
     benchmark.report = renderBenchmarkResults(report);
     $("benchmark-results").textContent = benchmark.report;
-    $("benchmark-state").textContent = benchmark.cancelled ? "STOPPED" : "COMPLETE";
-    $("benchmark-status").textContent = benchmark.cancelled
-      ? "Stopped. The original map view has been restored."
+    $("benchmark-state").textContent = benchmark.failed ? "FAILED" : benchmark.cancelled ? "STOPPED" : "COMPLETE";
+    $("benchmark-status").textContent = benchmark.failed
+      ? benchmark.failed + " Original map view restored."
+      : benchmark.cancelled ? "Stopped. The original map view has been restored."
       : "Finished. The original map view has been restored.";
     // Restore the original world and controls; benchmark cache contents are discarded.
     $("seed").value = original.seed;
@@ -683,7 +700,7 @@ function keyboardMap(event) {
     applyMapInput({ type: "zoom", factor: 1 / 1.5 });
   } else if (key === "Home") {
     event.preventDefault();
-    panTo(0, 0);
+    applyMapInput({ type: "pan-to", x: 0, y: 0 });
   } else if (key === "Enter" || key === " ") {
     event.preventDefault();
     inspectWorldAt(centerX, centerY);
