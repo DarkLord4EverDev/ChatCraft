@@ -162,3 +162,8 @@ button:focus-visible,input:focus-visible,a:focus-visible,#map-viewport:focus-vis
 
 .contours{border:1px solid #607060;background:linear-gradient(135deg,transparent 42%,#1f2b22 43%,#1f2b22 57%,transparent 58%)}
 .layer-swatch.rivers{background:linear-gradient(135deg,#4b9db8,#a5d4d8);border-radius:2px}
+/* GPU tile surface and transparent 2D interaction-overlay surface. */
+.map-viewport { isolation: isolate; }
+.map-viewport canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#world-map-gpu { z-index: 0; }
+#world-map { z-index: 1; }

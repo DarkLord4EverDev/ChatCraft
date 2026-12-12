@@ -36,6 +36,7 @@ jobs:
       - name: Check browser module syntax
         run: |
           node --input-type=module --check < playground/site/app.js
+          node --input-type=module --check < playground/site/gpu-renderer.js
           node --input-type=module --check < playground/site/worker.js
       - name: Install matching wasm-bindgen CLI
         run: cargo install wasm-bindgen-cli --version 0.2.100 --locked

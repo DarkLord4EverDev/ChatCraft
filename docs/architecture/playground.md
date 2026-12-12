@@ -27,4 +27,4 @@ The client may cache immutable generated summaries and image results. It must no
 
 ## Current delivery choice
 
-The published Playground currently runs the Rust world engine in a browser through WebAssembly and is deployed as a static GitHub Pages site. These are replaceable delivery choices, not requirements of the world model. Build and deployment procedures belong in the developer reference.
+The published Playground currently runs the Rust world engine in a browser through WebAssembly and is deployed as a static GitHub Pages site. Cached map tiles are composited with WebGL 2 when available; Canvas 2D remains the fallback and draws interaction overlays. These are replaceable delivery choices, not requirements of the world model. Build and deployment procedures belong in the developer reference.

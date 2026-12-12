@@ -25,3 +25,17 @@ Biome, elevation, hydrology, resources, sites and structures are separate data l
 The current renderer produces image data for a bounded viewport. Callers own file output, transport, presentation and caching. Large viewports and simultaneous requests consume memory and CPU. Clients should request visible areas plus a small prefetch margin, bound image caches and discard stale responses.
 
 Current limitations: provisional biome thresholds; globally discontinuous hydrology; resource and mutable player-state layers not integrated into the map overview; incomplete labels, cartographic styling and aggregate statistical LOD.
+
+
+## Browser GPU presentation
+
+The Playground can use a WebGL 2 textured-tile compositor for cached chunk
+images. Each generated chunk image is uploaded once while its bitmap cache
+entry is retained, then drawn as a textured quad. Grid lines, sites, structures
+and interaction overlays remain on Canvas 2D.
+
+This is a presentation optimization, not GPU world generation. Rust remains
+the reference implementation for terrain, climate, biome, hydrology and
+placement data. Browsers without WebGL 2 use the Canvas 2D tile renderer.
+A future WebGPU compute backend must be designed separately and validated
+against the CPU reference before it can generate authoritative world data.
