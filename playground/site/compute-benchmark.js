@@ -97,14 +97,13 @@ function waitForQuery(gl, timer, query) {
     requestAnimationFrame(poll);
   });
 }
-function waitForFence(gl, sync) {
+function waitForFence(gl, sync, startedAt) {
   return new Promise((resolve) => {
-    const started = performance.now();
     const poll = () => {
       const status = gl.clientWaitSync(sync, 0, 0);
       if (status === gl.ALREADY_SIGNALED || status === gl.CONDITION_SATISFIED) {
         gl.deleteSync(sync);
-        resolve(performance.now() - started);
+        resolve(performance.now() - startedAt);
       } else if (status === gl.WAIT_FAILED || performance.now() - started > 10000) {
         gl.deleteSync(sync);
         resolve(null);
@@ -137,7 +136,7 @@ async function gpuShader(width, height, iterations, samples) {
       const elapsed = await waitForQuery(gl, timer, query);
       if (index >= 2) { if (elapsed === null) disjointSamples++; else gpuTimes.push(elapsed); }
     } else if (fence) {
-      const elapsed = await waitForFence(gl, fence);
+      const elapsed = await waitForFence(gl, fence, started);
       if (index >= 2 && elapsed !== null) completionTimes.push(elapsed);
     }
   }
