@@ -1,16 +1,17 @@
 name: Documentation
+
 on:
   pull_request:
     paths: ["docs/**", "mkdocs.yml", "requirements-docs.txt", ".github/workflows/docs.yml"]
-  push:
-    branches: [main]
-    paths: ["docs/**", "mkdocs.yml", "requirements-docs.txt", ".github/workflows/docs.yml"]
   workflow_dispatch:
+
 permissions:
   contents: read
+
 concurrency:
   group: docs-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
 jobs:
   validate:
     name: Validate technical wiki
