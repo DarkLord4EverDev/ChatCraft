@@ -16,7 +16,7 @@ The current pipeline is:
 6. Classify land samples as river, lake, wetland, dry basin or no visible water feature.
 7. Let the renderer display those classifications without making them gameplay state.
 
-River channels emerge from accumulated upstream water, so a dry local climate can still carry a river when wetter upstream areas contribute enough runoff. Lakes form where a sufficiently deep depression retains enough water, or where a closed inland sink collects sufficient runoff. Humid, flowing lowlands can become wetlands; deep depressions without enough water remain dry basins.
+River channels emerge from accumulated upstream water, so a dry local climate can still carry a river when wetter upstream areas contribute enough runoff. Lakes form where a sufficiently deep depression has enough mean catchment water availability, or where a closed inland sink collects sufficient runoff from a sufficiently wet catchment. Humid, flowing lowlands can become wetlands; deep depressions without enough water remain dry basins.
 
 ## Current feature semantics
 
