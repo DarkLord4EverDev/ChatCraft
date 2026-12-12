@@ -8,6 +8,11 @@ export class WebGlMapRenderer {
     this.buffer = null;
     this.textures = new Map();
     this.available = false;
+    this.frameDrawCalls = 0;
+    this.totalDrawCalls = 0;
+    this.textureUploads = 0;
+    this.textureBytes = 0;
+    this.lastUploadMs = 0;
     this.initialize();
   }
 
@@ -93,6 +98,7 @@ export class WebGlMapRenderer {
   upload(key, bitmap) {
     if (!this.available) return false;
     const gl = this.gl;
+    const uploadStartedAt = performance.now();
     try {
       let texture = this.textures.get(key);
       if (!texture) {
@@ -111,6 +117,9 @@ export class WebGlMapRenderer {
         this.textures.delete(key);
         return false;
       }
+      this.textureUploads++;
+      this.textureBytes += bitmap.width * bitmap.height * 4;
+      this.lastUploadMs = performance.now() - uploadStartedAt;
       return true;
     } catch {
       return false;
@@ -127,6 +136,7 @@ export class WebGlMapRenderer {
   beginFrame(width, height) {
     if (!this.available) return;
     const gl = this.gl;
+    this.frameDrawCalls = 0;
     gl.viewport(0, 0, width, height);
     gl.clearColor(0.043, 0.075, 0.055, 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -146,7 +156,31 @@ export class WebGlMapRenderer {
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.uniform4f(this.rectLocation, x, y, width, height);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
+    this.frameDrawCalls++;
+    this.totalDrawCalls++;
     return true;
+  }
+
+  getInfo() {
+    let renderer = null;
+    if (this.available) {
+      try {
+        const extension = this.gl.getExtension("WEBGL_debug_renderer_info");
+        if (extension) renderer = this.gl.getParameter(extension.UNMASKED_RENDERER_WEBGL);
+      } catch {
+        // Browsers may intentionally hide hardware identifiers.
+      }
+    }
+    return {
+      available: this.available,
+      renderer,
+      textureCount: this.textures.size,
+      textureBytes: this.textureBytes,
+      frameDrawCalls: this.frameDrawCalls,
+      totalDrawCalls: this.totalDrawCalls,
+      textureUploads: this.textureUploads,
+      lastUploadMs: this.lastUploadMs,
+    };
   }
 
   dispose() {
