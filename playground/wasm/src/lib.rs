@@ -70,6 +70,27 @@ impl WorldRenderer {
         }
     }
 
+    /// Render the cartographic terrain style for one 64x64 viewport tile.
+    pub fn render_cartographic_chunk(
+        &self,
+        origin_x: i64,
+        origin_y: i64,
+        scale: u32,
+        contours: bool,
+        rivers: bool,
+    ) -> Result<Vec<u8>, JsValue> {
+        self.renderer
+            .render_cartographic_png(
+                TileCoord::new(origin_x, origin_y),
+                64,
+                64,
+                scale,
+                contours,
+                rivers,
+            )
+            .map_err(|error| JsValue::from_str(&error.to_string()))
+    }
+
     /// Return a versioned, deterministic overview of sites and structures in a chunk.
     pub fn inspect_chunk(&self, chunk_x: i64, chunk_y: i64) -> Result<String, JsValue> {
         let coord = ChunkCoord::new(chunk_x, chunk_y);
@@ -183,8 +204,8 @@ mod tests {
     #[test]
     fn renderer_reuses_fields_and_produces_valid_png() {
         let renderer = WorldRenderer::new(42).unwrap();
-        let first = renderer.render_chunk(-64, 128, 1, false).unwrap();
-        let second = renderer.render_chunk(-64, 128, 1, false).unwrap();
+        let first = renderer.render_cartographic_chunk(-64, 128, 1, false, true).unwrap();
+        let second = renderer.render_cartographic_chunk(-64, 128, 1, false, true).unwrap();
         assert_eq!(&first[..8], b"\x89PNG\r\n\x1a\n");
         assert_eq!(first, second);
     }

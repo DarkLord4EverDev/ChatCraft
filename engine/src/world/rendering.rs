@@ -5,7 +5,7 @@
 
 use super::coordinates::TileCoord;
 use super::generator::{
-    Biome, ClimateConfig, ClimateConfigError, ClimateGenerator, TerrainGenerationError,
+    Biome, ClimateConfig, ClimateConfigError, ClimateGenerator, DrainageGrid, TerrainGenerationError,
     TerrainGenerator, classify_biome,
 };
 use super::seed::WorldSeed;
@@ -349,6 +349,164 @@ impl BiomeRenderer {
             biomes,
         })
     }
+
+    /// Render a terrain-aware illustrated map using elevation, slope, biome,
+    /// coastal depth and a local drainage solution. The one-sample halo keeps
+    /// relief and feature edges consistent at adjacent chunk boundaries.
+    pub fn render_cartographic_png(
+        &self,
+        origin: TileCoord,
+        width: usize,
+        height: usize,
+        scale: u32,
+        show_biome_edges: bool,
+        show_rivers: bool,
+    ) -> Result<Vec<u8>, MapRenderError> {
+        if width == 0 || height == 0 || scale == 0 {
+            return Err(MapRenderError::InvalidDimensions);
+        }
+        let png_width = u32::try_from(width).map_err(|_| MapRenderError::InvalidDimensions)?;
+        let png_height = u32::try_from(height).map_err(|_| MapRenderError::InvalidDimensions)?;
+        let halo = i64::from(scale);
+        let sample_origin = TileCoord::new(
+            origin.x.checked_sub(halo).ok_or(MapRenderError::CoordinateOverflow)?,
+            origin.y.checked_sub(halo).ok_or(MapRenderError::CoordinateOverflow)?,
+        );
+        let sample_width = width.checked_add(2).ok_or(MapRenderError::InvalidDimensions)?;
+        let sample_height = height.checked_add(2).ok_or(MapRenderError::InvalidDimensions)?;
+        let count = sample_width.checked_mul(sample_height).ok_or(MapRenderError::InvalidDimensions)?;
+        let mut elevations = Vec::new();
+        let mut continentalness = Vec::new();
+        let mut biomes = Vec::new();
+        elevations.try_reserve_exact(count).map_err(|_| MapRenderError::AllocationFailed)?;
+        continentalness.try_reserve_exact(count).map_err(|_| MapRenderError::AllocationFailed)?;
+        biomes.try_reserve_exact(count).map_err(|_| MapRenderError::AllocationFailed)?;
+
+        for row in 0..sample_height {
+            let offset_y = i64::try_from(row).map_err(|_| MapRenderError::CoordinateOverflow)?
+                .checked_mul(halo).ok_or(MapRenderError::CoordinateOverflow)?;
+            let y = sample_origin.y.checked_add(offset_y).ok_or(MapRenderError::CoordinateOverflow)?;
+            for column in 0..sample_width {
+                let offset_x = i64::try_from(column).map_err(|_| MapRenderError::CoordinateOverflow)?
+                    .checked_mul(halo).ok_or(MapRenderError::CoordinateOverflow)?;
+                let x = sample_origin.x.checked_add(offset_x).ok_or(MapRenderError::CoordinateOverflow)?;
+                let terrain = self.terrain.sample_at(x as f64, y as f64);
+                let climate = self.climate.sample_at(x as f64, y as f64, terrain);
+                elevations.push(terrain.elevation);
+                continentalness.push(terrain.continentalness);
+                biomes.push(classify_biome(terrain, climate));
+            }
+        }
+
+        // DrainageGrid treats this bounded window's perimeter as outlets.
+        // River accents are therefore deliberately cartographic/local until a
+        // cross-region hydrology network is implemented.
+        let river_mask = if show_rivers {
+            Some(DrainageGrid::new(sample_width, sample_height, &elevations)
+                .map_err(|_| MapRenderError::InvalidDimensions)?
+                .river_mask(18))
+        } else {
+            None
+        };
+        let pixel_count = width.checked_mul(height).and_then(|n| n.checked_mul(3))
+            .ok_or(MapRenderError::InvalidDimensions)?;
+        let mut pixels = Vec::new();
+        pixels.try_reserve_exact(pixel_count).map_err(|_| MapRenderError::AllocationFailed)?;
+
+        for y in 1..(height + 1) {
+            for x in 1..(width + 1) {
+                let index = y * sample_width + x;
+                let elevation = elevations[index];
+                let land = continentalness[index] > -0.16;
+                let dx = elevations[index + 1] - elevations[index - 1];
+                let dy = elevations[index + sample_width] - elevations[index - sample_width];
+                let slope = (dx * dx + dy * dy).sqrt();
+                // Soft northwest lighting gives continuous, inexpensive hillshade.
+                let illumination = (0.94 - dx * 1.9 - dy * 2.5).clamp(0.58, 1.28);
+                let mut color = if !land {
+                    let depth = ((-continentalness[index] - 0.16) / 0.84).clamp(0.0, 1.0);
+                    blend_rgb([82.0, 164.0, 174.0], [24.0, 68.0, 111.0], depth * 0.9)
+                } else {
+                    let base = cartographic_biome_color(biomes[index], elevation);
+                    let relief = if elevation > 0.58 {
+                        (1.0 + (elevation - 0.58) * 0.38).clamp(1.0, 1.15)
+                    } else { 1.0 };
+                    let mut shaded = scale_rgb(base, illumination * relief);
+                    if elevation < -0.12 {
+                        shaded = blend_rgb(shaded, [67.0, 137.0, 143.0], ((-elevation - 0.12) * 1.7).clamp(0.0, 0.34));
+                    }
+                    if slope > 0.12 {
+                        shaded = blend_rgb(shaded, [55.0, 62.0, 57.0], ((slope - 0.12) * 0.65).clamp(0.0, 0.16));
+                    }
+                    shaded
+                };
+
+                // Pale shallows and sand-colored beaches soften the coastline.
+                if land && elevation < -0.12 {
+                    color = blend_rgb(color, [196.0, 184.0, 137.0], ((-elevation - 0.12) * 1.6).clamp(0.0, 0.42));
+                }
+                if land && river_mask.as_ref().is_some_and(|mask| mask[index]) {
+                    color = blend_rgb(color, [78.0, 166.0, 190.0], 0.84);
+                }
+                if show_biome_edges
+                    && (biomes[index] != biomes[index - 1]
+                        || biomes[index] != biomes[index - sample_width])
+                {
+                    color = blend_rgb(color, [30.0, 48.0, 43.0], 0.24);
+                }
+                pixels.extend_from_slice(&color);
+            }
+        }
+
+        let mut output = Vec::new();
+        {
+            let mut encoder = png::Encoder::new(&mut output, png_width, png_height);
+            encoder.set_color(png::ColorType::Rgb);
+            encoder.set_depth(png::BitDepth::Eight);
+            let mut writer = encoder.write_header()?;
+            writer.write_image_data(&pixels)?;
+        }
+        Ok(output)
+    }
+}
+
+fn blend_rgb(a: [f64; 3], b: [f64; 3], amount: f64) -> [u8; 3] {
+    let t = amount.clamp(0.0, 1.0);
+    [
+        (a[0] + (b[0] - a[0]) * t).round() as u8,
+        (a[1] + (b[1] - a[1]) * t).round() as u8,
+        (a[2] + (b[2] - a[2]) * t).round() as u8,
+    ]
+}
+
+fn scale_rgb(color: [f64; 3], amount: f64) -> [u8; 3] {
+    [
+        (color[0] * amount).clamp(0.0, 255.0).round() as u8,
+        (color[1] * amount).clamp(0.0, 255.0).round() as u8,
+        (color[2] * amount).clamp(0.0, 255.0).round() as u8,
+    ]
+}
+
+fn cartographic_biome_color(biome: Biome, elevation: f64) -> [f64; 3] {
+    let base = match biome {
+        Biome::Ocean => [47.0, 111.0, 142.0],
+        Biome::Beach => [218.0, 198.0, 145.0],
+        Biome::Desert => [205.0, 158.0, 91.0],
+        Biome::Grassland => [139.0, 174.0, 103.0],
+        Biome::Forest => [62.0, 112.0, 76.0],
+        Biome::Taiga => [91.0, 133.0, 119.0],
+        Biome::Tundra => [174.0, 190.0, 177.0],
+        Biome::Swamp => [88.0, 119.0, 83.0],
+        Biome::Mountain => [139.0, 139.0, 130.0],
+    };
+    if elevation > 0.66 {
+        let t = ((elevation - 0.66) * 0.9).clamp(0.0, 0.68);
+        [
+            base[0] + (221.0 - base[0]) * t,
+            base[1] + (222.0 - base[1]) * t,
+            base[2] + (207.0 - base[2]) * t,
+        ]
+    } else { base }
 }
 
 /// One-character legend for BiomeMap::to_ascii.
