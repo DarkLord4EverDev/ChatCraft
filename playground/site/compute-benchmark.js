@@ -88,28 +88,30 @@ function createGpuContext(width, height, iterations) {
 function waitForQuery(gl, timer, query) {
   return new Promise((resolve) => {
     const poll = () => {
-      if (!gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) { requestAnimationFrame(poll); return; }
+      if (!gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) { setTimeout(poll, 0); return; }
       const disjoint = gl.getParameter(timer.GPU_DISJOINT_EXT);
       const nanoseconds = gl.getQueryParameter(query, gl.QUERY_RESULT);
       gl.deleteQuery(query);
       resolve(disjoint ? null : nanoseconds / 1e6);
     };
-    requestAnimationFrame(poll);
+    setTimeout(poll, 0);
   });
 }
 function waitForFence(gl, sync, startedAt) {
   return new Promise((resolve) => {
+    let pollCount = 0;
     const poll = () => {
+      pollCount++;
       const status = gl.clientWaitSync(sync, 0, 0);
       if (status === gl.ALREADY_SIGNALED || status === gl.CONDITION_SATISFIED) {
         gl.deleteSync(sync);
-        resolve(performance.now() - startedAt);
+        resolve({ completionMs: performance.now() - startedAt, pollCount });
       } else if (status === gl.WAIT_FAILED || performance.now() - startedAt > 10000) {
         gl.deleteSync(sync);
-        resolve(null);
-      } else requestAnimationFrame(poll);
+        resolve({ completionMs: null, pollCount });
+      } else setTimeout(poll, 0);
     };
-    requestAnimationFrame(poll);
+    setTimeout(poll, 0);
   });
 }
 async function gpuShader(width, height, iterations, samples) {
@@ -120,7 +122,7 @@ async function gpuShader(width, height, iterations, samples) {
   const { gl, timer } = context;
   gl.bindFramebuffer(gl.FRAMEBUFFER, context.framebuffer);
   gl.viewport(0, 0, width, height);
-  const gpuTimes = [], submitTimes = [], completionTimes = [];
+  const gpuTimes = [], submitTimes = [], completionTimes = [], pollCounts = [];
   let disjointSamples = 0;
   for (let index = 0; index < samples + 2; index++) {
     let query = null;
@@ -136,15 +138,19 @@ async function gpuShader(width, height, iterations, samples) {
       const elapsed = await waitForQuery(gl, timer, query);
       if (index >= 2) { if (elapsed === null) disjointSamples++; else gpuTimes.push(elapsed); }
     } else if (fence) {
-      const elapsed = await waitForFence(gl, fence, started);
-      if (index >= 2 && elapsed !== null) completionTimes.push(elapsed);
+      const result = await waitForFence(gl, fence, started);
+      if (index >= 2) {
+        if (result.completionMs !== null) completionTimes.push(result.completionMs);
+        pollCounts.push(result.pollCount);
+      }
     }
   }
   gl.deleteFramebuffer(context.framebuffer); gl.deleteTexture(context.texture); gl.deleteProgram(context.program); gl.deleteVertexArray(context.vao);
   const gpuMedianMs = percentile(gpuTimes, .5);
   return { available: true, reason: null, timerQuerySupported: !!timer, gpuMedianMs,
     submitMedianMs: percentile(submitTimes, .5), gpuSamples: gpuTimes.length,
-    completionMedianMs: percentile(completionTimes, .5), completionSamples: completionTimes.length,
+    completionMedianMs: percentile(completionTimes, .5), completionP95Ms: percentile(completionTimes, .95),
+    completionSamples: completionTimes.length, fencePollMedian: percentile(pollCounts, .5),
     disjointSamples, gpuMegapixelsPerSecond: gpuMedianMs > 0 ? width * height / gpuMedianMs / 1000 : null };
 }
 export async function runComputeComparison({ width = 160, height = 160, iterations = 28, samples = 5 } = {}) {
