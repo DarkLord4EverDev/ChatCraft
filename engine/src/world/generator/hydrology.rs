@@ -1,7 +1,7 @@
 //! Depression-conditioned drainage and flow accumulation.
 //!
-//! The finite input boundary is treated as an outlet boundary. This is a
-//! local-window primitive, not yet a cross-region hydrology pipeline.
+//! Supports explicit outlet cells and a deterministic closed-basin fallback.
+//! The solver is local to its input window, not a cross-region hydrology pipeline.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -9,7 +9,7 @@ use std::error::Error;
 use std::fmt;
 
 /// Version of the deterministic priority-flood drainage algorithm.
-pub const DRAINAGE_ALGORITHM_VERSION: u32 = 1;
+pub const DRAINAGE_ALGORITHM_VERSION: u32 = 2;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DrainageError {
@@ -236,7 +236,7 @@ impl DrainageGrid {
         self.height
     }
 
-    /// Returns the downstream row-major index, or None for a boundary outlet.
+    /// Returns the downstream row-major index, or None for an outlet or terminal sink.
     #[must_use]
     pub fn downstream(&self, index: usize) -> Option<usize> {
         self.downstream.get(index).copied().flatten()
@@ -334,6 +334,44 @@ mod tests {
         assert_eq!(grid.depression_depth(0), Some(0.0));
         assert_eq!(grid.flow_accumulation(0), Some(1));
         assert_eq!(grid.river_mask(2), vec![false]);
+    }
+
+    #[test]
+    fn explicit_interior_outlet_collects_the_whole_catchment() {
+        let elevations = [1.0; 9];
+        let mut outlets = [false; 9];
+        outlets[4] = true;
+        let grid = DrainageGrid::with_outlets(3, 3, &elevations, &outlets).unwrap();
+        assert_eq!(grid.downstream(4), None);
+        assert_eq!(grid.flow_accumulation(4), Some(9));
+        for index in 0..9 {
+            assert!(reaches_boundary_or_outlet(&grid, index, 4));
+        }
+    }
+
+    #[test]
+    fn no_explicit_outlets_create_a_deterministic_lowest_cell_sink() {
+        let elevations = [9.0, 8.0, 7.0, 8.0, 6.0, 5.0, 7.0, 5.0, 0.0];
+        let grid = DrainageGrid::with_outlets(3, 3, &elevations, &[false; 9]).unwrap();
+        assert_eq!(grid.downstream(8), None);
+        assert_eq!(grid.flow_accumulation(8), Some(9));
+        for index in 0..9 {
+            assert!(reaches_boundary_or_outlet(&grid, index, 8));
+        }
+    }
+
+    fn reaches_boundary_or_outlet(grid: &DrainageGrid, start: usize, outlet: usize) -> bool {
+        let mut current = start;
+        for _ in 0..=grid.width() * grid.height() {
+            if current == outlet {
+                return true;
+            }
+            let Some(next) = grid.downstream(current) else {
+                return false;
+            };
+            current = next;
+        }
+        false
     }
 
     #[test]
