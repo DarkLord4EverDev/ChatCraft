@@ -148,7 +148,7 @@ impl TerrainGenerator {
         let ridge_strength = 1.0 - ridge_noise.abs();
         let erosion_factor = 1.0 - erosion * 0.55;
         let mountain_relief =
-            ((ridge_strength - 0.48).max(0.0) * 1.1 * erosion_factor * land_weight);
+            (ridge_strength - 0.48).max(0.0) * 1.1 * erosion_factor * land_weight;
         let elevation = (continentalness * 0.78 + detail * 0.18 + mountain_relief).clamp(-1.0, 1.0);
 
         TerrainSample {
@@ -211,7 +211,7 @@ mod tests {
 
     #[test]
     fn shaped_terrain_is_finite_bounded_and_seed_deterministic() {
-        let seed = WorldSeed::new(0xC0A5_7A1);
+        let seed = WorldSeed::new(0x0C0A_57A1);
         let first = TerrainGenerator::new(seed).unwrap();
         let second = TerrainGenerator::new(seed).unwrap();
         for y in (-20_000..=20_000).step_by(1_000) {
