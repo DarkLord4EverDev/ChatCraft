@@ -643,6 +643,7 @@ impl LocationCatalog {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn location_rule(
     kind: LocationKind,
     category: LocationCategory,
