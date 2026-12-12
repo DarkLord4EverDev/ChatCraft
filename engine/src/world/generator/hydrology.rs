@@ -18,6 +18,7 @@ pub enum DrainageError {
     LengthMismatch { expected: usize, actual: usize },
     OutletLengthMismatch { expected: usize, actual: usize },
     NonFiniteElevation { index: usize },
+    NonFiniteContribution { index: usize },
     AccumulationOverflow { index: usize },
 }
 
@@ -36,6 +37,9 @@ impl fmt::Display for DrainageError {
             ),
             Self::NonFiniteElevation { index } => {
                 write!(formatter, "elevation at index {index} is not finite")
+            }
+            Self::NonFiniteContribution { index } => {
+                write!(formatter, "flow contribution at index {index} is not finite")
             }
             Self::AccumulationOverflow { index } => {
                 write!(formatter, "flow accumulation overflowed at index {index}")
@@ -84,6 +88,7 @@ pub struct DrainageGrid {
     filled_elevation: Vec<f64>,
     depression_depth: Vec<f64>,
     flow_accumulation: Vec<u64>,
+    visit_order: Vec<usize>,
 }
 
 impl DrainageGrid {
@@ -224,6 +229,7 @@ impl DrainageGrid {
             filled_elevation,
             depression_depth,
             flow_accumulation,
+            visit_order,
         })
     }
 
@@ -258,6 +264,35 @@ impl DrainageGrid {
     #[must_use]
     pub fn flow_accumulation(&self, index: usize) -> Option<u64> {
         self.flow_accumulation.get(index).copied()
+    }
+
+    /// Accumulates per-cell contributions along the solved drainage graph.
+    ///
+    /// Contributions are propagated in the same reverse visit order used by
+    /// cell-count accumulation, avoiding a second graph sort.
+    pub fn accumulate_weighted(
+        &self,
+        contributions: &[f64],
+    ) -> Result<Vec<f64>, DrainageError> {
+        if contributions.len() != self.downstream.len() {
+            return Err(DrainageError::LengthMismatch {
+                expected: self.downstream.len(),
+                actual: contributions.len(),
+            });
+        }
+        for (index, contribution) in contributions.iter().enumerate() {
+            if !contribution.is_finite() {
+                return Err(DrainageError::NonFiniteContribution { index });
+            }
+        }
+
+        let mut accumulated = contributions.to_vec();
+        for &index in self.visit_order.iter().rev() {
+            if let Some(target) = self.downstream[index] {
+                accumulated[target] += accumulated[index];
+            }
+        }
+        Ok(accumulated)
     }
 
     /// Returns a row-major drainage mask using an inclusive flow threshold.
