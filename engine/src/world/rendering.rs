@@ -478,7 +478,7 @@ impl BiomeRenderer {
             diagnostics.drainage_solve_ms += solve_started.elapsed().as_secs_f64() * 1000.0;
             diagnostics.river_regions_built += 1;
         }
-        let mask: Rc<[bool]> = mask.into();
+        let mask: Rc<[WaterFeature]> = mask.into();
         let mut cache = self.river_cache.borrow_mut();
         if cache.len() >= HYDROLOGY_CACHE_CAPACITY {
             self.last_render_diagnostics
