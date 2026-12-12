@@ -671,7 +671,11 @@ impl BiomeRenderer {
                     let border = biome_border_color(biomes[index]);
                     color = blend_rgb(
                         color,
-                        [f64::from(border[0]), f64::from(border[1]), f64::from(border[2])],
+                        [
+                            f64::from(border[0]),
+                            f64::from(border[1]),
+                            f64::from(border[2]),
+                        ],
                         0.68,
                     );
                 }
@@ -731,9 +735,8 @@ fn river_region_origin(
 /// neutral white/black preserves the biome's hue while maintaining contrast.
 fn biome_border_color(biome: Biome) -> [u8; 3] {
     let color = biome_color(biome);
-    let luminance = f64::from(color[0]) * 0.2126
-        + f64::from(color[1]) * 0.7152
-        + f64::from(color[2]) * 0.0722;
+    let luminance =
+        f64::from(color[0]) * 0.2126 + f64::from(color[1]) * 0.7152 + f64::from(color[2]) * 0.0722;
     let target = if luminance < 145.0 { 255.0 } else { 0.0 };
     let amount = if luminance < 145.0 { 0.36 } else { 0.28 };
     [
@@ -894,11 +897,21 @@ mod tests {
     fn biome_border_colors_are_derived_from_their_fill_colors() {
         let forest = biome_border_color(Biome::Forest);
         let forest_fill = biome_color(Biome::Forest);
-        assert!(forest.iter().zip(forest_fill).all(|(border, fill)| *border > fill));
+        assert!(
+            forest
+                .iter()
+                .zip(forest_fill)
+                .all(|(border, fill)| *border > fill)
+        );
 
         let beach = biome_border_color(Biome::Beach);
         let beach_fill = biome_color(Biome::Beach);
-        assert!(beach.iter().zip(beach_fill).all(|(border, fill)| *border < fill));
+        assert!(
+            beach
+                .iter()
+                .zip(beach_fill)
+                .all(|(border, fill)| *border < fill)
+        );
 
         for biome in [
             Biome::Ocean,
