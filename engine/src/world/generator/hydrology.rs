@@ -1,7 +1,7 @@
 //! Depression-conditioned drainage and flow accumulation.
 //!
-//! The finite input boundary is treated as an outlet boundary. This is a
-//! local-window primitive, not yet a cross-region hydrology pipeline.
+//! Supports explicit outlet cells and a deterministic closed-basin fallback.
+//! The solver is local to its input window, not a cross-region hydrology pipeline.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -9,14 +9,16 @@ use std::error::Error;
 use std::fmt;
 
 /// Version of the deterministic priority-flood drainage algorithm.
-pub const DRAINAGE_ALGORITHM_VERSION: u32 = 1;
+pub const DRAINAGE_ALGORITHM_VERSION: u32 = 2;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DrainageError {
     EmptyDimensions,
     DimensionOverflow,
     LengthMismatch { expected: usize, actual: usize },
+    OutletLengthMismatch { expected: usize, actual: usize },
     NonFiniteElevation { index: usize },
+    NonFiniteContribution { index: usize },
     AccumulationOverflow { index: usize },
 }
 
@@ -29,8 +31,18 @@ impl fmt::Display for DrainageError {
                 formatter,
                 "expected {expected} elevations, received {actual}"
             ),
+            Self::OutletLengthMismatch { expected, actual } => write!(
+                formatter,
+                "expected {expected} outlet flags, received {actual}"
+            ),
             Self::NonFiniteElevation { index } => {
                 write!(formatter, "elevation at index {index} is not finite")
+            }
+            Self::NonFiniteContribution { index } => {
+                write!(
+                    formatter,
+                    "flow contribution at index {index} is not finite"
+                )
             }
             Self::AccumulationOverflow { index } => {
                 write!(formatter, "flow accumulation overflowed at index {index}")
@@ -69,8 +81,8 @@ impl Ord for FloodCell {
 /// A priority-flood drainage solution for a rectangular elevation window.
 ///
 /// Interior cells route to a previously visited neighbor, producing an
-/// acyclic drainage forest rooted at boundary outlets. Flow accumulation is
-/// local to this input window and excludes inflow from outside it.
+/// acyclic drainage forest rooted at the supplied outlets or fallback sink.
+/// Flow accumulation is local to this input window and excludes outside inflow.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DrainageGrid {
     width: usize,
@@ -79,6 +91,7 @@ pub struct DrainageGrid {
     filled_elevation: Vec<f64>,
     depression_depth: Vec<f64>,
     flow_accumulation: Vec<u64>,
+    visit_order: Vec<usize>,
 }
 
 impl DrainageGrid {
@@ -93,10 +106,44 @@ impl DrainageGrid {
         let count = width
             .checked_mul(height)
             .ok_or(DrainageError::DimensionOverflow)?;
+        let mut outlets = vec![false; count];
+        for y in 0..height {
+            for x in 0..width {
+                if x == 0 || x + 1 == width || y == 0 || y + 1 == height {
+                    outlets[y * width + x] = true;
+                }
+            }
+        }
+        Self::with_outlets(width, height, elevations, &outlets)
+    }
+
+    /// Builds drainage toward explicit outlet cells.
+    ///
+    /// Ocean cells can be supplied as outlets by the hydrology layer. If no
+    /// outlet is supplied, the lowest cell becomes a deterministic inland
+    /// terminal sink, allowing a closed regional basin.
+    pub fn with_outlets(
+        width: usize,
+        height: usize,
+        elevations: &[f64],
+        outlets: &[bool],
+    ) -> Result<Self, DrainageError> {
+        if width == 0 || height == 0 {
+            return Err(DrainageError::EmptyDimensions);
+        }
+        let count = width
+            .checked_mul(height)
+            .ok_or(DrainageError::DimensionOverflow)?;
         if elevations.len() != count {
             return Err(DrainageError::LengthMismatch {
                 expected: count,
                 actual: elevations.len(),
+            });
+        }
+        if outlets.len() != count {
+            return Err(DrainageError::OutletLengthMismatch {
+                expected: count,
+                actual: outlets.len(),
             });
         }
         for (index, elevation) in elevations.iter().enumerate() {
@@ -110,21 +157,30 @@ impl DrainageGrid {
         let mut visited = vec![false; count];
         let mut frontier = BinaryHeap::new();
 
-        for y in 0..height {
-            for x in 0..width {
-                if x != 0 && x + 1 != width && y != 0 && y + 1 != height {
-                    continue;
-                }
-                let index = y * width + x;
-                if !visited[index] {
-                    visited[index] = true;
-                    filled_elevation[index] = elevations[index];
-                    frontier.push(FloodCell {
-                        elevation: elevations[index],
-                        index,
-                    });
-                }
+        for (index, &is_outlet) in outlets.iter().enumerate() {
+            if is_outlet {
+                visited[index] = true;
+                filled_elevation[index] = elevations[index];
+                frontier.push(FloodCell {
+                    elevation: elevations[index],
+                    index,
+                });
             }
+        }
+        if frontier.is_empty() {
+            let root = (0..count)
+                .min_by(|&left, &right| {
+                    elevations[left]
+                        .total_cmp(&elevations[right])
+                        .then_with(|| left.cmp(&right))
+                })
+                .expect("non-empty dimensions guarantee at least one cell");
+            visited[root] = true;
+            filled_elevation[root] = elevations[root];
+            frontier.push(FloodCell {
+                elevation: elevations[root],
+                index: root,
+            });
         }
 
         // Parents are popped before children. Reversing this order forwards
@@ -176,6 +232,7 @@ impl DrainageGrid {
             filled_elevation,
             depression_depth,
             flow_accumulation,
+            visit_order,
         })
     }
 
@@ -188,7 +245,7 @@ impl DrainageGrid {
         self.height
     }
 
-    /// Returns the downstream row-major index, or None for a boundary outlet.
+    /// Returns the downstream row-major index, or None for an outlet or terminal sink.
     #[must_use]
     pub fn downstream(&self, index: usize) -> Option<usize> {
         self.downstream.get(index).copied().flatten()
@@ -210,6 +267,36 @@ impl DrainageGrid {
     #[must_use]
     pub fn flow_accumulation(&self, index: usize) -> Option<u64> {
         self.flow_accumulation.get(index).copied()
+    }
+
+    /// Accumulates per-cell contributions along the solved drainage graph.
+    ///
+    /// Contributions are propagated in the same reverse visit order used by
+    /// cell-count accumulation, avoiding a second graph sort.
+    pub fn accumulate_weighted(&self, contributions: &[f64]) -> Result<Vec<f64>, DrainageError> {
+        if contributions.len() != self.downstream.len() {
+            return Err(DrainageError::LengthMismatch {
+                expected: self.downstream.len(),
+                actual: contributions.len(),
+            });
+        }
+        for (index, contribution) in contributions.iter().enumerate() {
+            if !contribution.is_finite() {
+                return Err(DrainageError::NonFiniteContribution { index });
+            }
+        }
+
+        let mut accumulated = contributions.to_vec();
+        for &index in self.visit_order.iter().rev() {
+            if let Some(target) = self.downstream[index] {
+                let total = accumulated[target] + accumulated[index];
+                if !total.is_finite() {
+                    return Err(DrainageError::AccumulationOverflow { index: target });
+                }
+                accumulated[target] = total;
+            }
+        }
+        Ok(accumulated)
     }
 
     /// Returns a row-major drainage mask using an inclusive flow threshold.
@@ -286,6 +373,73 @@ mod tests {
         assert_eq!(grid.depression_depth(0), Some(0.0));
         assert_eq!(grid.flow_accumulation(0), Some(1));
         assert_eq!(grid.river_mask(2), vec![false]);
+    }
+
+    #[test]
+    fn explicit_interior_outlet_collects_the_whole_catchment() {
+        let elevations = [1.0; 9];
+        let mut outlets = [false; 9];
+        outlets[4] = true;
+        let grid = DrainageGrid::with_outlets(3, 3, &elevations, &outlets).unwrap();
+        assert_eq!(grid.downstream(4), None);
+        assert_eq!(grid.flow_accumulation(4), Some(9));
+        for index in 0..9 {
+            assert!(reaches_boundary_or_outlet(&grid, index, 4));
+        }
+    }
+
+    #[test]
+    fn weighted_contributions_follow_the_same_drainage_order() {
+        let elevations = [1.0; 9];
+        let mut outlets = [false; 9];
+        outlets[4] = true;
+        let grid = DrainageGrid::with_outlets(3, 3, &elevations, &outlets).unwrap();
+        let accumulated = grid
+            .accumulate_weighted(&[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0])
+            .unwrap();
+        assert_eq!(accumulated[4], 45.0);
+        assert_eq!(accumulated.len(), 9);
+    }
+
+    #[test]
+    fn weighted_accumulation_rejects_invalid_contributions() {
+        let grid = DrainageGrid::new(2, 2, &[1.0; 4]).unwrap();
+        assert_eq!(
+            grid.accumulate_weighted(&[1.0, 2.0]),
+            Err(DrainageError::LengthMismatch {
+                expected: 4,
+                actual: 2,
+            })
+        );
+        assert_eq!(
+            grid.accumulate_weighted(&[1.0, f64::NAN, 2.0, 3.0]),
+            Err(DrainageError::NonFiniteContribution { index: 1 })
+        );
+    }
+
+    #[test]
+    fn no_explicit_outlets_create_a_deterministic_lowest_cell_sink() {
+        let elevations = [9.0, 8.0, 7.0, 8.0, 6.0, 5.0, 7.0, 5.0, 0.0];
+        let grid = DrainageGrid::with_outlets(3, 3, &elevations, &[false; 9]).unwrap();
+        assert_eq!(grid.downstream(8), None);
+        assert_eq!(grid.flow_accumulation(8), Some(9));
+        for index in 0..9 {
+            assert!(reaches_boundary_or_outlet(&grid, index, 8));
+        }
+    }
+
+    fn reaches_boundary_or_outlet(grid: &DrainageGrid, start: usize, outlet: usize) -> bool {
+        let mut current = start;
+        for _ in 0..=grid.width() * grid.height() {
+            if current == outlet {
+                return true;
+            }
+            let Some(next) = grid.downstream(current) else {
+                return false;
+            };
+            current = next;
+        }
+        false
     }
 
     #[test]

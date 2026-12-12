@@ -30,6 +30,16 @@ Remaining work:
 - Classify old structure kinds as locations, location-owned structures, or standalone features; remove duplicate destination catalogs after callers migrate.
 - Add large-area distribution and cross-chunk determinism tests for the integrated halo path.
 
+## M4.7 — Regional hydrology and water features
+**Partial foundation.** Climate-weighted runoff, deterministic upstream accumulation, and regional river/lake/wetland/dry-basin classification now feed the Playground water overlay.
+
+Remaining work:
+- Replace finite-window outlets with region-to-region flow transfer and connected catchments.
+- Resolve closed basins, spill points, lake levels and shorelines at basin scale.
+- Calibrate water availability and feature thresholds across many seeds and large areas.
+- Add river order/width and coastal delta/estuary features after connectivity is authoritative.
+- Adapt drainage adjacency to finite wraparound planet topology.
+
 ## M5 — Sandbox gameplay
 **Planned expansion.** Gathering and inventory foundations exist. Add crafting, building/destruction, player-owned modifications, tools, progression, and durable transitions.
 
