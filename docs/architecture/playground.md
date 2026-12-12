@@ -17,13 +17,13 @@ A worker is a responsiveness strategy, not a game rule. Another client may use t
 
 ## Current capabilities
 
-Seed and coordinate navigation; drag-to-pan, wheel zoom and touch pinch zoom; chunk grid and viewport-aware rendering; biome layer and generic site/structure overlays; on-demand chunk inspection; bounded client caches; and shareable URLs.
+Seed and coordinate navigation; drag-to-pan, wheel zoom and touch pinch zoom; chunk grid and viewport-aware rendering; biome layer and one unified world-location overlay; on-demand chunk inspection; bounded client caches; and shareable URLs.
 
-Site and structure discovery is on demand when a chunk is inspected; the client does not scan every visible chunk for all content.
+Location discovery is on demand when a chunk is inspected; the client does not scan every visible chunk for all content. The Rust/WASM adapter gathers candidate data from the requested chunk and its eight neighbors, then returns only locations owned by the requested chunk. A bounded candidate-chunk cache avoids repeating nearby sampling work.
 
 ## Client responsibilities
 
-The client may cache immutable generated summaries and image results. It must not treat cached data as authoritative mutable player state. It should bound memory and prefetch, identify requests by world and view revision, discard obsolete responses, handle failures without blocking navigation and render unknown content kinds using generic metadata.
+The client may cache immutable generated summaries and image results. It must not treat cached data as authoritative mutable player state. It should bound memory and prefetch, identify requests by world and view revision, discard obsolete responses, handle failures without blocking navigation and render unknown location kinds using generic metadata. Location markers show logical destinations only; they do not imply building geometry or layouts.
 
 ## Current delivery choice
 
