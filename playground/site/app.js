@@ -1,4 +1,5 @@
 import { createMapRenderer } from "./gpu-renderer.js";
+import { runComputeComparison } from "./compute-benchmark.js";
 const $ = (id) => document.getElementById(id);
 const canvas = $("world-map");
 const gpuCanvas = $("world-map-gpu");
@@ -18,6 +19,9 @@ let centerY = 0;
 let zoom = 2;
 let worker;
 let workerReady = false;
+let wasmBenchmarkId = 0;
+const wasmBenchmarkRequests = new Map();
+let wasmInitMs = null;
 let requestId = 0;
 let queue = [];
 let pending = new Map();
@@ -241,8 +245,15 @@ function applyMapInput(action) {
 }
 function handleWorker({ data }) {
   if (data.type === "ready") {
-    workerReady = true; $("engine-status").textContent = gpuRenderer.available ? "Rust engine · WebGL2 map" : "Rust engine · Canvas2D fallback";
+    workerReady = true;
+    wasmInitMs = Number.isFinite(data.wasmInitMs) ? data.wasmInitMs : null;
+    $("engine-status").textContent = gpuRenderer.available ? "Rust engine · WebGL2 map" : "Rust engine · Canvas2D fallback";
     markDirty(); return;
+  }
+  if (data.type === "benchmark-result" || data.type === "benchmark-error") {
+    const resolve = wasmBenchmarkRequests.get(data.id);
+    if (resolve) { wasmBenchmarkRequests.delete(data.id); resolve(data.type === "benchmark-error" ? { error: data.message } : data); }
+    return;
   }
   if (data.type === "init-error") {
     $("map-error").textContent = data.message; $("map-error").hidden = false; return;
