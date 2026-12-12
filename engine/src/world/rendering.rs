@@ -227,7 +227,7 @@ impl BiomeMap {
                     || self.biomes[index - map_width] != biome
                     || self.biomes[index + map_width] != biome;
                 if boundary {
-                    pixels.extend_from_slice(&[31, 43, 34]);
+                    pixels.extend_from_slice(&biome_border_color(biome));
                 } else {
                     pixels.extend_from_slice(&biome_color(biome));
                 }
@@ -668,7 +668,12 @@ impl BiomeRenderer {
                     && (biomes[index] != biomes[index - 1]
                         || biomes[index] != biomes[index - sample_width])
                 {
-                    color = blend_rgb(color, [30.0, 48.0, 43.0], 0.24);
+                    let border = biome_border_color(biomes[index]);
+                    color = blend_rgb(
+                        color,
+                        [f64::from(border[0]), f64::from(border[1]), f64::from(border[2])],
+                        0.68,
+                    );
                 }
                 pixels.extend_from_slice(&color);
             }
@@ -719,6 +724,23 @@ fn river_region_origin(
             .checked_sub(offset_y)
             .ok_or(MapRenderError::CoordinateOverflow)?,
     ))
+}
+
+/// Derives a readable contour shade from the biome's own fill color.
+/// Dark biomes are lightened; bright biomes are darkened. Blending toward
+/// neutral white/black preserves the biome's hue while maintaining contrast.
+fn biome_border_color(biome: Biome) -> [u8; 3] {
+    let color = biome_color(biome);
+    let luminance = f64::from(color[0]) * 0.2126
+        + f64::from(color[1]) * 0.7152
+        + f64::from(color[2]) * 0.0722;
+    let target = if luminance < 145.0 { 255.0 } else { 0.0 };
+    let amount = if luminance < 145.0 { 0.36 } else { 0.28 };
+    [
+        (f64::from(color[0]) + (target - f64::from(color[0])) * amount).round() as u8,
+        (f64::from(color[1]) + (target - f64::from(color[1])) * amount).round() as u8,
+        (f64::from(color[2]) + (target - f64::from(color[2])) * amount).round() as u8,
+    ]
 }
 
 fn blend_rgb(a: [u8; 3], b: [f64; 3], amount: f64) -> [u8; 3] {
@@ -866,6 +888,31 @@ mod tests {
                 .chars()
                 .all(|glyph| glyph == '\n' || "~.:,Tt^sM".contains(glyph))
         );
+    }
+
+    #[test]
+    fn biome_border_colors_are_derived_from_their_fill_colors() {
+        let forest = biome_border_color(Biome::Forest);
+        let forest_fill = biome_color(Biome::Forest);
+        assert!(forest.iter().zip(forest_fill).all(|(border, fill)| *border > fill));
+
+        let beach = biome_border_color(Biome::Beach);
+        let beach_fill = biome_color(Biome::Beach);
+        assert!(beach.iter().zip(beach_fill).all(|(border, fill)| *border < fill));
+
+        for biome in [
+            Biome::Ocean,
+            Biome::Beach,
+            Biome::Desert,
+            Biome::Grassland,
+            Biome::Forest,
+            Biome::Taiga,
+            Biome::Tundra,
+            Biome::Swamp,
+            Biome::Mountain,
+        ] {
+            assert_ne!(biome_border_color(biome), biome_color(biome));
+        }
     }
 
     #[test]
