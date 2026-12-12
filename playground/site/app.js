@@ -913,7 +913,7 @@ async function copyBenchmarkReport() {
     button.textContent = document.execCommand("copy") ? "Copied" : "Copy failed";
     fallback.remove();
   }
-  window.setTimeout(() => { button.textContent = "Copy report"; }, 1400);
+  window.setTimeout(() => { button.textContent = "Copy JSON"; }, 1400);
 }
 $("benchmark-run").addEventListener("click", runBenchmark);
 $("benchmark-lab-run").addEventListener("click", runComputeLab);
