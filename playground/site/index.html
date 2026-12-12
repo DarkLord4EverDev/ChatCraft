@@ -44,12 +44,15 @@
           <button id="stats-toggle" class="map-icon-button" type="button" aria-controls="stats-panel" aria-expanded="false" aria-label="Show performance statistics" title="Stats for nerds">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h17M8 16v-4m4 4V8m4 8v-6m4 6V4" /></svg>
           </button>
+          <button id="benchmark-toggle" class="map-icon-button benchmark-icon-button" type="button" aria-controls="benchmark-panel" aria-expanded="false" aria-label="Open benchmark" title="Benchmark">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 16l3-5 3 3 5-8 2 3"/></svg>
+          </button>
           <section id="stats-panel" class="stats-panel" aria-label="Map performance statistics" hidden>
             <header><strong>Stats for nerds</strong><div><span>LIVE</span><button id="stats-copy" class="stats-copy-button" type="button" title="Copy all statistics">Copy</button></div></header>
             <dl>
               <dt>Renderer</dt><dd id="stat-renderer">—</dd>
               <dt>GPU</dt><dd id="stat-gpu">—</dd>
-              <dt>Display refresh</dt><dd id="stat-fps">—</dd>
+              <dt>Page animation rate</dt><dd id="stat-fps">—</dd>
               <dt>Last map redraw</dt><dd id="stat-frame-time">—</dd>
               <dt>Draw calls (last redraw)</dt><dd id="stat-draw-calls">—</dd>
               <dt>Total map redraws</dt><dd id="stat-redraws">—</dd>
@@ -66,6 +69,14 @@
               <dt>World</dt><dd id="stat-world">—</dd>
             </dl>
             <p>Memory values are estimates, not browser-reported allocations. GPU details may be masked by the browser.</p>
+          </section>
+          <section id="benchmark-panel" class="stats-panel benchmark-panel" aria-label="Interactive benchmark" hidden>
+            <header><strong>Benchmark</strong><div><span id="benchmark-state">READY</span></div></header>
+            <p class="benchmark-intro">Replays a fixed navigation sequence through the normal map input pipeline. The live map and Stats viewer remain active.</p>
+            <div class="benchmark-progress" aria-hidden="true"><span id="benchmark-progress-bar"></span></div>
+            <p id="benchmark-status" class="benchmark-status" role="status" aria-live="polite">Ready to run the standard suite.</p>
+            <pre id="benchmark-results" class="benchmark-results">No benchmark results yet.</pre>
+            <footer><button id="benchmark-run" class="stats-copy-button" type="button">Run suite</button><button id="benchmark-stop" class="stats-copy-button" type="button" disabled>Stop</button><button id="benchmark-copy" class="stats-copy-button" type="button" disabled>Copy report</button></footer>
           </section>
           <div id="map-loading" class="map-loading" role="status" aria-live="polite" hidden><span class="spinner"></span><span>Generating nearby chunks…</span></div>
           <div id="map-error" class="map-error" role="alert" hidden></div>

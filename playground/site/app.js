@@ -33,6 +33,9 @@ let raf = 0;
 let lastMapDrawMs = 0;
 let mapRedraws = 0;
 let chunksGenerated = 0;
+let lastBitmapMs = 0;
+let totalBitmapMs = 0;
+let bitmapCreates = 0;
 const requestStarted = new Map();
 let chunkLatencySamples = [];
 let chunkGenerationSamples = [];
@@ -41,6 +44,8 @@ let statsLastUpdate = 0;
 let statsWindowStart = 0;
 let statsWindowFrames = 0;
 let displayFps = 0;
+const benchmark = { running: false, cancelled: false, failed: "", report: "", scenario: "", generationSamples: [], latencySamples: [] };
+let benchmarkLockedControls = [];
 
 function validSeed() {
   const value = $("seed").value.trim();
@@ -215,6 +220,18 @@ function setZoom(next, anchorX = canvas.width / 2, anchorY = canvas.height / 2) 
   centerY = before.y - (anchorY - canvas.height / 2) / zoom;
   updateUrl(); markDirty();
 }
+// Both real controls and the benchmark use this normalized input path.
+function applyMapInput(action) {
+  if (action.type === "zoom") setZoom(zoom * action.factor, action.anchorX, action.anchorY);
+  else if (action.type === "pan-by") panTo(centerX + action.dx, centerY + action.dy);
+  else if (action.type === "pan-to") panTo(action.x, action.y);
+  else if (action.type === "view") {
+    zoom = Math.max(minimumZoom(), Math.min(MAX_ZOOM, action.zoom));
+    centerX = action.centerX; centerY = action.centerY;
+    $("goto-x").value = Math.round(centerX); $("goto-y").value = Math.round(centerY);
+    updateUrl(); markDirty();
+  }
+}
 function handleWorker({ data }) {
   if (data.type === "ready") {
     workerReady = true; $("engine-status").textContent = gpuRenderer.available ? "Rust engine · WebGL2 map" : "Rust engine · Canvas2D fallback";
@@ -259,19 +276,26 @@ function handleWorker({ data }) {
   if (pending.get(data.key) === data.id) pending.delete(data.key);
   const startedAt = requestStarted.get(data.id);
   if (startedAt !== undefined && (data.type === "chunk" || data.type === "chunk-error")) {
-    chunkLatencySamples.push(performance.now() - startedAt);
+    const latency = performance.now() - startedAt;
+    chunkLatencySamples.push(latency);
+    if (benchmark.running) benchmark.latencySamples.push(latency);
     if (chunkLatencySamples.length > 30) chunkLatencySamples.shift();
     requestStarted.delete(data.id);
   }
   if (data.type === "chunk") {
     if (Number.isFinite(data.elapsedMs)) {
       chunkGenerationSamples.push(data.elapsedMs);
+      if (benchmark.running) benchmark.generationSamples.push(data.elapsedMs);
       if (chunkGenerationSamples.length > 30) chunkGenerationSamples.shift();
     }
     const current = new URLSearchParams(location.search).get("seed") || $("seed").value;
     if (data.key.startsWith(current + ":")) {
       const blob = new Blob([data.png], { type: "image/png" });
+      const bitmapStartedAt = performance.now();
       createImageBitmap(blob).then((bitmap) => {
+        lastBitmapMs = performance.now() - bitmapStartedAt;
+        totalBitmapMs += lastBitmapMs;
+        bitmapCreates++;
         if (data.key.startsWith(seed + ":")) {
           const old = cache.get(data.key);
           if (old) { gpuRenderer.remove(data.key); old.close(); }
@@ -317,7 +341,7 @@ function updateStats() {
   const dpr = canvas.width / Math.max(1, canvas.getBoundingClientRect().width);
   setStat("stat-renderer", gpuInfo.available ? "WebGL 2 · textured tiles" : "Canvas 2D fallback");
   setStat("stat-gpu", gpuInfo.renderer || "Not exposed by browser");
-  setStat("stat-fps", displayFps ? displayFps + " FPS (display)" : "Sampling…");
+  setStat("stat-fps", displayFps ? displayFps + " FPS (requestAnimationFrame)" : "Sampling…");
   setStat("stat-frame-time", lastMapDrawMs ? lastMapDrawMs.toFixed(2) + " ms" : "No redraw yet");
   setStat("stat-draw-calls", gpuInfo.frameDrawCalls);
   setStat("stat-redraws", mapRedraws);
@@ -373,7 +397,8 @@ async function copyStats() {
   updateStats();
   const rows = [...$("stats-panel").querySelectorAll("dl dt")].map((label) =>
     label.textContent + ": " + (label.nextElementSibling?.textContent || "—"));
-  const text = ["ChatCraft · Stats for nerds", ...rows].join("\n");
+  const text = ["ChatCraft · Stats for nerds", ...rows,
+    ...(benchmark.report ? ["", benchmark.report] : [])].join("\n");
   const button = $("stats-copy");
   try {
     await navigator.clipboard.writeText(text);
@@ -393,6 +418,262 @@ async function copyStats() {
   window.setTimeout(() => { button.textContent = "Copy"; }, 1400);
 }
 
+
+function toggleBenchmark() {
+  if (benchmark.running) return;
+  const panel = $("benchmark-panel");
+  panel.hidden = !panel.hidden;
+  $("benchmark-toggle").setAttribute("aria-expanded", String(!panel.hidden));
+  $("benchmark-toggle").setAttribute("aria-label", panel.hidden ? "Open benchmark" : "Close benchmark");
+  $("benchmark-toggle").setAttribute("aria-pressed", String(!panel.hidden));
+}
+function lockBenchmarkInputs(locked) {
+  if (locked) {
+    benchmarkLockedControls = [...document.querySelectorAll(".toolbar button,.toolbar input,.map-tools button,.layers input")]
+      .map((element) => ({ element, disabled: element.disabled }));
+    for (const item of benchmarkLockedControls) item.element.disabled = true;
+    viewport.classList.add("benchmark-running");
+  } else {
+    for (const item of benchmarkLockedControls) item.element.disabled = item.disabled;
+    benchmarkLockedControls = [];
+    viewport.classList.remove("benchmark-running");
+  }
+}
+function clearChunkCache() {
+  for (const [key, bitmap] of cache) {
+    gpuRenderer.remove(key);
+    bitmap.close();
+  }
+  cache.clear();
+  sitesByChunk.clear();
+  structuresByChunk.clear();
+  pending.clear();
+  requestStarted.clear();
+  queue = [];
+}
+function waitForVisibleChunks(timeoutMs = 45000) {
+  return new Promise((resolve) => {
+    const started = performance.now();
+    const check = () => {
+      const visible = visibleChunks();
+      const ready = visible.length > 0 && visible.every((item) => cache.has(item.key));
+      if (ready && pending.size === 0 && queue.length === 0) return resolve({ ready: true, visible: visible.length });
+      if (benchmark.cancelled || performance.now() - started >= timeoutMs) {
+        return resolve({ ready: false, visible: visible.length, timedOut: !benchmark.cancelled });
+      }
+      requestAnimationFrame(check);
+    };
+    check();
+  });
+}
+function percentile(values, fraction) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * fraction) - 1)];
+}
+function average(values) {
+  return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+}
+function benchmarkSnapshot() {
+  const gpu = gpuRenderer.getInfo();
+  return { generated: chunksGenerated, uploads: gpu.textureUploads, redraws: mapRedraws,
+    generation: [...benchmark.generationSamples], latency: [...benchmark.latencySamples],
+    uploadMs: gpu.totalUploadMs || 0, bitmapMs: totalBitmapMs, bitmapCreates };
+}
+function formatMetric(value) {
+  return value === null || value === undefined ? "n/a" : value.toFixed(2) + " ms";
+}
+async function runBenchmarkScenario(name, action) {
+  benchmark.scenario = name;
+  $("benchmark-status").textContent = name + " · waiting for map to settle";
+  const before = benchmarkSnapshot();
+  const started = performance.now();
+  if (action) await action();
+  const settled = await waitForVisibleChunks();
+  const elapsed = performance.now() - started;
+  const after = benchmarkSnapshot();
+  const generationSamples = after.generation.slice(Math.min(before.generation.length, after.generation.length));
+  const latencySamples = after.latency.slice(Math.min(before.latency.length, after.latency.length));
+  const generated = after.generated - before.generated;
+  if (settled.timedOut) benchmark.failed = name + " timed out while waiting for visible chunks.";
+  const result = {
+    name, elapsedMs: elapsed, chunks: generated,
+    chunksPerSecond: elapsed > 0 ? generated * 1000 / elapsed : 0,
+    generationAvgMs: average(generationSamples) ?? average(after.generation),
+    generationP95Ms: percentile(generationSamples.length ? generationSamples : after.generation, .95),
+    roundTripAvgMs: average(latencySamples) ?? average(after.latency),
+    roundTripP95Ms: percentile(latencySamples.length ? latencySamples : after.latency, .95),
+    textureUploads: after.uploads - before.uploads,
+    textureUploadMs: after.uploadMs - before.uploadMs,
+    bitmapCreates: after.bitmapCreates - before.bitmapCreates,
+    bitmapAvgMs: after.bitmapCreates > before.bitmapCreates
+      ? (after.bitmapMs - before.bitmapMs) / (after.bitmapCreates - before.bitmapCreates) : null,
+    redraws: after.redraws - before.redraws,
+    visibleChunks: settled.visible, completed: settled.ready, timedOut: !!settled.timedOut,
+  };
+  return result;
+}
+function renderBenchmarkResults(report) {
+  const lines = [
+    "ChatCraft · Interactive benchmark",
+    "Suite: 1 · Seed: 42424242 · Input path: shared map controls",
+    "User agent: " + navigator.userAgent,
+    "Viewport: " + canvas.width + " × " + canvas.height + " · DPR " + (canvas.width / Math.max(1, canvas.getBoundingClientRect().width)).toFixed(2),
+    "Renderer: " + (gpuRenderer.available ? "WebGL 2" : "Canvas 2D fallback"),
+    "Started: " + report.startedAt,
+    "Total duration: " + report.durationMs.toFixed(0) + " ms",
+    "",
+    ...report.scenarios.flatMap((item) => [
+      item.name + (item.completed ? "" : " [INCOMPLETE]"),
+      "  Duration: " + item.elapsedMs.toFixed(0) + " ms · Chunks: " + item.chunks +
+        " · Throughput: " + item.chunksPerSecond.toFixed(2) + " chunks/s",
+      "  Generation avg / p95: " + formatMetric(item.generationAvgMs) + " / " + formatMetric(item.generationP95Ms),
+      "  Round-trip avg / p95: " + formatMetric(item.roundTripAvgMs) + " / " + formatMetric(item.roundTripP95Ms),
+      "  Bitmap creation: " + item.bitmapCreates + " · avg " + formatMetric(item.bitmapAvgMs),
+      "  Texture uploads: " + item.textureUploads + " · upload time " + formatMetric(item.textureUploadMs),
+      "  Map redraws: " + item.redraws + " · Visible chunks: " + item.visibleChunks,
+    ]),
+    "",
+    "Note: actions use the same normalized input handlers as map controls; timings include normal worker, bitmap, cache and renderer work.",
+  ];
+  return lines.join("\n");
+}
+async function runBenchmark() {
+  if ( (benchmark.running) || !workerReady) {
+    if (!workerReady) $("benchmark-status").textContent = "World engine is still starting.";
+    return;
+  }
+  const original = {
+    seed, centerX, centerY, zoom, riversEnabled,
+    contours: $("layer-biome-contours").checked,
+    chunks: $("layer-chunks").checked,
+    sites: $("layer-sites").checked,
+    structures: $("layer-structures").checked,
+    inspectTitle: $("inspect-title").textContent,
+    inspectDescription: $("inspect-description").textContent,
+  };
+  benchmark.running = true;
+  benchmark.cancelled = false;
+  benchmark.failed = "";
+  $("benchmark-run").disabled = true;
+  $("benchmark-stop").disabled = false;
+  $("benchmark-copy").disabled = true;
+  $("benchmark-state").textContent = "RUNNING";
+  $("benchmark-progress-bar").style.width = "0%";
+  $("benchmark-results").textContent = "Benchmark in progress…";
+  lockBenchmarkInputs(true);
+  const startedAt = new Date().toISOString();
+  const started = performance.now();
+  const scenarios = [];
+  const fixedSeed = "42424242";
+  try {
+    $("benchmark-status").textContent = "Preparing clean benchmark world…";
+    $("seed").value = fixedSeed;
+    seed = fixedSeed;
+    centerX = 0; centerY = 0; zoom = 1;
+    clearChunkCache();
+    worker.postMessage({ type: "cancel-pending", seed: fixedSeed });
+    updateUrl();
+    markDirty();
+    benchmark.generationSamples = [];
+    benchmark.latencySamples = [];
+    scenarios.push(await runBenchmarkScenario("Default generation", null));
+    $("benchmark-progress-bar").style.width = "20%";
+    if (!benchmark.cancelled && !benchmark.failed) {
+      scenarios.push(await runBenchmarkScenario("Zoom in", async () => {
+        applyMapInput({ type: "zoom", factor: 2 });
+      }));
+      $("benchmark-progress-bar").style.width = "50%";
+    }
+    if (!benchmark.cancelled && !benchmark.failed) {
+      scenarios.push(await runBenchmarkScenario("Zoom out", async () => {
+        applyMapInput({ type: "zoom", factor: .5 });
+      }));
+      $("benchmark-progress-bar").style.width = "75%";
+    }
+    if (!benchmark.cancelled && !benchmark.failed) {
+      scenarios.push(await runBenchmarkScenario("Pan around", async () => {
+        const dx = canvas.width / zoom * .32, dy = canvas.height / zoom * .22;
+        applyMapInput({ type: "pan-by", dx, dy });
+        const first = await waitForVisibleChunks();
+        if (!first.ready || benchmark.cancelled) return;
+        applyMapInput({ type: "pan-by", dx: -dx * 1.7, dy: -dy * 1.4 });
+      }));
+      $("benchmark-progress-bar").style.width = "100%";
+    }
+    if (!benchmark.cancelled && !benchmark.failed) {
+      scenarios.push(await runBenchmarkScenario("Combined navigation", async () => {
+        applyMapInput({ type: "zoom", factor: 1.5 });
+        const first = await waitForVisibleChunks();
+        if (!first.ready || benchmark.cancelled) return;
+        applyMapInput({ type: "pan-by", dx: canvas.width / zoom * .2, dy: -canvas.height / zoom * .18 });
+        const second = await waitForVisibleChunks();
+        if (!second.ready || benchmark.cancelled) return;
+        applyMapInput({ type: "zoom", factor: 1 / 1.5 });
+      }));
+    }
+  } catch (error) {
+    benchmark.failed = error.message || "Benchmark failed.";
+    $("benchmark-status").textContent = benchmark.failed;
+  } finally {
+    const report = {
+      startedAt, durationMs: performance.now() - started,
+      scenarios, cancelled: benchmark.cancelled,
+    };
+    benchmark.report = renderBenchmarkResults(report);
+    $("benchmark-results").textContent = benchmark.report;
+    $("benchmark-state").textContent = benchmark.failed ? "FAILED" : benchmark.cancelled ? "STOPPED" : "COMPLETE";
+    $("benchmark-status").textContent = benchmark.failed
+      ? benchmark.failed + " Original map view restored."
+      : benchmark.cancelled ? "Stopped. The original map view has been restored."
+      : "Finished. The original map view has been restored.";
+    // Restore the original world and controls; benchmark cache contents are discarded.
+    $("seed").value = original.seed;
+    seed = original.seed;
+    riversEnabled = original.riversEnabled;
+    $("layer-rivers").checked = original.riversEnabled;
+    $("layer-biome-contours").checked = original.contours;
+    $("layer-chunks").checked = original.chunks;
+    $("layer-sites").checked = original.sites;
+    $("layer-structures").checked = original.structures;
+    centerX = original.centerX; centerY = original.centerY; zoom = original.zoom;
+    clearChunkCache();
+    worker.postMessage({ type: "cancel-pending", seed: original.seed });
+    $("inspect-title").textContent = original.inspectTitle;
+    $("inspect-description").textContent = original.inspectDescription;
+    updateUrl();
+    markDirty();
+    lockBenchmarkInputs(false);
+    benchmark.running = false;
+    $("benchmark-run").disabled = false;
+    $("benchmark-stop").disabled = true;
+    $("benchmark-copy").disabled = !scenarios.length;
+    updateStats();
+  }
+}
+async function copyBenchmarkReport() {
+  if (!benchmark.report) return;
+  const button = $("benchmark-copy");
+  try {
+    await navigator.clipboard.writeText(benchmark.report);
+    button.textContent = "Copied";
+  } catch {
+    const fallback = document.createElement("textarea");
+    fallback.value = benchmark.report;
+    fallback.setAttribute("readonly", "");
+    fallback.style.position = "fixed";
+    fallback.style.opacity = "0";
+    document.body.append(fallback);
+    fallback.select();
+    button.textContent = document.execCommand("copy") ? "Copied" : "Copy failed";
+    fallback.remove();
+  }
+  window.setTimeout(() => { button.textContent = "Copy report"; }, 1400);
+}
+$("benchmark-run").addEventListener("click", runBenchmark);
+$("benchmark-stop").addEventListener("click", () => { benchmark.cancelled = true; $("benchmark-status").textContent = "Stopping after the current action…"; });
+$("benchmark-copy").addEventListener("click", copyBenchmarkReport);
+
 function inspectWorldAt(x, y) {
   if (!workerReady) {
     $("inspect-description").textContent = "The world engine is still starting. Try again in a moment.";
@@ -404,33 +685,30 @@ function inspectWorldAt(x, y) {
   worker.postMessage({ type: "inspect", id: ++requestId, key: seed + ":inspect:" + cx + ":" + cy, seed, cx, cy });
 }
 function keyboardMap(event) {
+  if (benchmark.running) { event.preventDefault(); return; }
   const key = event.key;
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(key)) {
     event.preventDefault();
     const step = Math.max(CHUNK, Math.round(Math.min(canvas.width, canvas.height) / zoom * 0.15));
-    if (key === "ArrowUp") centerY -= step;
-    if (key === "ArrowDown") centerY += step;
-    if (key === "ArrowLeft") centerX -= step;
-    if (key === "ArrowRight") centerX += step;
-    $("goto-x").value = Math.round(centerX);
-    $("goto-y").value = Math.round(centerY);
-    updateUrl();
-    markDirty();
+    const dx = key === "ArrowLeft" ? -step : key === "ArrowRight" ? step : 0;
+    const dy = key === "ArrowUp" ? -step : key === "ArrowDown" ? step : 0;
+    applyMapInput({ type: "pan-by", dx, dy });
   } else if (key === "+" || key === "=") {
     event.preventDefault();
-    setZoom(zoom * 1.5);
+    applyMapInput({ type: "zoom", factor: 1.5 });
   } else if (key === "-" || key === "_") {
     event.preventDefault();
-    setZoom(zoom / 1.5);
+    applyMapInput({ type: "zoom", factor: 1 / 1.5 });
   } else if (key === "Home") {
     event.preventDefault();
-    panTo(0, 0);
+    applyMapInput({ type: "pan-to", x: 0, y: 0 });
   } else if (key === "Enter" || key === " ") {
     event.preventDefault();
     inspectWorldAt(centerX, centerY);
   }
 }
 function pointerDown(event) {
+  if (benchmark.running) return;
   viewport.setPointerCapture(event.pointerId);
   activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   if (activePointers.size === 2) {
@@ -450,6 +728,7 @@ function pointerDown(event) {
   }
 }
 function pointerMove(event) {
+  if (benchmark.running) return;
   const rect = canvas.getBoundingClientRect();
   cursor = { x: (event.clientX - rect.left) * canvas.width / rect.width, y: (event.clientY - rect.top) * canvas.height / rect.height };
   if (activePointers.has(event.pointerId)) activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -459,23 +738,22 @@ function pointerMove(event) {
     const dpr = canvas.width / rect.width;
     const midX = ((points[0].x + points[1].x) / 2 - rect.left) * dpr;
     const midY = ((points[0].y + points[1].y) / 2 - rect.top) * dpr;
-    zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, pinch.zoom * distance / Math.max(1, pinch.distance)));
-    centerX = pinch.world.x - (midX - canvas.width / 2) / zoom;
-    centerY = pinch.world.y - (midY - canvas.height / 2) / zoom;
-    updateUrl();
-    markDirty();
+    const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, pinch.zoom * distance / Math.max(1, pinch.distance)));
+    applyMapInput({ type: "view", zoom: nextZoom,
+      centerX: pinch.world.x - (midX - canvas.width / 2) / nextZoom,
+      centerY: pinch.world.y - (midY - canvas.height / 2) / nextZoom });
     return;
   }
   if (dragging && dragging.id === event.pointerId) {
     const dpr = canvas.width / rect.width;
-    centerX = dragging.centerX - (event.clientX - dragging.x) * dpr / zoom;
-    centerY = dragging.centerY - (event.clientY - dragging.y) * dpr / zoom;
-    $("goto-x").value = Math.round(centerX); $("goto-y").value = Math.round(centerY);
-    updateUrl();
+    applyMapInput({ type: "pan-to",
+      x: dragging.centerX - (event.clientX - dragging.x) * dpr / zoom,
+      y: dragging.centerY - (event.clientY - dragging.y) * dpr / zoom });
   }
   markDirty();
 }
 function pointerUp(event) {
+  if (benchmark.running) return;
   activePointers.delete(event.pointerId);
   if (pinch) {
     pinch = null;
@@ -511,32 +789,35 @@ function loadUrl() {
   $("goto-x").value = Math.round(centerX); $("goto-y").value = Math.round(centerY);
 }
 $("stats-toggle").addEventListener("click", toggleStats);
+$("benchmark-toggle").addEventListener("click", toggleBenchmark);
 $("stats-copy").addEventListener("click", copyStats);
 // Keep overlay controls from turning their pointer gestures into map gestures.
-for (const id of ["stats-toggle", "stats-copy"]) {
+for (const id of ["stats-toggle", "stats-copy", "benchmark-toggle", "benchmark-run", "benchmark-stop", "benchmark-copy"]) {
   for (const type of ["pointerdown", "pointerup", "click"]) {
     $(id).addEventListener(type, (event) => event.stopPropagation());
   }
 }
 $("go-to").addEventListener("click", () => {
+  if (benchmark.running) return;
   const x = Number($("goto-x").value), y = Number($("goto-y").value);
   if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) { $("map-error").textContent = "Coordinates must be safe whole numbers."; $("map-error").hidden = false; return; }
   panTo(x, y);
 });
-$("seed").addEventListener("change", () => { try { invalidateSeed(); updateUrl(); $("map-error").hidden = true; } catch (error) { $("map-error").textContent = error.message; $("map-error").hidden = false; } });
+$("seed").addEventListener("change", () => { if (benchmark.running) return; try { invalidateSeed(); updateUrl(); $("map-error").hidden = true; } catch (error) { $("map-error").textContent = error.message; $("map-error").hidden = false; } });
 $("random-seed").addEventListener("click", () => {
+  if (benchmark.running) return;
   const words = new Uint32Array(2); crypto.getRandomValues(words);
   $("seed").value = ((BigInt(words[0]) << 32n) | BigInt(words[1])).toString();
   try { invalidateSeed(); updateUrl(); } catch (error) { $("map-error").textContent = error.message; $("map-error").hidden = false; }
 });
-$("zoom-in").addEventListener("click", () => setZoom(zoom * 1.5));
-$("zoom-out").addEventListener("click", () => setZoom(zoom / 1.5));
-$("recenter").addEventListener("click", () => panTo(0, 0));
-$("layer-biome-contours").addEventListener("change", markDirty);
-$("layer-rivers").addEventListener("change", (event) => { riversEnabled = event.target.checked; invalidateSeed(); });
-$("layer-chunks").addEventListener("change", markDirty);
-$("layer-sites").addEventListener("change", markDirty);
-$("layer-structures").addEventListener("change", markDirty);
+$("zoom-in").addEventListener("click", () => { if (!benchmark.running) applyMapInput({ type: "zoom", factor: 1.5 }); });
+$("zoom-out").addEventListener("click", () => { if (!benchmark.running) applyMapInput({ type: "zoom", factor: 1 / 1.5 }); });
+$("recenter").addEventListener("click", () => { if (!benchmark.running) applyMapInput({ type: "pan-to", x: 0, y: 0 }); });
+$("layer-biome-contours").addEventListener("change", () => { if (!benchmark.running) markDirty(); });
+$("layer-rivers").addEventListener("change", (event) => { if (benchmark.running) return; riversEnabled = event.target.checked; invalidateSeed(); });
+$("layer-chunks").addEventListener("change", () => { if (!benchmark.running) markDirty(); });
+$("layer-sites").addEventListener("change", () => { if (!benchmark.running) markDirty(); });
+$("layer-structures").addEventListener("change", () => { if (!benchmark.running) markDirty(); });
 $("copy-link").addEventListener("click", async () => {
   updateUrl();
   try { await navigator.clipboard.writeText(location.href); $("copy-link").textContent = "Copied"; setTimeout(() => $("copy-link").textContent = "Share view", 1400); }
@@ -549,8 +830,10 @@ viewport.addEventListener("pointerup", pointerUp);
 viewport.addEventListener("pointercancel", pointerUp);
 viewport.addEventListener("wheel", (event) => {
   event.preventDefault();
+  if (benchmark.running) return;
   const rect = canvas.getBoundingClientRect(), dpr = canvas.width / rect.width;
-  setZoom(zoom * (event.deltaY < 0 ? 1.2 : 1 / 1.2), (event.clientX - rect.left) * dpr, (event.clientY - rect.top) * dpr);
+  applyMapInput({ type: "zoom", factor: event.deltaY < 0 ? 1.2 : 1 / 1.2,
+    anchorX: (event.clientX - rect.left) * dpr, anchorY: (event.clientY - rect.top) * dpr });
 }, { passive: false });
 window.addEventListener("resize", resize);
 loadUrl();

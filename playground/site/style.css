@@ -212,3 +212,33 @@ button:focus-visible,input:focus-visible,a:focus-visible,#map-viewport:focus-vis
   .stats-panel { top:46px; right:8px; width:min(310px,calc(100% - 16px)); max-height:min(60%,430px); padding:8px 10px; }
   .stats-panel dl { gap:3px 8px; font-size:9px; }
 }
+
+/* Independent live stats and interactive benchmark tools. */
+.benchmark-icon-button { right: 52px; }
+#stats-panel { width:min(330px,calc(50% - 18px)); }
+.benchmark-panel {
+  left: 10px; right: auto; top: 52px;
+  width: min(330px,calc(50% - 18px));
+  max-height: min(62%,460px);
+  pointer-events: auto;
+}
+.benchmark-panel[hidden] { display:none; }
+.benchmark-panel header { margin-bottom:7px; }
+.benchmark-intro,.benchmark-status { text-align:left; }
+.benchmark-progress { height:5px; overflow:hidden; border-radius:99px; background:rgba(190,220,180,.16); }
+.benchmark-progress span { display:block; width:0; height:100%; border-radius:inherit; background:#c4ed91; transition:width .2s ease; }
+.benchmark-status { margin:7px 0; padding:0; border:0; color:#c4ed91; font-size:10px; }
+.benchmark-results { max-height:180px; overflow:auto; margin:7px 0 0; padding:8px; border:1px solid rgba(190,220,180,.16); border-radius:6px; background:rgba(0,0,0,.18); color:#dce8d7; white-space:pre-wrap; overflow-wrap:anywhere; font:9px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; }
+.benchmark-panel footer { display:flex; flex-wrap:wrap; gap:6px; margin-top:9px; }
+.benchmark-panel button:disabled { opacity:.42; cursor:not-allowed; }
+.map-viewport.benchmark-running { cursor:progress; }
+@media(max-width:760px) {
+  .benchmark-icon-button { right:46px; }
+  .benchmark-panel { left:8px; right:8px; top:auto; bottom:8px; width:auto; max-height:38%; }
+  .benchmark-results { max-height:100px; }
+  #stats-panel { width:calc(100% - 16px); max-height:38%; }
+}
+@media(max-width:430px) {
+  .benchmark-icon-button { right:44px; }
+  .benchmark-panel { max-height:38%; }
+}
