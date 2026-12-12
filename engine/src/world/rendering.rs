@@ -9,6 +9,8 @@ use super::generator::{
     TerrainGenerationError, TerrainGenerator, classify_biome,
 };
 use super::seed::WorldSeed;
+use std::cell::RefCell;
+use std::collections::{HashMap, VecDeque};
 use std::error::Error;
 use std::fmt;
 
@@ -268,6 +270,18 @@ impl BiomeMap {
     }
 }
 
+const HYDROLOGY_REGION_SAMPLES: usize = 256;
+const HYDROLOGY_CACHE_CAPACITY: usize = 8;
+
+/// Cached drainage for a globally aligned sample region. Every viewport chunk
+/// inside the same region uses the same flow solution, so rivers do not change
+/// when the renderer's requested rectangle changes.
+struct RiverRegion {
+    origin: TileCoord,
+    scale: u32,
+    mask: Vec<bool>,
+}
+
 /// Reusable renderer for bounded biome-map regions.
 ///
 /// Construct once per world seed and reuse it for successive chunk requests.
@@ -276,6 +290,7 @@ impl BiomeMap {
 pub struct BiomeRenderer {
     terrain: TerrainGenerator,
     climate: ClimateGenerator,
+    river_cache: RefCell<VecDeque<RiverRegion>>,
 }
 
 impl BiomeRenderer {
@@ -283,6 +298,7 @@ impl BiomeRenderer {
         Ok(Self {
             terrain: TerrainGenerator::new(seed)?,
             climate: ClimateGenerator::new(seed, ClimateConfig::default())?,
+            river_cache: RefCell::new(VecDeque::new()),
         })
     }
 
@@ -348,6 +364,61 @@ impl BiomeRenderer {
             height: height_u32,
             biomes,
         })
+    }
+
+    fn river_mask_for_region(
+        &self,
+        origin: TileCoord,
+        scale: u32,
+    ) -> Result<Vec<bool>, MapRenderError> {
+        {
+            let mut cache = self.river_cache.borrow_mut();
+            if let Some(index) = cache
+                .iter()
+                .position(|entry| entry.origin == origin && entry.scale == scale)
+            {
+                let entry = cache.remove(index).expect("cache index was found");
+                let mask = entry.mask.clone();
+                cache.push_front(entry);
+                return Ok(mask);
+            }
+        }
+
+        let count = HYDROLOGY_REGION_SAMPLES * HYDROLOGY_REGION_SAMPLES;
+        let mut elevations = Vec::new();
+        elevations
+            .try_reserve_exact(count)
+            .map_err(|_| MapRenderError::AllocationFailed)?;
+        let step = i64::from(scale);
+        for y in 0..HYDROLOGY_REGION_SAMPLES {
+            let world_y = origin.y
+                .checked_add(i64::try_from(y).map_err(|_| MapRenderError::CoordinateOverflow)?
+                    .checked_mul(step).ok_or(MapRenderError::CoordinateOverflow)?)
+                .ok_or(MapRenderError::CoordinateOverflow)?;
+            for x in 0..HYDROLOGY_REGION_SAMPLES {
+                let world_x = origin.x
+                    .checked_add(i64::try_from(x).map_err(|_| MapRenderError::CoordinateOverflow)?
+                        .checked_mul(step).ok_or(MapRenderError::CoordinateOverflow)?)
+                    .ok_or(MapRenderError::CoordinateOverflow)?;
+                elevations.push(self.terrain.sample_at(world_x as f64, world_y as f64).elevation);
+            }
+        }
+
+        // A relative catchment threshold avoids the previous very low fixed
+        // cutoff, which marked large portions of the map as rivers.
+        let threshold = ((count / 512).max(48)) as u64;
+        let mask = DrainageGrid::new(
+            HYDROLOGY_REGION_SAMPLES,
+            HYDROLOGY_REGION_SAMPLES,
+            &elevations,
+        )
+        .map_err(|_| MapRenderError::InvalidDimensions)?
+        .river_mask(threshold);
+
+        let mut cache = self.river_cache.borrow_mut();
+        cache.push_front(RiverRegion { origin, scale, mask: mask.clone() });
+        cache.truncate(HYDROLOGY_CACHE_CAPACITY);
+        Ok(mask)
     }
 
     /// Render a terrain-aware illustrated map using elevation, slope, biome,
@@ -426,18 +497,10 @@ impl BiomeRenderer {
             }
         }
 
-        // DrainageGrid treats this bounded window's perimeter as outlets.
-        // River accents are therefore deliberately cartographic/local until a
-        // cross-region hydrology network is implemented.
-        let river_mask = if show_rivers {
-            Some(
-                DrainageGrid::new(sample_width, sample_height, &elevations)
-                    .map_err(|_| MapRenderError::InvalidDimensions)?
-                    .river_mask(18),
-            )
-        } else {
-            None
-        };
+        // Resolve rivers from fixed, world-aligned hydrology regions rather
+        // than the current viewport. Adjacent chunks therefore share one
+        // drainage solution and cannot invent different outlet boundaries.
+        let mut river_regions: HashMap<(i64, i64), Vec<bool>> = HashMap::new();
         let pixel_count = width
             .checked_mul(height)
             .and_then(|n| n.checked_mul(3))
@@ -497,8 +560,30 @@ impl BiomeRenderer {
                         ((-elevation - 0.12) * 1.6).clamp(0.0, 0.42),
                     );
                 }
-                if land && river_mask.as_ref().is_some_and(|mask| mask[index]) {
-                    color = blend_rgb(color, [78.0, 166.0, 190.0], 0.84);
+                if show_rivers && land {
+                    let world_x = origin
+                        .x
+                        .checked_add(i64::try_from(x - 1).map_err(|_| MapRenderError::CoordinateOverflow)?
+                            .checked_mul(halo).ok_or(MapRenderError::CoordinateOverflow)?)
+                        .ok_or(MapRenderError::CoordinateOverflow)?;
+                    let world_y = origin
+                        .y
+                        .checked_add(i64::try_from(y - 1).map_err(|_| MapRenderError::CoordinateOverflow)?
+                            .checked_mul(halo).ok_or(MapRenderError::CoordinateOverflow)?)
+                        .ok_or(MapRenderError::CoordinateOverflow)?;
+                    let region_origin = river_region_origin(world_x, world_y, scale)?;
+                    let key = (region_origin.x, region_origin.y);
+                    if !river_regions.contains_key(&key) {
+                        river_regions.insert(key, self.river_mask_for_region(region_origin, scale)?);
+                    }
+                    let local_x = usize::try_from((world_x - region_origin.x) / halo)
+                        .map_err(|_| MapRenderError::CoordinateOverflow)?;
+                    let local_y = usize::try_from((world_y - region_origin.y) / halo)
+                        .map_err(|_| MapRenderError::CoordinateOverflow)?;
+                    let river_index = local_y * HYDROLOGY_REGION_SAMPLES + local_x;
+                    if river_regions.get(&key).is_some_and(|mask| mask[river_index]) {
+                        color = blend_rgb(color, [78.0, 166.0, 190.0], 0.84);
+                    }
                 }
                 if show_biome_edges
                     && (biomes[index] != biomes[index - 1]
@@ -520,6 +605,26 @@ impl BiomeRenderer {
         }
         Ok(output)
     }
+}
+
+fn river_region_origin(
+    world_x: i64,
+    world_y: i64,
+    scale: u32,
+) -> Result<TileCoord, MapRenderError> {
+    let step = i64::from(scale);
+    let region_span = i64::try_from(HYDROLOGY_REGION_SAMPLES)
+        .map_err(|_| MapRenderError::CoordinateOverflow)?
+        .checked_mul(step)
+        .ok_or(MapRenderError::CoordinateOverflow)?;
+    let phase_x = world_x.rem_euclid(step);
+    let phase_y = world_y.rem_euclid(step);
+    let offset_x = (world_x.rem_euclid(region_span) - phase_x).rem_euclid(region_span);
+    let offset_y = (world_y.rem_euclid(region_span) - phase_y).rem_euclid(region_span);
+    Ok(TileCoord::new(
+        world_x.checked_sub(offset_x).ok_or(MapRenderError::CoordinateOverflow)?,
+        world_y.checked_sub(offset_y).ok_or(MapRenderError::CoordinateOverflow)?,
+    ))
 }
 
 fn blend_rgb(a: [u8; 3], b: [f64; 3], amount: f64) -> [u8; 3] {
@@ -681,6 +786,29 @@ mod tests {
         assert_eq!(&first[..8], b"\x89PNG\r\n\x1a\n");
         assert_eq!(u32::from_be_bytes(first[16..20].try_into().unwrap()), 64);
         assert_eq!(u32::from_be_bytes(first[20..24].try_into().unwrap()), 64);
+    }
+
+    #[test]
+    fn river_regions_are_stable_across_adjacent_viewport_chunks_and_negative_coordinates() {
+        let scale = 4;
+        let left = river_region_origin(-512, -128, scale).unwrap();
+        let right = river_region_origin(-256, -128, scale).unwrap();
+        assert_eq!(left, right);
+
+        let next = river_region_origin(512, -128, scale).unwrap();
+        assert_ne!(left, next);
+        assert_eq!(left.x.rem_euclid(i64::from(scale)), 0);
+        assert_eq!(left.y.rem_euclid(i64::from(scale)), 0);
+    }
+
+    #[test]
+    fn cached_river_regions_are_reused_and_deterministic() {
+        let renderer = BiomeRenderer::new(WorldSeed::new(314)).unwrap();
+        let origin = TileCoord::new(-256, 0);
+        let first = renderer.river_mask_for_region(origin, 2).unwrap();
+        let second = renderer.river_mask_for_region(origin, 2).unwrap();
+        assert_eq!(first, second);
+        assert_eq!(first.len(), HYDROLOGY_REGION_SAMPLES * HYDROLOGY_REGION_SAMPLES);
     }
 
     #[test]
