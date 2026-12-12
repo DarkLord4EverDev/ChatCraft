@@ -312,6 +312,8 @@ function updateStats() {
   setStat("stat-fps", displayFps ? displayFps + " FPS (display)" : "Sampling…");
   setStat("stat-frame-time", lastMapDrawMs ? lastMapDrawMs.toFixed(2) + " ms" : "No redraw yet");
   setStat("stat-draw-calls", gpuInfo.frameDrawCalls);
+  setStat("stat-redraws", mapRedraws);
+  setStat("stat-uploads", gpuInfo.textureUploads + " total · " + gpuInfo.lastUploadMs.toFixed(2) + " ms last");
   setStat("stat-resolution", canvas.width + " × " + canvas.height + " · " + dpr.toFixed(2) + "×");
   setStat("stat-visible", visibleChunks().length);
   setStat("stat-cache", cache.size + " · " + gpuInfo.textureCount);
