@@ -483,20 +483,25 @@ impl LocationGenerator {
             item.location.kind().stable_code(),
         ));
 
-        let mut accepted: Vec<ProposedLocation> = Vec::new();
-        for candidate in proposed {
-            let conflicts = accepted.iter().any(|existing| {
-                let spacing = i128::from(candidate.spacing.max(existing.spacing));
-                distance_squared(candidate.location.position(), existing.location.position())
-                    < spacing * spacing
-            });
-            if !conflicts {
-                accepted.push(candidate);
-            }
-        }
+        // Resolve each candidate against every better-ranked proposal in
+        // its neighborhood, not only previously accepted proposals. This
+        // keeps the decision local: a chain of conflicts cannot make a
+        // distant candidate outside the halo affect this chunk.
+        let accepted: Vec<_> = proposed.iter().enumerate()
+            .filter(|(index, candidate)| {
+                !proposed.iter().enumerate().any(|(other_index, other)| {
+                    if *index == other_index || other.rank >= candidate.rank {
+                        return false;
+                    }
+                    let spacing = i128::from(candidate.spacing.max(other.spacing));
+                    distance_squared(candidate.location.position(), other.location.position())
+                        < spacing * spacing
+                })
+            })
+            .map(|(_, candidate)| candidate.location.clone())
+            .collect();
 
         let mut output: Vec<_> = accepted.into_iter()
-            .map(|item| item.location)
             .filter(|location| location.position().to_chunk().0 == coord)
             .collect();
         output.sort_unstable_by_key(|location| (
