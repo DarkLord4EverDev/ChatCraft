@@ -148,9 +148,8 @@ impl TerrainGenerator {
         let ridge_strength = 1.0 - ridge_noise.abs();
         let erosion_factor = 1.0 - erosion * 0.55;
         let mountain_relief =
-            (ridge_strength - 0.48).max(0.0) * 1.1 * erosion_factor * land_weight;
-        let elevation =
-            (continentalness * 0.78 + detail * 0.18 + mountain_relief).clamp(-1.0, 1.0);
+            ((ridge_strength - 0.48).max(0.0) * 1.1 * erosion_factor * land_weight);
+        let elevation = (continentalness * 0.78 + detail * 0.18 + mountain_relief).clamp(-1.0, 1.0);
 
         TerrainSample {
             continentalness,
