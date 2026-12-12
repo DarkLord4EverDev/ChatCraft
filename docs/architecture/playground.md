@@ -62,7 +62,7 @@ When WebGL timer queries are unavailable, a GPU fence reports command-completion
 
 ## Hydrology profiling and cache behavior
 
-Cartographic render diagnostics separate terrain/climate sample preparation, hydrology-region elevation sampling, drainage solving, pixel coloring with river lookups, and PNG encoding. The WASM lab records these phase timings for each fixed-coordinate render, along with river-region cache hits, misses, evictions and builds. These are cumulative per-renderer deltas for the individual render call; phase timers are diagnostic and can have small measurement overhead.
+Cartographic render diagnostics separate terrain/climate sample preparation, hydrology-region elevation sampling, drainage solving, pixel coloring plus cached river lookups (excluding separately timed region construction), and PNG encoding. The WASM lab records these phase timings for each fixed-coordinate render, along with river-region cache hits, misses, evictions and builds. These are cumulative per-renderer deltas for the individual render call; phase timers are diagnostic and can have small measurement overhead.
 
 The river-mask cache is a bounded LRU with a 32-region capacity. Each 256 × 256 boolean mask is shared through reference-counted storage between the renderer cache and the current chunk's region lookup table, avoiding a full mask clone on cache hits. At one byte per boolean, the maximum mask payload is approximately 2 MiB, excluding container overhead. The capacity is chosen to retain the benchmark's 18-region land working set plus warm-up entries; it is not an unbounded cache. Cache hit/miss and eviction counters are included so real workloads can validate or challenge this sizing.
 
