@@ -458,15 +458,15 @@ function clearChunkCache() {
   requestStarted.clear();
   queue = [];
 }
-function waitForVisibleChunks(timeoutMs = 45000) {
+function waitForVisibleChunks(timeoutMs = 45000, redrawBaseline = mapRedraws) {
   return new Promise((resolve) => {
     const started = performance.now();
     const check = () => {
       const visible = visibleChunks();
       const ready = visible.length > 0 && visible.every((item) => cache.has(item.key));
-      if (ready && pending.size === 0 && queue.length === 0) return resolve({ ready: true, visible: visible.length });
+      if (ready && pending.size === 0 && queue.length === 0 && mapRedraws > redrawBaseline) return resolve({ ready: true, visible: visible.length, redrawn: true });
       if (benchmark.cancelled || performance.now() - started >= timeoutMs) {
-        return resolve({ ready: false, visible: visible.length, timedOut: !benchmark.cancelled });
+        return resolve({ ready: false, visible: visible.length, redrawn: mapRedraws > redrawBaseline, timedOut: !benchmark.cancelled });
       }
       requestAnimationFrame(check);
     };
@@ -497,8 +497,8 @@ async function runBenchmarkScenario(name, action) {
   benchmark.maxPending = 0; benchmark.maxQueue = 0;
   const before = benchmarkSnapshot();
   const started = performance.now();
-  if (action) await action();
-  const settled = await waitForVisibleChunks();
+  const actionResult = action ? await action() : null;
+  const settled = await waitForVisibleChunks(45000, before.redraws);
   const elapsed = performance.now() - started;
   const after = benchmarkSnapshot();
   const generationSamples = after.generation.slice(Math.min(before.generation.length, after.generation.length));
@@ -507,6 +507,7 @@ async function runBenchmarkScenario(name, action) {
   if (settled.timedOut) benchmark.failed = name + " timed out while waiting for visible chunks.";
   const result = {
     name, elapsedMs: elapsed, chunks: generated,
+    inputEvents: Number.isFinite(actionResult) ? actionResult : 0,
     chunksPerSecond: elapsed > 0 ? generated * 1000 / elapsed : 0,
     generationAvgMs: average(generationSamples) ?? average(after.generation),
     generationP95Ms: percentile(generationSamples.length ? generationSamples : after.generation, .95),
@@ -543,7 +544,7 @@ function renderBenchmarkResults(report) {
       "  Round-trip avg / p95: " + formatMetric(item.roundTripAvgMs) + " / " + formatMetric(item.roundTripP95Ms),
       "  Bitmap creation: " + item.bitmapCreates + " · avg " + formatMetric(item.bitmapAvgMs),
       "  Texture uploads: " + item.textureUploads + " · upload time " + formatMetric(item.textureUploadMs),
-      "  Map redraws: " + item.redraws + " · Visible chunks: " + item.visibleChunks,
+      "  Map redraws: " + item.redraws + " · Inputs issued: " + item.inputEvents + " · Visible chunks: " + item.visibleChunks,
       "  Cache entries: " + item.cacheStart + " → " + item.cacheEnd + " · Peak worker slots / queued: " + item.peakPending + " / " + item.peakQueued,
       "  Worker samples: " + item.workerSamples + " · Completed: " + item.completed,
     ]),
@@ -586,8 +587,9 @@ async function runBenchmark() {
   const fixedSeed = "42424242";
   const settle = async (action) => {
     if (benchmark.cancelled) return false;
+    const redrawBaseline = mapRedraws;
     applyMapInput(action);
-    const result = await waitForVisibleChunks();
+    const result = await waitForVisibleChunks(45000, redrawBaseline);
     if (result.timedOut) throw new Error("A navigation step timed out while waiting for visible chunks.");
     return result.ready;
   };
@@ -643,6 +645,7 @@ async function runBenchmark() {
             applyMapInput({ type: "pan-by", dx: step % 2 ? distance.dx : -distance.dx, dy: step % 4 < 2 ? distance.dy : -distance.dy });
           }
         }
+        return 12;
       }],
       ["Cache churn · distant world jumps", async () => {
         const jumps = [[4, 0], [0, 4], [-4, 0], [0, -4], [3, 3], [-3, -3]];
@@ -655,18 +658,23 @@ async function runBenchmark() {
       ["Layer invalidation · contours and rivers", async () => {
         if (benchmark.cancelled) return;
         const contours = $("layer-biome-contours");
+        let redrawBaseline = mapRedraws;
         contours.checked = !contours.checked;
         contours.dispatchEvent(new Event("change"));
-        if (!(await waitForVisibleChunks()).ready || benchmark.cancelled) return;
+        if (!(await waitForVisibleChunks(45000, redrawBaseline)).ready || benchmark.cancelled) return;
+        redrawBaseline = mapRedraws;
         contours.checked = !contours.checked;
         contours.dispatchEvent(new Event("change"));
-        if (!(await waitForVisibleChunks()).ready || benchmark.cancelled) return;
+        if (!(await waitForVisibleChunks(45000, redrawBaseline)).ready || benchmark.cancelled) return;
         const rivers = $("layer-rivers");
+        redrawBaseline = mapRedraws;
         rivers.checked = !rivers.checked;
         rivers.dispatchEvent(new Event("change"));
-        if (!(await waitForVisibleChunks()).ready || benchmark.cancelled) return;
+        if (!(await waitForVisibleChunks(45000, redrawBaseline)).ready || benchmark.cancelled) return;
+        redrawBaseline = mapRedraws;
         rivers.checked = !rivers.checked;
         rivers.dispatchEvent(new Event("change"));
+        if (!(await waitForVisibleChunks(45000, redrawBaseline)).ready || benchmark.cancelled) return;
       }],
       ["Return navigation · origin and 1×", async () => {
         if (!(await settle({ type: "view", zoom: 1, centerX: 0, centerY: 0 }))) return;
