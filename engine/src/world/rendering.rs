@@ -630,6 +630,18 @@ mod tests {
     }
 
     #[test]
+    fn cartographic_render_is_deterministic_and_has_requested_dimensions() {
+        let renderer = BiomeRenderer::new(WorldSeed::new(42)).unwrap();
+        let origin = TileCoord::new(-64, 128);
+        let first = renderer.render_cartographic_png(origin, 64, 64, 2, true, true).unwrap();
+        let second = renderer.render_cartographic_png(origin, 64, 64, 2, true, true).unwrap();
+        assert_eq!(first, second);
+        assert_eq!(&first[..8], b"\\x89PNG\\r\\n\\x1a\\n");
+        assert_eq!(u32::from_be_bytes(first[16..20].try_into().unwrap()), 64);
+        assert_eq!(u32::from_be_bytes(first[20..24].try_into().unwrap()), 64);
+    }
+
+    #[test]
     fn png_output_has_a_valid_signature() {
         let map = BiomeMap::generate(WorldSeed::new(2), TileCoord::new(0, 0), 8, 8).unwrap();
         let png = map.encode_png().unwrap();
