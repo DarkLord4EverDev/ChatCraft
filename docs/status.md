@@ -1,6 +1,6 @@
 # Project status
 
-**Snapshot: 2026-12-12.** Update this page when milestones land. Roadmap entries are not evidence of implementation.
+**Snapshot: 2026-12-13.** Update this page when milestones land. Roadmap entries are not evidence of implementation.
 
 | System | Status | Boundary / limitation |
 |---|---|---|
@@ -12,9 +12,9 @@
 | Chunk cache | Partial | Bounded LRU with dirty/pinned protections; async load suppression remains |
 | Map rendering | Implemented foundation | Biome map/PNG; renderer is not gameplay state |
 | Resources | Partial | Deterministic spawn descriptors and site-owned runtime deposits; persistence absent |
-| World sites | Partial | Deterministic catalog, environment candidates, stable IDs, chunk overview |
-| Structures | Partial | 26-kind catalog, rules, footprints and descriptors; no blueprints or global cross-chunk collision resolution |
-| Consolidated world content | Implemented foundation | Engine overview now joins generated sites and structures; resource/runtime state remains a separate layer |
+| World locations | Initial implementation | Unified deterministic catalog, logical components, stable IDs, footprint and one-chunk spacing halo; not yet wired into the existing Playground/content overview |
+| Legacy sites and structures | Transitional | Existing independent catalogs and descriptors remain for compatibility; destination concepts are being migrated into WorldLocation |
+| Consolidated world content | Transitional | Existing overview still joins legacy sites and structures; canonical WorldLocationOverview is available but not yet the consumer-facing path |
 | Gameplay | Early foundations | Character locations, inventory and atomic gathering; no crafting/combat/quests |
 | Playground | Implemented foundation | Rust/WASM chunk viewer; generic site and structure overlays; resource/runtime-state overlays remain outstanding |
 
@@ -23,10 +23,10 @@
 - Sea level and biome distribution need calibration.
 - Drainage is a local grid primitive; lakes and continent-scale river continuity are absent.
 - Resource placement is not fully conditioned on elevation, caves, or structures.
-- Site and structure content rules are provisional.
-- Structure descriptors do not define complete buildings, room layouts, or terrain edits.
+- Location catalog density and spacing values are provisional; biome and water are the only suitability facts consumed by the initial location generator.
+- World locations describe logical purpose and components only; no buildings, roads, rooms, visual layouts or terrain edits are generated.
 - Tile overrides now have a versioned, checksummed region snapshot format; filesystem durability, migration tooling, resource depletion, and other mutable gameplay state still need persistence.
-- The Playground now receives versioned site and structure collections through a generic chunk-inspection contract; resource/runtime-state integration remains outstanding.
+- The Playground still consumes the legacy site/structure collections; migration to unified location summaries and resource/runtime-state integration remain outstanding.
 - No performance improvement should be claimed without reproducible measurements.
 
 ## Authority
