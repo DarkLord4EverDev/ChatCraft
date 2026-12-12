@@ -32,7 +32,7 @@ export class WebGlMapRenderer {
           1.0 - pixel.y / u_resolution.y * 2.0
         );
         gl_Position = vec4(clip, 0.0, 1.0);
-        v_uv = vec2(a_unit.x, 1.0 - a_unit.y);
+        v_uv = a_unit;
       }`;
     const fragmentSource = `#version 300 es
       precision highp float;
@@ -100,14 +100,18 @@ export class WebGlMapRenderer {
         this.textures.set(key, texture);
       }
       gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
-      return gl.getError() === gl.NO_ERROR;
+      if (gl.getError() !== gl.NO_ERROR) {
+        gl.deleteTexture(texture);
+        this.textures.delete(key);
+        return false;
+      }
+      return true;
     } catch {
       return false;
     }
