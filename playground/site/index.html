@@ -21,8 +21,7 @@
         <label class="layer-option"><input id="layer-rivers" type="checkbox" checked><span class="layer-swatch rivers" aria-hidden="true"></span><span>Rivers</span><small>ON</small></label>
         <label class="layer-option"><input id="layer-biome-contours" type="checkbox"><span class="layer-swatch contours" aria-hidden="true"></span><span>Biome boundaries</span><small>OFF</small></label>
         <label class="layer-option"><input id="layer-chunks" type="checkbox" checked><span class="layer-swatch chunks" aria-hidden="true"></span><span>Chunk grid</span><small>ON</small></label>
-        <label class="layer-option"><input id="layer-sites" type="checkbox" checked><span class="layer-swatch sites" aria-hidden="true"></span><span>World sites</span><small>ON</small></label>
-        <label class="layer-option"><input id="layer-structures" type="checkbox" checked><span class="layer-swatch structures" aria-hidden="true"></span><span>Structures</span><small>ON</small></label>
+        <label class="layer-option"><input id="layer-locations" type="checkbox" checked><span class="layer-swatch locations" aria-hidden="true"></span><span>World locations</span><small>ON</small></label>
         <div class="layer-divider"></div>
         <div class="panel-title">LEGEND</div>
         <div class="legend">
@@ -30,14 +29,24 @@
           <span><i class="grass" aria-hidden="true"></i>Grassland</span><span><i class="forest" aria-hidden="true"></i>Forest</span><span><i class="taiga" aria-hidden="true"></i>Taiga</span>
           <span><i class="tundra" aria-hidden="true"></i>Tundra</span><span><i class="swamp" aria-hidden="true"></i>Swamp</span><span><i class="mountain" aria-hidden="true"></i>Mountain</span>
         </div>
-        <div class="panel-note">More layers will appear as gameplay systems expose their world data.</div>
+        <div class="layer-divider"></div>
+        <div class="panel-title">LOCATION CATEGORIES</div>
+        <div class="location-legend">
+          <span><i class="location-settlement" aria-hidden="true"></i>Settlement</span>
+          <span><i class="location-industry" aria-hidden="true"></i>Industry</span>
+          <span><i class="location-maritime" aria-hidden="true"></i>Maritime</span>
+          <span><i class="location-landmark" aria-hidden="true"></i>Landmark</span>
+          <span><i class="location-dungeon" aria-hidden="true"></i>Dungeon</span>
+          <span><i class="location-natural" aria-hidden="true"></i>Natural / wilderness</span>
+        </div>
+        <div class="panel-note">Markers represent logical destinations. They do not depict buildings or layouts.</div>
       </aside>
       <section class="map-column">
         <div class="map-heading"><div><span class="eyebrow">PROCEDURAL WORLD</span><h1>World explorer</h1></div><div class="map-tools"><button id="zoom-out" aria-label="Zoom out by 1.5 times" title="Zoom out · ÷1.5">−</button><span id="zoom-label" aria-live="polite" title="Zoom range and step size">1×</span><button id="zoom-in" aria-label="Zoom in by 1.5 times" title="Zoom in · ×1.5">+</button><button id="recenter" title="Recenter" aria-label="Recenter map">◎</button></div></div>
         <div id="map-viewport" class="map-viewport" tabindex="0" role="region" aria-label="Interactive world map" aria-describedby="map-help">
           <canvas id="world-map-gpu" aria-hidden="true"></canvas>
           <canvas id="world-map" aria-hidden="true"></canvas>
-          <span id="map-help" class="sr-only">Use the arrow keys to pan, plus and minus to zoom, Enter or Space to inspect the center chunk. Toggle biome boundaries in Map Layers. You can also drag to pan, use the mouse wheel or pinch to zoom, and select a chunk with a pointer.</span>
+          <span id="map-help" class="sr-only">Use the arrow keys to pan, plus and minus to zoom, Enter or Space to inspect the center chunk. Toggle biome boundaries and world locations in Map Layers. You can also drag to pan, use the mouse wheel or pinch to zoom, and select a chunk with a pointer.</span>
           <div class="map-overlay top-left"><span id="chunk-count">Loading visible chunks…</span></div>
           <div class="map-overlay bottom-left" id="cursor-readout">X 0 · Y 0</div>
           <div class="map-overlay bottom-right">Drag to pan · Wheel to zoom</div>
