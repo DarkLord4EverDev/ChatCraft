@@ -184,17 +184,7 @@ impl HydrologyGrid {
             }
         }
 
-        let mut accumulated_runoff = runoff.clone();
-        // A downstream cell always has a strictly larger cell-count
-        // accumulation than its upstream child, giving a deterministic
-        // topological order without storing another graph representation.
-        let mut order: Vec<usize> = (0..count).collect();
-        order.sort_by_key(|&index| (drainage.flow_accumulation(index).unwrap_or(u64::MAX), index));
-        for index in order {
-            if let Some(target) = drainage.downstream(index) {
-                accumulated_runoff[target] += accumulated_runoff[index];
-            }
-        }
+        let accumulated_runoff = drainage.accumulate_weighted(&runoff)?;
 
         let mut features = vec![WaterFeature::None; count];
         for index in 0..count {
