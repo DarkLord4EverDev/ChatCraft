@@ -172,3 +172,43 @@ button:focus-visible,input:focus-visible,a:focus-visible,#map-viewport:focus-vis
 /* Opt-in performance diagnostics panel, styled like a compact video debug HUD. */
 .stats-panel{position:absolute;z-index:5;top:12px;right:12px;width:min(370px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;padding:13px 15px;border:1px solid rgba(190,220,180,.3);border-radius:10px;background:rgba(7,13,9,.94);color:#e8f0e5;box-shadow:0 12px 40px rgba(0,0,0,.42);backdrop-filter:blur(12px);font:11px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;user-select:text}
 .stats-panel[hidden]{display:none}.stats-panel header{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;padding-bottom:8px;border-bottom:1px solid #344738;font:600 12px/1.3 system-ui,sans-serif;letter-spacing:.02em}.stats-panel header span{padding:2px 6px;border-radius:4px;background:#29452c;color:#c4ed91;font:700 9px/1.4 system-ui,sans-serif;letter-spacing:.12em}.stats-panel dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:5px 12px;margin:0}.stats-panel dt{color:#9aac9c}.stats-panel dd{margin:0;overflow-wrap:anywhere;text-align:right;color:#f0f5ed;font-variant-numeric:tabular-nums}.stats-panel p{margin:10px 0 0;padding-top:8px;border-top:1px solid #344738;color:#89998c;font:10px/1.45 system-ui,sans-serif}#stats-toggle{white-space:nowrap;padding-inline:10px;font-size:10px}@media(max-width:760px){.stats-panel{top:8px;right:8px;width:min(350px,calc(100% - 16px));max-height:calc(100% - 16px);padding:11px 12px}.stats-panel dl{gap:4px 9px}}
+
+
+/* Compact, translucent diagnostics HUD. The HUD is click-through except for its controls. */
+.map-icon-button {
+  position:absolute; z-index:7; top:10px; right:10px;
+  display:grid; place-items:center; width:34px; height:34px; padding:0;
+  border:1px solid rgba(190,220,180,.32); border-radius:7px;
+  background:rgba(10,20,13,.72); color:#d8e9ce;
+  box-shadow:0 3px 12px rgba(0,0,0,.2); backdrop-filter:blur(9px);
+  cursor:pointer; pointer-events:auto;
+}
+.map-icon-button:hover,.map-icon-button[aria-expanded="true"] {
+  border-color:rgba(196,237,145,.7); background:rgba(35,57,39,.78); color:#c4ed91;
+}
+.map-icon-button svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.stats-panel {
+  top:52px; right:10px; z-index:6; width:min(330px,calc(100% - 20px));
+  max-height:min(62%,460px); padding:9px 11px;
+  border-color:rgba(190,220,180,.22); border-radius:8px;
+  background:rgba(7,13,9,.72); box-shadow:0 8px 28px rgba(0,0,0,.24);
+  backdrop-filter:blur(10px); pointer-events:none; user-select:text;
+}
+.stats-panel header { margin-bottom:7px; padding-bottom:6px; font-size:11px; }
+.stats-panel header>div { display:flex; align-items:center; gap:7px; }
+.stats-panel header span { padding:2px 5px; }
+.stats-panel dl { grid-template-columns:minmax(0,1fr) minmax(0,1.12fr); gap:3px 9px; font-size:10px; line-height:1.35; }
+.stats-panel dt { color:#a8b7a7; }
+.stats-panel dd { color:#f1f6ef; }
+.stats-panel p { margin-top:7px; padding-top:6px; font-size:9px; }
+.stats-copy-button {
+  min-height:22px; padding:2px 7px; border:1px solid rgba(190,220,180,.28);
+  border-radius:5px; background:rgba(35,57,39,.78); color:#dcebd4;
+  font:600 9px/1.2 system-ui,sans-serif; cursor:pointer; pointer-events:auto;
+}
+.stats-copy-button:hover { border-color:#c4ed91; color:#c4ed91; }
+@media(max-width:760px) {
+  .map-icon-button { top:8px; right:8px; width:32px; height:32px; }
+  .stats-panel { top:46px; right:8px; width:min(310px,calc(100% - 16px)); max-height:min(60%,430px); padding:8px 10px; }
+  .stats-panel dl { gap:3px 8px; font-size:9px; }
+}
