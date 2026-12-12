@@ -283,11 +283,21 @@ mod tests {
             ..HydrologyConfig::default()
         };
         let first = HydrologyGrid::new(
-            5, 5, &elevations, &humidity, &land, config,
+            5,
+            5,
+            &elevations,
+            &humidity,
+            &land,
+            config,
         )
         .unwrap();
         let second = HydrologyGrid::new(
-            5, 5, &elevations, &humidity, &land, config,
+            5,
+            5,
+            &elevations,
+            &humidity,
+            &land,
+            config,
         )
         .unwrap();
         assert_eq!(first, second);
@@ -385,7 +395,12 @@ mod tests {
             ..HydrologyConfig::default()
         };
         let grid = HydrologyGrid::new(
-            5, 5, &elevations, &humidity, &land, config,
+            5,
+            5,
+            &elevations,
+            &humidity,
+            &land,
+            config,
         )
         .unwrap();
         assert!(grid.features().contains(&WaterFeature::Wetland));
