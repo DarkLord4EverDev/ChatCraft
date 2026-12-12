@@ -30,6 +30,16 @@ let dirty = true;
 let dragging = null;
 let cursor = { x: 0, y: 0 };
 let raf = 0;
+let lastMapDrawMs = 0;
+let mapRedraws = 0;
+let chunksGenerated = 0;
+const requestStarted = new Map();
+let chunkLatencySamples = [];
+let statsRaf = 0;
+let statsLastUpdate = 0;
+let statsWindowStart = 0;
+let statsWindowFrames = 0;
+let displayFps = 0;
 
 function validSeed() {
   const value = $("seed").value.trim();
@@ -101,6 +111,7 @@ function dispatch() {
   while (workerReady && pending.size < 2 && queue.length) {
     const item = queue.shift();
     pending.set(item.key, item.id);
+    requestStarted.set(item.id, performance.now());
     worker.postMessage({ type: "chunk", id: item.id, key: item.key, seed, x: item.x, y: item.y, scale: item.scale, contours: item.contours, rivers: riversEnabled });
   }
   $("map-loading").hidden = pending.size === 0 && queue.length === 0;
@@ -111,6 +122,7 @@ function markDirty() {
 }
 function draw() {
   if (!dirty) return;
+  const drawStartedAt = performance.now();
   dirty = false;
   const w = canvas.width, h = canvas.height;
   ctx.clearRect(0, 0, w, h);
@@ -168,6 +180,8 @@ function draw() {
   $("cursor-readout").textContent = "X " + Math.floor(center.x) + " · Y " + Math.floor(center.y);
   $("center-readout").textContent = "Center: " + Math.round(centerX) + ", " + Math.round(centerY);
   $("zoom-label").textContent = zoom.toFixed(zoom % 1 ? 1 : 0) + "×";
+  lastMapDrawMs = performance.now() - drawStartedAt;
+  mapRedraws++;
 }
 function invalidateSeed() {
   seed = validSeed();
@@ -242,6 +256,12 @@ function handleWorker({ data }) {
   }
   if (data.type !== "chunk" && data.type !== "chunk-error") return;
   if (pending.get(data.key) === data.id) pending.delete(data.key);
+  const startedAt = requestStarted.get(data.id);
+  if (startedAt !== undefined && (data.type === "chunk" || data.type === "chunk-error")) {
+    chunkLatencySamples.push(performance.now() - startedAt);
+    if (chunkLatencySamples.length > 30) chunkLatencySamples.shift();
+    requestStarted.delete(data.id);
+  }
   if (data.type === "chunk") {
     const current = new URLSearchParams(location.search).get("seed") || $("seed").value;
     if (data.key.startsWith(current + ":")) {
@@ -251,6 +271,7 @@ function handleWorker({ data }) {
           const old = cache.get(data.key);
           if (old) { gpuRenderer.remove(data.key); old.close(); }
           cache.set(data.key, bitmap);
+          chunksGenerated++;
           gpuRenderer.upload(data.key, bitmap);
           while (cache.size > MAX_CACHE) {
             const [oldKey, oldBitmap] = cache.entries().next().value;
@@ -268,6 +289,75 @@ function handleWorker({ data }) {
   dispatch();
   $("render-readout").textContent = cache.size + " chunks cached";
 }
+
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB"];
+  const index = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+  return (bytes / 1024 ** index).toFixed(index === 0 ? 0 : 1) + " " + units[index];
+}
+function setStat(id, value) {
+  const element = $(id);
+  if (element) element.textContent = String(value);
+}
+function updateStats() {
+  const bitmapBytes = [...cache.values()].reduce((total, bitmap) => total + bitmap.width * bitmap.height * 4, 0);
+  const gpuInfo = gpuRenderer.getInfo();
+  const averageLatency = chunkLatencySamples.length
+    ? chunkLatencySamples.reduce((sum, value) => sum + value, 0) / chunkLatencySamples.length
+    : null;
+  const dpr = canvas.width / Math.max(1, canvas.getBoundingClientRect().width);
+  setStat("stat-renderer", gpuInfo.available ? "WebGL 2 · textured tiles" : "Canvas 2D fallback");
+  setStat("stat-gpu", gpuInfo.renderer || "Not exposed by browser");
+  setStat("stat-fps", displayFps ? displayFps + " FPS (display)" : "Sampling…");
+  setStat("stat-frame-time", lastMapDrawMs ? lastMapDrawMs.toFixed(2) + " ms" : "No redraw yet");
+  setStat("stat-draw-calls", gpuInfo.frameDrawCalls);
+  setStat("stat-resolution", canvas.width + " × " + canvas.height + " · " + dpr.toFixed(2) + "×");
+  setStat("stat-visible", visibleChunks().length);
+  setStat("stat-cache", cache.size + " · " + gpuInfo.textureCount);
+  setStat("stat-bitmap-memory", formatBytes(bitmapBytes));
+  setStat("stat-gpu-memory", formatBytes(gpuInfo.textureBytes));
+  setStat("stat-queue", pending.size + " active · " + queue.length + " waiting");
+  setStat("stat-generated", chunksGenerated);
+  setStat("stat-generation-time", averageLatency === null ? "Waiting for chunks" : averageLatency.toFixed(1) + " ms");
+  setStat("stat-world", "Seed " + seed + " · " + Math.round(centerX) + ", " + Math.round(centerY) + " · Zoom " + zoom.toFixed(2) + "×");
+}
+function sampleStats(now) {
+  if ($("stats-panel").hidden) {
+    statsRaf = 0;
+    return;
+  }
+  statsWindowFrames++;
+  if (!statsWindowStart) statsWindowStart = now;
+  const elapsed = now - statsWindowStart;
+  if (elapsed >= 1000) {
+    displayFps = Math.round(statsWindowFrames * 1000 / elapsed);
+    statsWindowFrames = 0;
+    statsWindowStart = now;
+  }
+  if (now - statsLastUpdate >= 500) {
+    updateStats();
+    statsLastUpdate = now;
+  }
+  statsRaf = requestAnimationFrame(sampleStats);
+}
+function toggleStats() {
+  const panel = $("stats-panel");
+  panel.hidden = !panel.hidden;
+  $("stats-toggle").setAttribute("aria-expanded", String(!panel.hidden));
+  $("stats-toggle").textContent = panel.hidden ? "Stats for nerds" : "Hide stats";
+  if (!panel.hidden) {
+    statsWindowStart = 0;
+    statsWindowFrames = 0;
+    statsLastUpdate = 0;
+    updateStats();
+    if (!statsRaf) statsRaf = requestAnimationFrame(sampleStats);
+  } else if (statsRaf) {
+    cancelAnimationFrame(statsRaf);
+    statsRaf = 0;
+  }
+}
+
 function inspectWorldAt(x, y) {
   if (!workerReady) {
     $("inspect-description").textContent = "The world engine is still starting. Try again in a moment.";
