@@ -33,7 +33,7 @@ function processNext() {
         averageMs: samples.length ? elapsedMs / samples.length : 0,
         p95Ms: sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * .95) - 1)] : 0,
         chunksPerSecond: elapsedMs > 0 ? samples.length * 1000 / elapsedMs : 0,
-        samples, roundTripMs: performance.now() - startedAt });
+        samples, workerTotalMs: performance.now() - startedAt });
     } else if (request.type === "inspect") {
       const overview = renderer.inspect_chunk(BigInt(request.cx), BigInt(request.cy));
       self.postMessage({ type: "inspection", id: request.id, key: request.key,
@@ -45,9 +45,9 @@ function processNext() {
         scale: request.scale, elapsedMs: performance.now() - startedAt, png: buffer }, [buffer]);
     }
   } catch (error) {
-    self.postMessage({ type: request.type === "inspect" ? "inspection-error" : "chunk-error",
-      id: request.id, key: request.key,
-      message: error instanceof Error ? error.message : String(error) });
+    const message = error instanceof Error ? error.message : String(error);
+    self.postMessage({ type: request.type === "benchmark-wasm" ? "benchmark-error" : request.type === "inspect" ? "inspection-error" : "chunk-error",
+      id: request.id, key: request.key, message });
   }
   busy = false;
   setTimeout(processNext, 0);
