@@ -510,7 +510,12 @@ function runWasmBenchmark(iterations = 8) {
       wasmBenchmarkRequests.delete(id);
       resolve({ error: "WASM worker benchmark timed out." });
     }, 60000);
-    wasmBenchmarkRequests.set(id, (result) => { window.clearTimeout(timeout); resolve(result); });
+    const sentAt = performance.now();
+    wasmBenchmarkRequests.set(id, (result) => {
+      window.clearTimeout(timeout);
+      result.roundTripMs = performance.now() - sentAt;
+      resolve(result);
+    });
     worker.postMessage({ type: "benchmark-wasm", id, seed: "42424242", iterations });
   });
 }
