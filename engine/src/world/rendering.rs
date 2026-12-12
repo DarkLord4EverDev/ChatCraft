@@ -664,7 +664,13 @@ impl BiomeRenderer {
             }
         }
 
-        self.last_render_diagnostics.borrow_mut().color_and_river_lookup_ms = color_started.elapsed().as_secs_f64() * 1000.0;
+        {
+            let mut diagnostics = self.last_render_diagnostics.borrow_mut();
+            diagnostics.color_and_river_lookup_ms = (color_started.elapsed().as_secs_f64() * 1000.0
+                - diagnostics.hydrology_sampling_ms
+                - diagnostics.drainage_solve_ms)
+                .max(0.0);
+        }
         let png_started = Instant::now();
         let mut output = Vec::new();
         {
