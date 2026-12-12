@@ -1,7 +1,7 @@
 //! Thin WebAssembly adapter for the browser playground.
 //!
 //! World fields and content generators are retained per seed across worker jobs.
-//! Candidate chunks are cached in a small FIFO so location inspection can include
+//! Candidate chunks are cached in a small LRU so location inspection can include
 //! a complete one-chunk halo without repeatedly rebuilding nearby environments.
 
 use engine::world::generator::Biome;
