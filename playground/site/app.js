@@ -455,8 +455,7 @@ function clearChunkCache() {
     bitmap.close();
   }
   cache.clear();
-  sitesByChunk.clear();
-  structuresByChunk.clear();
+  locationsByChunk.clear();
   pending.clear();
   requestStarted.clear();
   queue = [];
