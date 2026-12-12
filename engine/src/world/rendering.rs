@@ -636,7 +636,7 @@ mod tests {
         let first = renderer.render_cartographic_png(origin, 64, 64, 2, true, true).unwrap();
         let second = renderer.render_cartographic_png(origin, 64, 64, 2, true, true).unwrap();
         assert_eq!(first, second);
-        assert_eq!(&first[..8], b"\\x89PNG\\r\\n\\x1a\\n");
+        assert_eq!(&first[..8], b"\x89PNG\r\n\x1a\n");
         assert_eq!(u32::from_be_bytes(first[16..20].try_into().unwrap()), 64);
         assert_eq!(u32::from_be_bytes(first[20..24].try_into().unwrap()), 64);
     }
