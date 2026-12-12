@@ -194,8 +194,8 @@ impl HydrologyGrid {
             let depression = drainage.depression_depth(index).unwrap_or(0.0);
             let flow = accumulated_runoff[index];
             let contributing_cells = drainage.flow_accumulation(index).unwrap_or(1) as f64;
-            let mean_water_availability = ((flow / contributing_cells - 0.05) / 0.85)
-                .clamp(0.0, 1.0);
+            let mean_water_availability =
+                ((flow / contributing_cells - 0.05) / 0.85).clamp(0.0, 1.0);
             let inland_sink = drainage.downstream(index).is_none();
             let wet_sink = inland_sink
                 && flow >= config.minimum_lake_runoff
