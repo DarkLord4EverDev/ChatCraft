@@ -82,6 +82,7 @@ function processNext() {
             BigInt(coordinate.x), BigInt(coordinate.y), 1, false, true
           );
           const elapsedMs = performance.now() - sampleStartedAt;
+          const renderDiagnostics = JSON.parse(renderer.last_render_diagnostics_json());
           const sample = {
             index: samples.length,
             pass,
@@ -90,6 +91,7 @@ function processNext() {
             y: coordinate.y,
             elapsedMs,
             pngBytes: png.length,
+            renderDiagnostics,
           };
           samples.push(sample);
           passDurations.push(elapsedMs);
@@ -100,13 +102,27 @@ function processNext() {
 
       const elapsedMs = samples.reduce((sum, sample) => sum + sample.elapsedMs, 0);
       const durations = samples.map((sample) => sample.elapsedMs);
+      const diagnosticKeys = [
+        "riverCacheHits", "riverCacheMisses", "riverCacheEvictions", "riverRegionsBuilt",
+        "hydrologySamplingMs", "drainageSolveMs", "terrainSamplingMs",
+        "colorAndRiverLookupMs", "pngEncodingMs",
+      ];
+      const renderDiagnostics = Object.fromEntries(diagnosticKeys.map((key) => [
+        key, samples.reduce((sum, sample) => sum + sample.renderDiagnostics[key], 0),
+      ]));
+      renderDiagnostics.renderCount = samples.length;
+      renderDiagnostics.averageHydrologySamplingMs = renderDiagnostics.hydrologySamplingMs / samples.length;
+      renderDiagnostics.averageDrainageSolveMs = renderDiagnostics.drainageSolveMs / samples.length;
+      renderDiagnostics.averageTerrainSamplingMs = renderDiagnostics.terrainSamplingMs / samples.length;
+      renderDiagnostics.averageColorAndRiverLookupMs = renderDiagnostics.colorAndRiverLookupMs / samples.length;
+      renderDiagnostics.averagePngEncodingMs = renderDiagnostics.pngEncodingMs / samples.length;
       const coordinateResults = byCoordinate.map(({ coordinateIndex, x, y, durations: values }) => ({
         coordinateIndex, x, y, ...summarize(values), passDurationsMs: values,
       }));
       self.postMessage({
         type: "benchmark-result",
         id: request.id,
-        benchmarkSchemaVersion: 3,
+        benchmarkSchemaVersion: 4,
         workload: "Rust/WASM cartographic chunk render including PNG encoding",
         iterations: samples.length,
         requestedIterations,
@@ -118,6 +134,7 @@ function processNext() {
         ...summarize(durations),
         chunksPerSecond: elapsedMs > 0 ? samples.length * 1000 / elapsedMs : 0,
         samples,
+        renderDiagnostics,
         coordinateResults,
         passResults: byPass,
         workerTotalMs: performance.now() - startedAt,
