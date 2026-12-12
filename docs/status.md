@@ -7,7 +7,7 @@
 | Rust engine | Implemented foundation | One platform-independent engine crate; no production server |
 | Noise and terrain | Implemented foundation | Multi-scale prototype; coordinate precision and calibration remain |
 | Climate and biomes | Partial | Nine initial classes; moisture proxy and provisional thresholds |
-| Drainage and water features | Partial | Deterministic D8 routing with explicit ocean outlets, closed regional sinks, climate-weighted runoff, ocean outlets, closed regional sinks and river/lake/wetland/dry-basin classification; no region-to-region flow transfer or continent-scale continuity |
+| Drainage and water features | Partial | Deterministic D8 routing with explicit ocean outlets, closed regional sinks, climate-weighted runoff and river/lake/wetland/dry-basin classification; no region-to-region flow transfer or continent-scale continuity |
 | Chunks and regions | Partial persistence foundation | 64×64 tiles; 32×32 chunk regions; versioned sparse tile-override snapshots; filesystem adapter and mutable gameplay persistence remain |
 | Chunk cache | Partial | Bounded LRU with dirty/pinned protections; async load suppression remains |
 | Map rendering | Implemented foundation | Biome map/PNG; renderer is not gameplay state |
