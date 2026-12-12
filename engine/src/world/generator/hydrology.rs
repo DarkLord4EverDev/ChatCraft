@@ -39,7 +39,10 @@ impl fmt::Display for DrainageError {
                 write!(formatter, "elevation at index {index} is not finite")
             }
             Self::NonFiniteContribution { index } => {
-                write!(formatter, "flow contribution at index {index} is not finite")
+                write!(
+                    formatter,
+                    "flow contribution at index {index} is not finite"
+                )
             }
             Self::AccumulationOverflow { index } => {
                 write!(formatter, "flow accumulation overflowed at index {index}")
