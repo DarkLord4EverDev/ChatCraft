@@ -9,9 +9,11 @@ use std::fmt;
 /// Stable identifiers for independent terrain-generation streams.
 const CONTINENTALNESS_STREAM: u64 = 0x434F_4E54_494E_454E;
 const DETAIL_STREAM: u64 = 0x5445_5252_4445_5441;
+const RIDGE_STREAM: u64 = 0x5249_4447_4553_4947;
+const EROSION_STREAM: u64 = 0x4552_4F53_494F_4E53;
 
-/// Initial terrain generator revision.
-pub const TERRAIN_GENERATOR_VERSION: u32 = 1;
+/// Version of the deterministic terrain field generator.
+pub const TERRAIN_GENERATOR_VERSION: u32 = 2;
 
 /// Initial, continuous terrain signals. These are not biomes or tile IDs.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -80,12 +82,16 @@ impl From<NoiseConfigError> for TerrainGenerationError {
 pub struct TerrainGenerator {
     continentalness: FastNoiseField,
     detail: FastNoiseField,
+    ridges: FastNoiseField,
+    erosion: FastNoiseField,
 }
 
 impl TerrainGenerator {
     pub fn new(seed: WorldSeed) -> Result<Self, TerrainGenerationError> {
         let continental_seed = noise_seed(seed, CONTINENTALNESS_STREAM);
         let detail_seed = noise_seed(seed, DETAIL_STREAM);
+        let ridge_seed = noise_seed(seed, RIDGE_STREAM);
+        let erosion_seed = noise_seed(seed, EROSION_STREAM);
 
         Ok(Self {
             continentalness: FastNoiseField::new(NoiseConfig::new(
@@ -96,6 +102,16 @@ impl TerrainGenerator {
             detail: FastNoiseField::new(NoiseConfig::new(
                 detail_seed,
                 0.008,
+                NoiseAlgorithm::OpenSimplex2S,
+            ))?,
+            ridges: FastNoiseField::new(NoiseConfig::new(
+                ridge_seed,
+                0.00125,
+                NoiseAlgorithm::OpenSimplex2,
+            ))?,
+            erosion: FastNoiseField::new(NoiseConfig::new(
+                erosion_seed,
+                0.00038,
                 NoiseAlgorithm::OpenSimplex2S,
             ))?,
         })
@@ -122,7 +138,17 @@ impl TerrainGenerator {
     pub fn sample_at(&self, x: f64, y: f64) -> TerrainSample {
         let continentalness = self.continentalness.sample(x, y);
         let detail = self.detail.sample(x, y);
-        let elevation = (continentalness * 0.78 + detail * 0.22).clamp(-1.0, 1.0);
+        let ridge_noise = self.ridges.sample(x, y);
+        let erosion = (self.erosion.sample(x, y) * 0.5 + 0.5).clamp(0.0, 1.0);
+
+        // Keep mountain relief on land while allowing the continental field to
+        // define the broad ocean/coast transition. Ridged noise creates long,
+        // narrow highlands; erosion suppresses relief in worn-down regions.
+        let land_weight = smoothstep(-0.22, 0.18, continentalness);
+        let ridge_strength = 1.0 - ridge_noise.abs();
+        let erosion_factor = 1.0 - erosion * 0.55;
+        let mountain_relief = (ridge_strength - 0.48).max(0.0) * 1.1 * erosion_factor * land_weight;
+        let elevation = (continentalness * 0.78 + detail * 0.18 + mountain_relief).clamp(-1.0, 1.0);
 
         TerrainSample {
             continentalness,
@@ -158,6 +184,11 @@ impl TerrainGenerator {
     }
 }
 
+fn smoothstep(edge0: f64, edge1: f64, value: f64) -> f64 {
+    let t = ((value - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
 fn noise_seed(seed: WorldSeed, stream_id: u64) -> i32 {
     mix64(seed.value() ^ mix64(stream_id)) as u32 as i32
 }
@@ -174,6 +205,23 @@ mod tests {
                 generator.sample(TileCoord::new(x, y)),
                 generator.sample_at(x as f64, y as f64)
             );
+        }
+    }
+
+    #[test]
+    fn shaped_terrain_is_finite_bounded_and_seed_deterministic() {
+        let seed = WorldSeed::new(0x0C0A_57A1);
+        let first = TerrainGenerator::new(seed).unwrap();
+        let second = TerrainGenerator::new(seed).unwrap();
+        for y in (-20_000..=20_000).step_by(1_000) {
+            for x in (-20_000..=20_000).step_by(1_000) {
+                let coord = TileCoord::new(x, y);
+                let a = first.sample(coord);
+                let b = second.sample(coord);
+                assert!(a.elevation.is_finite());
+                assert!((-1.0..=1.0).contains(&a.elevation));
+                assert_eq!(a, b);
+            }
         }
     }
 
