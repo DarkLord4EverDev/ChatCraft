@@ -266,6 +266,31 @@ mod tests {
     }
 
     #[test]
+    fn wet_depressions_become_lakes_and_dry_ones_remain_basins() {
+        let mut elevations = vec![1.0; 81];
+        for y in 1..8 {
+            for x in 1..8 {
+                elevations[y * 9 + x] = 0.5;
+            }
+        }
+        elevations[4 * 9 + 4] = 0.0;
+        let land = [0.5; 81];
+        let wet = HydrologyGrid::new(9, 9, &elevations, &[0.9; 81], &land, HydrologyConfig::default()).unwrap();
+        let dry = HydrologyGrid::new(9, 9, &elevations, &[0.1; 81], &land, HydrologyConfig::default()).unwrap();
+        assert!(wet.features().contains(&WaterFeature::Lake));
+        assert!(dry.features().contains(&WaterFeature::DryBasin));
+    }
+
+    #[test]
+    fn humid_lowlands_with_sustained_flow_can_become_wetlands() {
+        let elevations = [1.0; 25];
+        let humidity = [0.9; 25];
+        let land = [0.5; 25];
+        let grid = HydrologyGrid::new(5, 5, &elevations, &humidity, &land, HydrologyConfig::default()).unwrap();
+        assert!(grid.features().contains(&WaterFeature::Wetland));
+    }
+
+    #[test]
     fn rejects_non_finite_climate_inputs() {
         let error = HydrologyGrid::new(1, 1, &[0.0], &[f64::NAN], &[0.5], HydrologyConfig::default()).unwrap_err();
         assert_eq!(error, HydrologyError::NonFiniteInput { index: 0 });
