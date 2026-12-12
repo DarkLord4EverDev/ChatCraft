@@ -459,7 +459,11 @@ impl BiomeRenderer {
                 let illumination = (0.94 - dx * 1.9 - dy * 2.5).clamp(0.58, 1.28);
                 let mut color = if !land {
                     let depth = ((-continentalness[index] - 0.16) / 0.84).clamp(0.0, 1.0);
-                    blend_rgb([82.0, 164.0, 174.0], [24.0, 68.0, 111.0], depth * 0.9)
+                    blend_rgb(
+                        scale_rgb([82.0, 164.0, 174.0], 1.0),
+                        [24.0, 68.0, 111.0],
+                        depth * 0.9,
+                    )
                 } else {
                     let base = cartographic_biome_color(biomes[index], elevation);
                     let relief = if elevation > 0.58 {
@@ -518,12 +522,12 @@ impl BiomeRenderer {
     }
 }
 
-fn blend_rgb(a: [f64; 3], b: [f64; 3], amount: f64) -> [u8; 3] {
+fn blend_rgb(a: [u8; 3], b: [f64; 3], amount: f64) -> [u8; 3] {
     let t = amount.clamp(0.0, 1.0);
     [
-        (a[0] + (b[0] - a[0]) * t).round() as u8,
-        (a[1] + (b[1] - a[1]) * t).round() as u8,
-        (a[2] + (b[2] - a[2]) * t).round() as u8,
+        (f64::from(a[0]) + (b[0] - f64::from(a[0])) * t).round() as u8,
+        (f64::from(a[1]) + (b[1] - f64::from(a[1])) * t).round() as u8,
+        (f64::from(a[2]) + (b[2] - f64::from(a[2])) * t).round() as u8,
     ]
 }
 
