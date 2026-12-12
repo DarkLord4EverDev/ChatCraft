@@ -1,6 +1,9 @@
+import { createMapRenderer } from "./gpu-renderer.js";
 const $ = (id) => document.getElementById(id);
 const canvas = $("world-map");
-const ctx = canvas.getContext("2d", { alpha: false });
+const gpuCanvas = $("world-map-gpu");
+const ctx = canvas.getContext("2d");
+const gpuRenderer = createMapRenderer(gpuCanvas);
 const viewport = $("map-viewport");
 const CHUNK = 64;
 const MAX_CACHE = 512;
@@ -38,8 +41,10 @@ function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const w = Math.max(1, Math.round(rect.width * dpr));
   const h = Math.max(1, Math.round(rect.height * dpr));
-  if (canvas.width !== w || canvas.height !== h) {
-    canvas.width = w; canvas.height = h; dirty = true;
+  if (canvas.width !== w || canvas.height !== h || gpuCanvas.width !== w || gpuCanvas.height !== h) {
+    canvas.width = w; canvas.height = h;
+    gpuCanvas.width = w; gpuCanvas.height = h;
+    dirty = true;
   }
   zoom = Math.max(minimumZoom(), zoom);
   draw();
@@ -108,7 +113,9 @@ function draw() {
   if (!dirty) return;
   dirty = false;
   const w = canvas.width, h = canvas.height;
-  ctx.fillStyle = "#0b130e"; ctx.fillRect(0, 0, w, h);
+  ctx.clearRect(0, 0, w, h);
+  if (gpuRenderer.available) gpuRenderer.beginFrame(w, h);
+  else { ctx.fillStyle = "#0b130e"; ctx.fillRect(0, 0, w, h); }
   const scale = lodScale(), chunkWorld = worldChunkSize(scale);
   const halfW = w / zoom / 2, halfH = h / zoom / 2;
   const left = centerX - halfW, top = centerY - halfH;
@@ -120,9 +127,11 @@ function draw() {
     const sx = (x - left) * zoom, sy = (y - top) * zoom, size = chunkWorld * zoom;
     if (bitmap) {
       cache.delete(key); cache.set(key, bitmap);
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(bitmap, sx, sy, size + .5, size + .5);
-    } else {
+      if (!gpuRenderer.drawTile(key, sx, sy, size + .5, size + .5)) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(bitmap, sx, sy, size + .5, size + .5);
+      }
+    } else if (!gpuRenderer.available) {
       ctx.fillStyle = "#18241b"; ctx.fillRect(sx, sy, size + .5, size + .5);
     }
     if ($("layer-chunks").checked && scale === 1 && zoom >= 1.25) {
@@ -162,7 +171,10 @@ function draw() {
 }
 function invalidateSeed() {
   seed = validSeed();
-  for (const bitmap of cache.values()) bitmap.close();
+  for (const [key, bitmap] of cache) {
+    gpuRenderer.remove(key);
+    bitmap.close();
+  }
   cache.clear(); sitesByChunk.clear(); structuresByChunk.clear(); pending.clear(); queue = [];
   markDirty();
 }
@@ -190,7 +202,7 @@ function setZoom(next, anchorX = canvas.width / 2, anchorY = canvas.height / 2) 
 }
 function handleWorker({ data }) {
   if (data.type === "ready") {
-    workerReady = true; $("engine-status").textContent = "Rust engine ready";
+    workerReady = true; $("engine-status").textContent = gpuRenderer.available ? "Rust engine · WebGL2 map" : "Rust engine · Canvas2D fallback";
     markDirty(); return;
   }
   if (data.type === "init-error") {
@@ -236,9 +248,16 @@ function handleWorker({ data }) {
       const blob = new Blob([data.png], { type: "image/png" });
       createImageBitmap(blob).then((bitmap) => {
         if (data.key.startsWith(seed + ":")) {
-          const old = cache.get(data.key); if (old) old.close();
+          const old = cache.get(data.key);
+          if (old) { gpuRenderer.remove(data.key); old.close(); }
           cache.set(data.key, bitmap);
-          while (cache.size > MAX_CACHE) { const [oldKey, oldBitmap] = cache.entries().next().value; cache.delete(oldKey); oldBitmap.close(); }
+          gpuRenderer.upload(data.key, bitmap);
+          while (cache.size > MAX_CACHE) {
+            const [oldKey, oldBitmap] = cache.entries().next().value;
+            cache.delete(oldKey);
+            gpuRenderer.remove(oldKey);
+            oldBitmap.close();
+          }
           markDirty();
         } else bitmap.close();
       }).catch(() => {});
