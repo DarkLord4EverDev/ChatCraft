@@ -98,7 +98,10 @@ mod tests {
             continentalness: -0.3,
             elevation: 0.25,
         };
-        assert_eq!(classify_biome(offshore_ridge, climate(0.7, 0.2)), Biome::Ocean);
+        assert_eq!(
+            classify_biome(offshore_ridge, climate(0.7, 0.2)),
+            Biome::Ocean
+        );
     }
 
     #[test]
