@@ -580,7 +580,7 @@ impl BiomeRenderer {
         // than the current viewport. Adjacent chunks therefore share one
         // drainage solution and cannot invent different outlet boundaries.
         let color_started = Instant::now();
-        let mut river_regions: HashMap<(i64, i64), Rc<[bool]>> = HashMap::new();
+        let mut river_regions: HashMap<(i64, i64), Rc<[WaterFeature]>> = HashMap::new();
         let pixel_count = width
             .checked_mul(height)
             .and_then(|n| n.checked_mul(3))
